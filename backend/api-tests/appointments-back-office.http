@@ -1,0 +1,165 @@
+### Appointments — Back Office
+### Search, detail, manual confirm, manual booking, provider time
+### blocking, administrative status correction, platform cancellation,
+### no-show marking, and the two "simulate the missing module's webhook"
+### stand-ins (payment / consultation events).
+### See ../README (api-tests) for setup notes, including how to get an
+### admin/back-office account (there's no self-serve bootstrap).
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@adminEmail = admin@example.com
+@adminPassword = SuperSecret123!
+
+
+### Log in as a back-office / platform admin account
+# @name login
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+###
+
+@accessToken = {{login.response.body.$.data.accessToken}}
+
+
+###############################################################################
+# Search and detail
+###############################################################################
+
+### Search appointments
+GET {{apiPrefix}}/back-office/appointments?status=PENDING_PAYMENT&page=0&size=20&sort=startAt,asc
+Authorization: Bearer {{accessToken}}
+
+### Get appointment detail
+# @name detail
+GET {{apiPrefix}}/back-office/appointments/PASTE_APPOINTMENT_ID_HERE
+Authorization: Bearer {{accessToken}}
+
+###
+
+@appointmentId = PASTE_APPOINTMENT_ID_HERE
+
+
+###############################################################################
+# Manual confirm / manual booking
+###############################################################################
+
+### Manually confirm a pending appointment (e.g. payment taken outside the gateway)
+POST {{apiPrefix}}/back-office/appointments/{{appointmentId}}/confirm
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "reason": "Payment confirmed via bank transfer, outside the normal gateway."
+}
+
+### Create a manual appointment (phone booking, etc.) — needs an AVAILABLE slot
+POST {{apiPrefix}}/back-office/appointments
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "slotId": "PASTE_AVAILABLE_SLOT_ID_HERE",
+  "patientId": "PASTE_PATIENT_USER_ID_HERE",
+  "reason": "Phone booking taken by support agent."
+}
+
+
+###############################################################################
+# Provider time blocking and administrative correction
+###############################################################################
+
+### Block provider time (e.g. maintenance, personal reasons reported by admin)
+POST {{apiPrefix}}/back-office/providers/PASTE_PROVIDER_ID_HERE/block-time
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "startAt": "2026-08-25T08:00:00Z",
+  "endAt": "2026-08-25T12:00:00Z",
+  "timezone": "Africa/Maputo",
+  "reasonCode": "MAINTENANCE"
+}
+
+### Administrative status correction (elevated permission, requires reason + evidence)
+POST {{apiPrefix}}/back-office/appointments/{{appointmentId}}/correct-status
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "newStatus": "CANCELLED_BY_PLATFORM",
+  "reason": "Duplicate booking caused by a client retry bug.",
+  "evidence": "support ticket #4821"
+}
+
+### Platform cancellation
+POST {{apiPrefix}}/back-office/appointments/{{appointmentId}}/cancel
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "reasonCode": "COMPLIANCE_RESTRICTION",
+  "comments": "Appointment cancelled due to provider suspension."
+}
+
+### Mark a no-show (patient or provider)
+POST {{apiPrefix}}/back-office/appointments/{{appointmentId}}/no-show?partyType=PATIENT
+Authorization: Bearer {{accessToken}}
+
+
+###############################################################################
+# Stand-ins for the missing Payments / Consultation modules
+#
+# Neither module exists yet (see backend/README.md "What's implemented" ->
+# Appointments), so these back-office endpoints are what actually drives
+# an appointment from PENDING_PAYMENT -> CONFIRMED, or IN_PROGRESS ->
+# COMPLETED, outside of the automated test suite calling the application
+# services directly.
+###############################################################################
+
+### Simulate a successful payment (amount/currency must match the booked price exactly)
+POST {{apiPrefix}}/back-office/appointments/{{appointmentId}}/simulate-payment
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "outcome": "COMPLETED",
+  "paymentReference": "PAY-APT-2026-000001",
+  "amount": 1500.00,
+  "currency": "MZN"
+}
+
+### Simulate a failed payment
+POST {{apiPrefix}}/back-office/appointments/{{appointmentId}}/simulate-payment
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "outcome": "FAILED",
+  "paymentReference": "PAY-APT-2026-000001",
+  "reason": "Card declined."
+}
+
+### Simulate the consultation starting
+POST {{apiPrefix}}/back-office/appointments/{{appointmentId}}/simulate-consultation-event
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "outcome": "STARTED"
+}
+
+### Simulate the consultation completing
+POST {{apiPrefix}}/back-office/appointments/{{appointmentId}}/simulate-consultation-event
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "outcome": "COMPLETED"
+}

@@ -297,6 +297,194 @@ async def make_provider(
         await session.commit()
         return provider.id
 
+
+# --- Appointments test helpers -----------------------------------------------
+
+APPOINTMENT_PATIENT_PERMISSIONS = [
+    "APPOINTMENT_AVAILABILITY_SEARCH",
+    "APPOINTMENT_HOLD_CREATE",
+    "APPOINTMENT_HOLD_RELEASE_SELF",
+    "APPOINTMENT_BOOK_SELF",
+    "APPOINTMENT_READ_SELF",
+    "APPOINTMENT_RESCHEDULE_SELF",
+    "APPOINTMENT_CANCEL_SELF",
+    "APPOINTMENT_CHECK_IN_SELF",
+    "APPOINTMENT_WAITLIST_MANAGE_SELF",
+]
+PROVIDER_APPOINTMENT_PERMISSIONS = [
+    "PROVIDER_AVAILABILITY_MANAGE_SELF",
+    "PROVIDER_APPOINTMENT_READ_SELF",
+    "PROVIDER_APPOINTMENT_ACCEPT_SELF",
+    "PROVIDER_APPOINTMENT_DECLINE_SELF",
+    "PROVIDER_APPOINTMENT_RESCHEDULE_SELF",
+    "PROVIDER_APPOINTMENT_CANCEL_SELF",
+    "PROVIDER_APPOINTMENT_CHECK_IN_SELF",
+    "PROVIDER_APPOINTMENT_ATTENDANCE_UPDATE_SELF",
+]
+APPOINTMENT_BACKOFFICE_PERMISSIONS = [
+    "APPOINTMENT_SEARCH",
+    "APPOINTMENT_READ",
+    "APPOINTMENT_CREATE_MANUAL",
+    "APPOINTMENT_CONFIRM_OVERRIDE",
+    "APPOINTMENT_CANCEL_OVERRIDE",
+    "APPOINTMENT_STATUS_CORRECT",
+    "PROVIDER_TIME_BLOCK",
+    "APPOINTMENT_AUDIT_READ",
+]
+
+
+class BookableProvider:
+    __slots__ = ("user_id", "provider_id", "service_id", "location_id")
+
+    def __init__(self, user_id, provider_id, service_id, location_id):
+        self.user_id = user_id
+        self.provider_id = provider_id
+        self.service_id = service_id
+        self.location_id = location_id
+
+
+async def make_bookable_provider(
+    session_factory,
+    *,
+    provider_type: str = "DOCTOR",
+    delivery_modes: list[str] | None = None,
+    duration_minutes: int = 30,
+    price: float | None = 1500.00,
+    currency: str | None = "MZN",
+    pro_bono: bool = False,
+    requires_pre_screening: bool = False,
+    minimum_patient_age: int | None = None,
+    maximum_patient_age: int | None = None,
+    with_location: bool = True,
+) -> BookableProvider:
+    """Test helper: builds a fully bookable provider (ACTIVE/VERIFIED),
+    with one ACTIVE service (+ delivery modes) and, unless disabled, one
+    active physical location — everything Appointments' booking flow
+    needs from the Providers module, created directly rather than driving
+    Providers' own onboarding/publication flow end-to-end.
+    """
+    from app.modules.providers.domain.models import ProviderLocation, ProviderService, ProviderServiceMode
+
+    role_code = provider_type if provider_type in {"DOCTOR", "NUTRITIONIST"} else "DOCTOR"
+    user_id = await make_user_with_role(session_factory, role_code)
+    provider_id = await make_provider(
+        session_factory, user_id, provider_type=provider_type, verification_status="VERIFIED", profile_status="ACTIVE", publication_status="PUBLISHED"
+    )
+    modes = delivery_modes or ["VIDEO"]
+
+    async with session_factory() as session:
+        location_id = None
+        if with_location:
+            location = ProviderLocation(
+                provider_id=provider_id, location_type="PRIVATE_PRACTICE", name="Clinic", country_code="MZ",
+                is_primary=True, active=True,
+            )
+            session.add(location)
+            await session.flush()
+            location_id = location.id
+
+        service = ProviderService(
+            provider_id=provider_id, service_code="GENERAL_CONSULT", name="General Medical Consultation",
+            duration_minutes=duration_minutes, price=price, currency=currency, pro_bono=pro_bono,
+            requires_pre_screening=requires_pre_screening, minimum_patient_age=minimum_patient_age,
+            maximum_patient_age=maximum_patient_age, status="ACTIVE", publicly_visible=True,
+        )
+        session.add(service)
+        await session.flush()
+        for mode in modes:
+            session.add(ProviderServiceMode(provider_service_id=service.id, delivery_mode=mode))
+        await session.commit()
+        return BookableProvider(user_id=user_id, provider_id=provider_id, service_id=service.id, location_id=location_id)
+
+
+async def make_availability_rule(
+    session_factory,
+    provider_id,
+    service_id,
+    *,
+    delivery_mode: str = "VIDEO",
+    location_id=None,
+    days_of_week: list[str] | None = None,
+    local_start_time=None,
+    local_end_time=None,
+    timezone: str = "Africa/Maputo",
+    effective_from=None,
+    effective_until=None,
+    slot_duration_minutes: int = 30,
+    capacity: int = 1,
+    status: str = "ACTIVE",
+    minimum_booking_notice_minutes: int = 0,
+):
+    import datetime as _dt
+
+    from app.modules.appointments.domain.models import ProviderAvailabilityRule
+
+    async with session_factory() as session:
+        rule = ProviderAvailabilityRule(
+            provider_id=provider_id, service_id=service_id, location_id=location_id, delivery_mode=delivery_mode,
+            timezone=timezone, days_of_week=days_of_week or ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"],
+            local_start_time=local_start_time or _dt.time(8, 0), local_end_time=local_end_time or _dt.time(17, 0),
+            effective_from=effective_from or _dt.date.today(), effective_until=effective_until,
+            slot_duration_minutes=slot_duration_minutes, capacity=capacity, status=status,
+            minimum_booking_notice_minutes=minimum_booking_notice_minutes,
+        )
+        session.add(rule)
+        await session.commit()
+        return rule.id
+
+
+async def make_slot(
+    session_factory,
+    provider_id,
+    service_id,
+    *,
+    delivery_mode: str = "VIDEO",
+    location_id=None,
+    start_at=None,
+    end_at=None,
+    capacity: int = 1,
+    status: str = "AVAILABLE",
+    booking_closes_at=None,
+    provider_timezone: str = "Africa/Maputo",
+):
+    import datetime as _dt
+
+    from app.modules.appointments.domain.models import AppointmentSlot
+
+    start_at = start_at or (_dt.datetime.now(_dt.UTC) + _dt.timedelta(days=2))
+    end_at = end_at or (start_at + _dt.timedelta(minutes=30))
+
+    async with session_factory() as session:
+        slot = AppointmentSlot(
+            provider_id=provider_id, service_id=service_id, location_id=location_id, delivery_mode=delivery_mode,
+            start_at=start_at, end_at=end_at, provider_timezone=provider_timezone, capacity=capacity, status=status,
+            booking_closes_at=booking_closes_at,
+        )
+        session.add(slot)
+        await session.commit()
+        return slot.id
+
+
+async def create_hold_via_service(session_factory, slot_id, booking_user_id, patient_id, *, participant_count: int = 1):
+    """Drives the real `SlotHoldService` (not a raw DB insert) since a
+    hold's whole point is its hashed one-time token — tests need a real
+    plaintext token to book with, which only the service ever generates.
+    """
+    import datetime as _dt
+
+    from app.core.config import get_settings
+    from app.modules.appointments.infrastructure.repositories import SqlAlchemyHoldRepository, SqlAlchemyOutboxRepository, SqlAlchemySlotRepository
+    from app.modules.appointments.application.slot_hold_service import SlotHoldService
+
+    async with session_factory() as session:
+        service = SlotHoldService(SqlAlchemyHoldRepository(session), SqlAlchemySlotRepository(session), SqlAlchemyOutboxRepository(session), get_settings())
+        hold, token = await service.create_hold(
+            slot_id=slot_id, booking_user_id=booking_user_id, patient_id=patient_id, participant_count=participant_count,
+            idempotency_key=None, now=_dt.datetime.now(_dt.UTC),
+        )
+        await session.commit()
+        return hold.id, token
+
 DOCTOR_SECTION_PAYLOADS = {
     "PERSONAL_INFORMATION": {
         "fullName": "Ana Mabote",

@@ -7,8 +7,10 @@ info:
     checks, and maker-checker approval for doctors, nutritionists, hospitals, clinics,
     and pharmacies. **Providers**: professional profiles, registrations, qualifications,
     specialities, services, locations, institution affiliations, and publication for
-    doctors and nutritionists.'
-  version: 0.3.0
+    doctors and nutritionists. **Appointments**: provider availability, slot generation,
+    holds, booking, payment/rescheduling/cancellation, check-in, no-shows, reminders,
+    and waitlists.'
+  version: 0.4.0
 paths:
   /api/v1/auth/register/patient:
     post:
@@ -5124,6 +5126,1743 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/provider/availability-rules:
+    post:
+      tags:
+      - Appointments — Provider Schedule
+      summary: Create an availability rule
+      operationId: create_rule_api_v1_appointments_provider_availability_rules_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAvailabilityRuleRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Appointments — Provider Schedule
+      summary: List the current provider's availability rules
+      operationId: list_rules_api_v1_appointments_provider_availability_rules_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - name: serviceId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Serviceid
+      - name: deliveryMode
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Deliverymode
+      - name: locationId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Locationid
+      - name: effectiveOn
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Effectiveon
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/provider/availability-rules/{rule_id}:
+    get:
+      tags:
+      - Appointments — Provider Schedule
+      summary: Get an availability rule
+      operationId: get_rule_api_v1_appointments_provider_availability_rules__rule_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - Appointments — Provider Schedule
+      summary: Update an availability rule
+      operationId: update_rule_api_v1_appointments_provider_availability_rules__rule_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAvailabilityRuleRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/provider/availability-rules/{rule_id}/deactivate:
+    post:
+      tags:
+      - Appointments — Provider Schedule
+      summary: Deactivate an availability rule
+      operationId: deactivate_rule_api_v1_appointments_provider_availability_rules__rule_id__deactivate_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/provider/availability-rules/{rule_id}/archive:
+    post:
+      tags:
+      - Appointments — Provider Schedule
+      summary: Archive an availability rule
+      operationId: archive_rule_api_v1_appointments_provider_availability_rules__rule_id__archive_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: rule_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Rule Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/provider/availability-exceptions:
+    get:
+      tags:
+      - Appointments — Provider Schedule
+      summary: List the current provider's availability exceptions
+      operationId: list_exceptions_api_v1_appointments_provider_availability_exceptions_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - Appointments — Provider Schedule
+      summary: Create an availability exception
+      operationId: create_exception_api_v1_appointments_provider_availability_exceptions_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExceptionRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/appointments/provider/availability-exceptions/{exception_id}:
+    delete:
+      tags:
+      - Appointments — Provider Schedule
+      summary: Cancel an availability exception
+      operationId: cancel_exception_api_v1_appointments_provider_availability_exceptions__exception_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: exception_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Exception Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/public/providers/{provider_id}/availability:
+    get:
+      tags:
+      - Appointments — Public
+      summary: Search a provider's public availability
+      operationId: search_availability_api_v1_public_providers__provider_id__availability_get
+      parameters:
+      - name: provider_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Provider Id
+      - name: serviceId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Serviceid
+      - name: dateFrom
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: Datefrom
+      - name: dateTo
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: Dateto
+      - name: deliveryMode
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Deliverymode
+      - name: locationId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Locationid
+      - name: timezone
+        in: query
+        required: false
+        schema:
+          type: string
+          title: Timezone
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Page
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 100
+          title: Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/holds:
+    post:
+      tags:
+      - Appointments — Holds
+      summary: Create a temporary slot hold
+      operationId: create_hold_api_v1_appointments_holds_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHoldRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/holds/{hold_id}:
+    delete:
+      tags:
+      - Appointments — Holds
+      summary: Release a slot hold
+      operationId: release_hold_api_v1_appointments_holds__hold_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: hold_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Hold Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments:
+    post:
+      tags:
+      - Appointments — Booking
+      summary: Book an appointment
+      operationId: create_appointment_api_v1_appointments_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAppointmentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/me:
+    get:
+      tags:
+      - Appointments — Booking
+      summary: Get the current user's appointments
+      operationId: get_my_appointments_api_v1_appointments_me_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - name: dateFrom
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Datefrom
+      - name: dateTo
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Dateto
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Page
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Size
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          default: startAt,asc
+          title: Sort
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/{appointment_id}:
+    get:
+      tags:
+      - Appointments — Booking
+      summary: Get an appointment
+      operationId: get_appointment_api_v1_appointments__appointment_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/provider/calendar:
+    get:
+      tags:
+      - Appointments — Provider
+      summary: Get the current provider's calendar
+      operationId: get_calendar_api_v1_appointments_provider_calendar_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: dateFrom
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: Datefrom
+      - name: dateTo
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+          title: Dateto
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - name: serviceId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Serviceid
+      - name: locationId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Locationid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/provider/{appointment_id}/accept:
+    post:
+      tags:
+      - Appointments — Provider
+      summary: Accept a pending-confirmation appointment
+      operationId: accept_appointment_api_v1_appointments_provider__appointment_id__accept_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/provider/{appointment_id}/decline:
+    post:
+      tags:
+      - Appointments — Provider
+      summary: Decline a pending-confirmation appointment
+      operationId: decline_appointment_api_v1_appointments_provider__appointment_id__decline_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeclineAppointmentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/{appointment_id}/reschedule:
+    post:
+      tags:
+      - Appointments — Booking
+      summary: Reschedule an appointment (patient)
+      operationId: reschedule_appointment_api_v1_appointments__appointment_id__reschedule_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RescheduleRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/provider/{appointment_id}/propose-reschedule:
+    post:
+      tags:
+      - Appointments — Provider
+      summary: Propose a new time for an appointment
+      operationId: propose_reschedule_api_v1_appointments_provider__appointment_id__propose_reschedule_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposeRescheduleRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/{appointment_id}/cancel:
+    post:
+      tags:
+      - Appointments — Booking
+      summary: Cancel an appointment (patient)
+      operationId: cancel_appointment_patient_api_v1_appointments__appointment_id__cancel_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelAppointmentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/provider/{appointment_id}/cancel:
+    post:
+      tags:
+      - Appointments — Provider
+      summary: Cancel an appointment (provider)
+      operationId: cancel_appointment_provider_api_v1_appointments_provider__appointment_id__cancel_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelAppointmentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/{appointment_id}/check-in:
+    post:
+      tags:
+      - Appointments — Booking
+      summary: Patient check-in
+      operationId: check_in_patient_api_v1_appointments__appointment_id__check_in_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckInRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/provider/{appointment_id}/check-in:
+    post:
+      tags:
+      - Appointments — Provider
+      summary: Provider check-in
+      operationId: check_in_provider_api_v1_appointments_provider__appointment_id__check_in_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/appointments/waitlist:
+    post:
+      tags:
+      - Appointments — Waitlist
+      summary: Join a provider's waitlist
+      operationId: join_waitlist_api_v1_appointments_waitlist_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinWaitlistRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+      security:
+      - HTTPBearer: []
+  /api/v1/appointments/waitlist/{entry_id}:
+    delete:
+      tags:
+      - Appointments — Waitlist
+      summary: Leave a waitlist
+      operationId: leave_waitlist_api_v1_appointments_waitlist__entry_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: entry_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Entry Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/back-office/appointments:
+    get:
+      tags:
+      - Appointments — Back Office
+      summary: Search appointments
+      operationId: search_appointments_api_v1_back_office_appointments_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointmentNumber
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Appointmentnumber
+      - name: providerId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Providerid
+      - name: patientId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Patientid
+      - name: serviceId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Serviceid
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+      - name: paymentStatus
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Paymentstatus
+      - name: dateFrom
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Datefrom
+      - name: dateTo
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Dateto
+      - name: deliveryMode
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Deliverymode
+      - name: institutionId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Institutionid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Page
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - Appointments — Back Office
+      summary: Create a manual appointment
+      operationId: create_manual_appointment_api_v1_back_office_appointments_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateManualAppointmentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/back-office/appointments/{appointment_id}:
+    get:
+      tags:
+      - Appointments — Back Office
+      summary: Get appointment detail
+      operationId: get_appointment_detail_api_v1_back_office_appointments__appointment_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/back-office/appointments/{appointment_id}/confirm:
+    post:
+      tags:
+      - Appointments — Back Office
+      summary: Manually confirm an appointment
+      operationId: manually_confirm_api_v1_back_office_appointments__appointment_id__confirm_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualConfirmRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/back-office/appointments/{appointment_id}/correct-status:
+    post:
+      tags:
+      - Appointments — Back Office
+      summary: Administrative status correction
+      operationId: correct_status_api_v1_back_office_appointments__appointment_id__correct_status_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectStatusRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/back-office/appointments/{appointment_id}/cancel:
+    post:
+      tags:
+      - Appointments — Back Office
+      summary: Cancel an appointment (platform)
+      operationId: cancel_appointment_platform_api_v1_back_office_appointments__appointment_id__cancel_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelAppointmentRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/back-office/appointments/{appointment_id}/no-show:
+    post:
+      tags:
+      - Appointments — Back Office
+      summary: Mark a patient or provider no-show
+      operationId: mark_no_show_api_v1_back_office_appointments__appointment_id__no_show_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      - name: partyType
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Partytype
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/back-office/appointments/{appointment_id}/simulate-payment:
+    post:
+      tags:
+      - Appointments — Back Office
+      summary: Simulate a payment webhook (stand-in for the Payments module)
+      operationId: simulate_payment_event_api_v1_back_office_appointments__appointment_id__simulate_payment_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulatePaymentEventRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/back-office/appointments/{appointment_id}/simulate-consultation-event:
+    post:
+      tags:
+      - Appointments — Back Office
+      summary: Simulate a consultation event (stand-in for the Consultation module)
+      operationId: simulate_consultation_event_api_v1_back_office_appointments__appointment_id__simulate_consultation_event_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: appointment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Appointment Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulateConsultationEventRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/back-office/providers/{provider_id}/block-time:
+    post:
+      tags:
+      - Appointments — Back Office
+      summary: Block provider time
+      operationId: block_provider_time_api_v1_back_office_providers__provider_id__block_time_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: provider_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Provider Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockProviderTimeRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Unauthorized
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: Forbidden
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /health:
     get:
       tags:
@@ -5283,6 +7022,50 @@ components:
       required:
       - roleCode
       title: AssignRoleRequest
+    BlockProviderTimeRequest:
+      properties:
+        startAt:
+          type: string
+          format: date-time
+          title: Startat
+        endAt:
+          type: string
+          format: date-time
+          title: Endat
+        timezone:
+          type: string
+          title: Timezone
+        reasonCode:
+          type: string
+          minLength: 1
+          title: Reasoncode
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+      type: object
+      required:
+      - startAt
+      - endAt
+      - timezone
+      - reasonCode
+      title: BlockProviderTimeRequest
+    CancelAppointmentRequest:
+      properties:
+        reasonCode:
+          type: string
+          minLength: 1
+          title: Reasoncode
+        comments:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comments
+      type: object
+      required:
+      - reasonCode
+      title: CancelAppointmentRequest
     ChangeEmailRequest:
       properties:
         newEmail:
@@ -5323,6 +7106,20 @@ components:
       - currentPassword
       - newPassword
       title: ChangePasswordRequest
+    CheckInRequest:
+      properties:
+        deviceTimezone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Devicetimezone
+        locationConfirmation:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Locationconfirmation
+      type: object
+      title: CheckInRequest
     CompleteReviewRequest:
       properties:
         recommendation:
@@ -5496,6 +7293,25 @@ components:
       - reason
       - version
       title: CorrectProviderRequest
+    CorrectStatusRequest:
+      properties:
+        newStatus:
+          type: string
+          title: Newstatus
+        reason:
+          type: string
+          minLength: 1
+          title: Reason
+        evidence:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Evidence
+      type: object
+      required:
+      - newStatus
+      - reason
+      title: CorrectStatusRequest
     CreateAffiliationRequest:
       properties:
         institutionId:
@@ -5533,6 +7349,211 @@ components:
       - institutionId
       - affiliationType
       title: CreateAffiliationRequest
+    CreateAppointmentRequest:
+      properties:
+        holdId:
+          type: string
+          format: uuid
+          title: Holdid
+        holdToken:
+          type: string
+          title: Holdtoken
+        patientId:
+          type: string
+          format: uuid
+          title: Patientid
+        dependantId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Dependantid
+        screeningResponseId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Screeningresponseid
+        reasonForVisit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reasonforvisit
+        acceptCancellationPolicy:
+          type: boolean
+          title: Acceptcancellationpolicy
+        requestedDisplayTimezone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Requesteddisplaytimezone
+      type: object
+      required:
+      - holdId
+      - holdToken
+      - patientId
+      - acceptCancellationPolicy
+      title: CreateAppointmentRequest
+    CreateAvailabilityRuleRequest:
+      properties:
+        serviceId:
+          type: string
+          format: uuid
+          title: Serviceid
+        deliveryMode:
+          type: string
+          title: Deliverymode
+        locationId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Locationid
+        timezone:
+          type: string
+          title: Timezone
+        daysOfWeek:
+          items:
+            type: string
+          type: array
+          minItems: 1
+          title: Daysofweek
+        localStartTime:
+          type: string
+          format: time
+          title: Localstarttime
+        localEndTime:
+          type: string
+          format: time
+          title: Localendtime
+        effectiveFrom:
+          type: string
+          format: date
+          title: Effectivefrom
+        effectiveUntil:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Effectiveuntil
+        slotDurationMinutes:
+          type: integer
+          maximum: 480.0
+          minimum: 5.0
+          title: Slotdurationminutes
+        bufferBeforeMinutes:
+          type: integer
+          title: Bufferbeforeminutes
+          default: 0
+        bufferAfterMinutes:
+          type: integer
+          title: Bufferafterminutes
+          default: 0
+        minimumBookingNoticeMinutes:
+          type: integer
+          title: Minimumbookingnoticeminutes
+          default: 0
+        maximumAdvanceBookingDays:
+          type: integer
+          title: Maximumadvancebookingdays
+          default: 60
+        capacity:
+          type: integer
+          maximum: 1000.0
+          minimum: 1.0
+          title: Capacity
+          default: 1
+      type: object
+      required:
+      - serviceId
+      - deliveryMode
+      - timezone
+      - daysOfWeek
+      - localStartTime
+      - localEndTime
+      - effectiveFrom
+      - slotDurationMinutes
+      title: CreateAvailabilityRuleRequest
+    CreateExceptionRequest:
+      properties:
+        exceptionType:
+          type: string
+          title: Exceptiontype
+        reasonCode:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reasoncode
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+        startAt:
+          type: string
+          format: date-time
+          title: Startat
+        endAt:
+          type: string
+          format: date-time
+          title: Endat
+        timezone:
+          type: string
+          title: Timezone
+        serviceId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Serviceid
+        locationId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Locationid
+        deliveryMode:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Deliverymode
+        slotDurationMinutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Slotdurationminutes
+        capacity:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Capacity
+      type: object
+      required:
+      - exceptionType
+      - startAt
+      - endAt
+      - timezone
+      title: CreateExceptionRequest
+    CreateHoldRequest:
+      properties:
+        slotId:
+          type: string
+          format: uuid
+          title: Slotid
+        patientId:
+          type: string
+          format: uuid
+          title: Patientid
+        participantCount:
+          type: integer
+          minimum: 1.0
+          title: Participantcount
+          default: 1
+      type: object
+      required:
+      - slotId
+      - patientId
+      title: CreateHoldRequest
     CreateInformationRequestRequest:
       properties:
         reasonCode:
@@ -5630,6 +7651,32 @@ components:
       - locationType
       - name
       title: CreateLocationRequest
+    CreateManualAppointmentRequest:
+      properties:
+        slotId:
+          type: string
+          format: uuid
+          title: Slotid
+        patientId:
+          type: string
+          format: uuid
+          title: Patientid
+        reason:
+          type: string
+          minLength: 1
+          title: Reason
+        screeningResponseId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Screeningresponseid
+      type: object
+      required:
+      - slotId
+      - patientId
+      - reason
+      title: CreateManualAppointmentRequest
     CreateMediaUploadRequest:
       properties:
         fileName:
@@ -5857,6 +7904,21 @@ components:
       required:
       - currentPassword
       title: DeactivateAccountRequest
+    DeclineAppointmentRequest:
+      properties:
+        reasonCode:
+          type: string
+          minLength: 1
+          title: Reasoncode
+        comments:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comments
+      type: object
+      required:
+      - reasonCode
+      title: DeclineAppointmentRequest
     DeviceInfoIn:
       properties:
         deviceId:
@@ -6061,6 +8123,58 @@ components:
       - itemType
       - instruction
       title: InformationRequestItemIn
+    JoinWaitlistRequest:
+      properties:
+        providerId:
+          type: string
+          format: uuid
+          title: Providerid
+        serviceId:
+          type: string
+          format: uuid
+          title: Serviceid
+        patientId:
+          type: string
+          format: uuid
+          title: Patientid
+        dateFrom:
+          type: string
+          format: date
+          title: Datefrom
+        dateTo:
+          type: string
+          format: date
+          title: Dateto
+        preferredDeliveryModes:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Preferreddeliverymodes
+        preferredLocationIds:
+          anyOf:
+          - items:
+              type: string
+              format: uuid
+            type: array
+          - type: 'null'
+          title: Preferredlocationids
+        preferredTimePeriods:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Preferredtimeperiods
+      type: object
+      required:
+      - providerId
+      - serviceId
+      - patientId
+      - dateFrom
+      - dateTo
+      title: JoinWaitlistRequest
     LinkSocialProviderRequest:
       properties:
         provider:
@@ -6095,6 +8209,16 @@ components:
       - email
       - password
       title: LoginRequest
+    ManualConfirmRequest:
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          title: Reason
+      type: object
+      required:
+      - reason
+      title: ManualConfirmRequest
     PatientRegisterRequest:
       properties:
         email:
@@ -6142,6 +8266,21 @@ components:
       - privacyPolicyAccepted
       - healthDataConsentAccepted
       title: PatientRegisterRequest
+    ProposeRescheduleRequest:
+      properties:
+        proposedStartAt:
+          type: string
+          format: date-time
+          title: Proposedstartat
+        comments:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comments
+      type: object
+      required:
+      - proposedStartAt
+      title: ProposeRescheduleRequest
     PublishProviderRequest:
       properties:
         confirmPublicProfile:
@@ -6269,6 +8408,30 @@ components:
           title: Reason
       type: object
       title: ReleaseApplicationRequest
+    RescheduleRequest:
+      properties:
+        newHoldId:
+          type: string
+          format: uuid
+          title: Newholdid
+        newHoldToken:
+          type: string
+          title: Newholdtoken
+        reasonCode:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reasoncode
+        comments:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Comments
+      type: object
+      required:
+      - newHoldId
+      - newHoldToken
+      title: RescheduleRequest
     ResendEmailVerificationRequest:
       properties:
         email:
@@ -6431,6 +8594,43 @@ components:
       - lastUsedAt
       - current
       title: SessionOut
+    SimulateConsultationEventRequest:
+      properties:
+        outcome:
+          type: string
+          title: Outcome
+      type: object
+      required:
+      - outcome
+      title: SimulateConsultationEventRequest
+    SimulatePaymentEventRequest:
+      properties:
+        outcome:
+          type: string
+          title: Outcome
+        paymentReference:
+          type: string
+          title: Paymentreference
+        amount:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Amount
+        currency:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Currency
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reason
+      type: object
+      required:
+      - outcome
+      - paymentReference
+      title: SimulatePaymentEventRequest
     SocialLoginRequest:
       properties:
         provider:
@@ -6649,6 +8849,63 @@ components:
           title: Enddate
       type: object
       title: UpdateAffiliationRequest
+    UpdateAvailabilityRuleRequest:
+      properties:
+        localStartTime:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Localstarttime
+        localEndTime:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Localendtime
+        effectiveUntil:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Effectiveuntil
+        slotDurationMinutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Slotdurationminutes
+        bufferBeforeMinutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Bufferbeforeminutes
+        bufferAfterMinutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Bufferafterminutes
+        minimumBookingNoticeMinutes:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Minimumbookingnoticeminutes
+        maximumAdvanceBookingDays:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Maximumadvancebookingdays
+        capacity:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Capacity
+        version:
+          type: integer
+          title: Version
+      type: object
+      required:
+      - version
+      title: UpdateAvailabilityRuleRequest
     UpdateChecklistItemRequest:
       properties:
         result:
@@ -7181,5 +9438,19 @@ tags:
   description: Unauthenticated public provider profiles
 - name: Providers — Back Office
   description: Search, detail, corrections, suspend/reinstate
+- name: Appointments — Provider Schedule
+  description: Availability rules and exceptions
+- name: Appointments — Public
+  description: Unauthenticated availability search
+- name: Appointments — Holds
+  description: Temporary slot reservations
+- name: Appointments — Booking
+  description: Booking, retrieval, reschedule, cancellation, check-in
+- name: Appointments — Provider
+  description: Calendar, accept/decline, cancel, check-in (provider side)
+- name: Appointments — Waitlist
+  description: Join/leave a provider's waitlist
+- name: Appointments — Back Office
+  description: Search, manual booking, corrections, provider time blocks
 - name: System
   description: Health checks

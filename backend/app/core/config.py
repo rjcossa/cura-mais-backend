@@ -132,6 +132,25 @@ class Settings(BaseSettings):
 
     frontend_base_url: str = "http://localhost:3000"
 
+    # --- Appointments --------------------------------------------------
+    # Operationally-tunable defaults (spec sections 12.3, 18.2, 19.5,
+    # 21.1-21.2, 35) — deliberately deployment-configurable since none of
+    # these have a real per-service/per-provider policy source yet (no
+    # such columns exist on `provider_services`; see
+    # `appointments/domain/rules.py`'s module docstring for why this
+    # module falls back to one platform-wide policy).
+    appointment_hold_duration_minutes: int = 10
+    appointment_max_active_holds_per_user: int = 3
+    appointment_slot_generation_window_days: int = 60
+    appointment_max_reschedule_count: int = 3
+    appointment_reschedule_notice_hours: int = 4
+    appointment_free_cancellation_hours_before: int = 24
+    appointment_late_cancellation_fee_percentage: float = 50.0
+    appointment_no_show_fee_percentage: float = 100.0
+    appointment_patient_no_show_grace_minutes: int = 15
+    appointment_provider_no_show_grace_minutes: int = 15
+    appointment_scheduled_task_interval_seconds: float = 60.0
+
     @property
     def is_production(self) -> bool:
         return self.environment.lower() in {"production", "prod"}

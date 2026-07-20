@@ -99,13 +99,44 @@ PERMISSION_DESCRIPTIONS: dict[PermissionCode, str] = {
     PermissionCode.PROVIDER_PUBLICATION_HISTORY_READ: "Read provider publication history",
     PermissionCode.PROVIDER_AFFILIATION_CONFIRM: "Confirm a provider's institution affiliation",
     PermissionCode.PROVIDER_AFFILIATION_REJECT: "Reject a provider's institution affiliation",
+    # Appointments: patient self-service
+    PermissionCode.APPOINTMENT_AVAILABILITY_SEARCH: "Search public provider availability",
+    PermissionCode.APPOINTMENT_HOLD_CREATE: "Create a temporary appointment-slot hold",
+    PermissionCode.APPOINTMENT_HOLD_RELEASE_SELF: "Release own appointment-slot hold",
+    PermissionCode.APPOINTMENT_BOOK_SELF: "Book an appointment",
+    PermissionCode.APPOINTMENT_READ_SELF: "Read own appointments",
+    PermissionCode.APPOINTMENT_RESCHEDULE_SELF: "Reschedule own appointment",
+    PermissionCode.APPOINTMENT_CANCEL_SELF: "Cancel own appointment",
+    PermissionCode.APPOINTMENT_CHECK_IN_SELF: "Check in to own appointment",
+    PermissionCode.APPOINTMENT_WAITLIST_MANAGE_SELF: "Join/leave an appointment waitlist",
+    # Appointments: provider self-service
+    PermissionCode.PROVIDER_AVAILABILITY_MANAGE_SELF: "Manage own availability rules and exceptions",
+    PermissionCode.PROVIDER_APPOINTMENT_READ_SELF: "Read own appointments (provider calendar)",
+    PermissionCode.PROVIDER_APPOINTMENT_ACCEPT_SELF: "Accept a pending-confirmation appointment",
+    PermissionCode.PROVIDER_APPOINTMENT_DECLINE_SELF: "Decline a pending-confirmation appointment",
+    PermissionCode.PROVIDER_APPOINTMENT_RESCHEDULE_SELF: "Propose rescheduling an own appointment",
+    PermissionCode.PROVIDER_APPOINTMENT_CANCEL_SELF: "Cancel an own appointment",
+    PermissionCode.PROVIDER_APPOINTMENT_CHECK_IN_SELF: "Check in to an own appointment",
+    PermissionCode.PROVIDER_APPOINTMENT_ATTENDANCE_UPDATE_SELF: "Update attendance on an own appointment",
+    # Appointments: back office
+    PermissionCode.APPOINTMENT_SEARCH: "Search appointments",
+    PermissionCode.APPOINTMENT_READ: "Read any appointment",
+    PermissionCode.APPOINTMENT_CREATE_MANUAL: "Create a manual appointment booking",
+    PermissionCode.APPOINTMENT_CONFIRM_OVERRIDE: "Manually confirm an appointment / simulate a payment or consultation event",
+    PermissionCode.APPOINTMENT_CANCEL_OVERRIDE: "Cancel an appointment as the platform",
+    PermissionCode.APPOINTMENT_STATUS_CORRECT: "Administratively correct an appointment's status / mark a no-show",
+    PermissionCode.PROVIDER_TIME_BLOCK: "Block provider time administratively",
+    PermissionCode.APPOINTMENT_AUDIT_READ: "Read appointment audit/history records",
 }
 
 # Every authenticated user gets these regardless of role — anyone might
 # start an onboarding application (a patient becoming a doctor, an
 # existing doctor adding a nutrition credential, etc.), so these are not
 # gated by a specific applicant-type role the way approval/review
-# permissions are.
+# permissions are. The Appointments self-service permissions join this set
+# for the same reason: a doctor or back-office agent can just as easily be
+# booking an appointment as a patient, for themself or a dependant, as any
+# other authenticated user.
 BASE_PERMISSIONS = {
     PermissionCode.USER_SELF_READ,
     PermissionCode.USER_SELF_UPDATE,
@@ -117,6 +148,15 @@ BASE_PERMISSIONS = {
     PermissionCode.ONBOARDING_INFORMATION_REQUEST_READ_SELF,
     PermissionCode.ONBOARDING_INFORMATION_REQUEST_RESPOND_SELF,
     PermissionCode.ONBOARDING_APPLICATION_WITHDRAW_SELF,
+    PermissionCode.APPOINTMENT_AVAILABILITY_SEARCH,
+    PermissionCode.APPOINTMENT_HOLD_CREATE,
+    PermissionCode.APPOINTMENT_HOLD_RELEASE_SELF,
+    PermissionCode.APPOINTMENT_BOOK_SELF,
+    PermissionCode.APPOINTMENT_READ_SELF,
+    PermissionCode.APPOINTMENT_RESCHEDULE_SELF,
+    PermissionCode.APPOINTMENT_CANCEL_SELF,
+    PermissionCode.APPOINTMENT_CHECK_IN_SELF,
+    PermissionCode.APPOINTMENT_WAITLIST_MANAGE_SELF,
 }
 
 # Reviewer-level onboarding permissions (spec 25.2) — granted to reviewers
@@ -186,19 +226,50 @@ PROVIDER_BACKOFFICE_PERMISSIONS = {
     PermissionCode.PROVIDER_AFFILIATION_REJECT,
 }
 
+# Appointments: provider self-service (spec 31.2) — unlike
+# PROVIDER_SELF_PERMISSIONS (profile-building, granted to applicants too),
+# these are scoped to *approved* DOCTOR/NUTRITIONIST only: an applicant
+# pending approval has no business managing a live schedule or accepting
+# real bookings yet.
+PROVIDER_APPOINTMENT_PERMISSIONS = {
+    PermissionCode.PROVIDER_AVAILABILITY_MANAGE_SELF,
+    PermissionCode.PROVIDER_APPOINTMENT_READ_SELF,
+    PermissionCode.PROVIDER_APPOINTMENT_ACCEPT_SELF,
+    PermissionCode.PROVIDER_APPOINTMENT_DECLINE_SELF,
+    PermissionCode.PROVIDER_APPOINTMENT_RESCHEDULE_SELF,
+    PermissionCode.PROVIDER_APPOINTMENT_CANCEL_SELF,
+    PermissionCode.PROVIDER_APPOINTMENT_CHECK_IN_SELF,
+    PermissionCode.PROVIDER_APPOINTMENT_ATTENDANCE_UPDATE_SELF,
+}
+
+# Appointments: back office (spec 31.3) — spec doesn't define its own
+# reviewer/approver split for these actions either, same reasoning as
+# PROVIDER_BACKOFFICE_PERMISSIONS above.
+APPOINTMENT_BACKOFFICE_PERMISSIONS = {
+    PermissionCode.APPOINTMENT_SEARCH,
+    PermissionCode.APPOINTMENT_READ,
+    PermissionCode.APPOINTMENT_CREATE_MANUAL,
+    PermissionCode.APPOINTMENT_CONFIRM_OVERRIDE,
+    PermissionCode.APPOINTMENT_CANCEL_OVERRIDE,
+    PermissionCode.APPOINTMENT_STATUS_CORRECT,
+    PermissionCode.PROVIDER_TIME_BLOCK,
+    PermissionCode.APPOINTMENT_AUDIT_READ,
+}
+
 ROLE_PERMISSIONS: dict[RoleCode, set[PermissionCode]] = {
     RoleCode.PATIENT: BASE_PERMISSIONS,
     RoleCode.DOCTOR_APPLICANT: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS,
-    RoleCode.DOCTOR: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS,
+    RoleCode.DOCTOR: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS | PROVIDER_APPOINTMENT_PERMISSIONS,
     RoleCode.NUTRITIONIST_APPLICANT: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS,
-    RoleCode.NUTRITIONIST: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS,
+    RoleCode.NUTRITIONIST: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS | PROVIDER_APPOINTMENT_PERMISSIONS,
     RoleCode.HOSPITAL_ADMIN: BASE_PERMISSIONS,
     RoleCode.PHARMACY_ADMIN: BASE_PERMISSIONS,
     RoleCode.SUPPORT_AGENT: BASE_PERMISSIONS | {PermissionCode.USER_ADMIN_READ},
     RoleCode.BACK_OFFICE_REVIEWER: BASE_PERMISSIONS
     | {PermissionCode.USER_ADMIN_READ}
     | ONBOARDING_REVIEWER_PERMISSIONS
-    | PROVIDER_BACKOFFICE_PERMISSIONS,
+    | PROVIDER_BACKOFFICE_PERMISSIONS
+    | APPOINTMENT_BACKOFFICE_PERMISSIONS,
     RoleCode.BACK_OFFICE_APPROVER: BASE_PERMISSIONS
     | {
         PermissionCode.USER_ADMIN_READ,
@@ -211,7 +282,8 @@ ROLE_PERMISSIONS: dict[RoleCode, set[PermissionCode]] = {
     }
     | ONBOARDING_REVIEWER_PERMISSIONS
     | ONBOARDING_APPROVER_PERMISSIONS
-    | PROVIDER_BACKOFFICE_PERMISSIONS,
+    | PROVIDER_BACKOFFICE_PERMISSIONS
+    | APPOINTMENT_BACKOFFICE_PERMISSIONS,
     RoleCode.PLATFORM_ADMIN: BASE_PERMISSIONS | set(PermissionCode),
 }
 

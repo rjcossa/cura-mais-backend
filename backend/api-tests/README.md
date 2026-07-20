@@ -31,6 +31,8 @@ VS Code extension (`humao.rest-client`). Open any `.http` file and click
 | [`onboarding-back-office.http`](onboarding-back-office.http) | The reviewer/approver flow: search applications, assign/claim, checklist, verification checks, risk flags, decisions |
 | [`providers-self-service.http`](providers-self-service.http) | Provider profile, completeness, registrations, qualifications, specialities, languages, services, locations, affiliations, media, publication, and public profile lookup |
 | [`providers-back-office.http`](providers-back-office.http) | Search, detail, corrections, suspend/reinstate/hide, and the institution affiliation confirm/reject stand-in |
+| [`appointments-self-service.http`](appointments-self-service.http) | Provider availability rules/exceptions, public availability search, slot holds, booking, patient/provider retrieval, rescheduling, cancellation, check-in, waitlist |
+| [`appointments-back-office.http`](appointments-back-office.http) | Search, detail, manual confirm/booking, provider time blocking, status correction, platform cancellation, no-show marking, and the payment/consultation webhook stand-ins |
 
 ## Chaining requests
 

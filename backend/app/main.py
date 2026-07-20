@@ -41,6 +41,11 @@ from app.modules.providers.application.outbox_dispatcher import run_polling_loop
 from app.modules.providers.application.scheduled_tasks import (
     run_polling_loop as run_providers_scheduled_tasks,
 )
+from app.modules.appointments.api.router import appointments_router
+from app.modules.appointments.application.outbox_dispatcher import run_polling_loop as run_appointments_outbox_loop
+from app.modules.appointments.application.scheduled_tasks import (
+    run_polling_loop as run_appointments_scheduled_tasks,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +63,8 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(run_onboarding_scheduled_tasks(stop_event=stop_event)),
         asyncio.create_task(run_providers_outbox_loop(stop_event=stop_event)),
         asyncio.create_task(run_providers_scheduled_tasks(stop_event=stop_event)),
+        asyncio.create_task(run_appointments_outbox_loop(stop_event=stop_event)),
+        asyncio.create_task(run_appointments_scheduled_tasks(stop_event=stop_event)),
     ]
 
     yield
@@ -86,9 +93,11 @@ def create_app() -> FastAPI:
             "review, verification checks, and maker-checker approval for doctors, "
             "nutritionists, hospitals, clinics, and pharmacies. **Providers**: professional "
             "profiles, registrations, qualifications, specialities, services, locations, "
-            "institution affiliations, and publication for doctors and nutritionists."
+            "institution affiliations, and publication for doctors and nutritionists. "
+            "**Appointments**: provider availability, slot generation, holds, booking, "
+            "payment/rescheduling/cancellation, check-in, no-shows, reminders, and waitlists."
         ),
-        version="0.3.0",
+        version="0.4.0",
         lifespan=lifespan,
         openapi_tags=[
             {"name": "Authentication", "description": "Registration, login, token refresh, logout"},
@@ -107,6 +116,13 @@ def create_app() -> FastAPI:
             {"name": "Providers — Reference Data", "description": "Reference specialities lookup"},
             {"name": "Providers — Public", "description": "Unauthenticated public provider profiles"},
             {"name": "Providers — Back Office", "description": "Search, detail, corrections, suspend/reinstate"},
+            {"name": "Appointments — Provider Schedule", "description": "Availability rules and exceptions"},
+            {"name": "Appointments — Public", "description": "Unauthenticated availability search"},
+            {"name": "Appointments — Holds", "description": "Temporary slot reservations"},
+            {"name": "Appointments — Booking", "description": "Booking, retrieval, reschedule, cancellation, check-in"},
+            {"name": "Appointments — Provider", "description": "Calendar, accept/decline, cancel, check-in (provider side)"},
+            {"name": "Appointments — Waitlist", "description": "Join/leave a provider's waitlist"},
+            {"name": "Appointments — Back Office", "description": "Search, manual booking, corrections, provider time blocks"},
             {"name": "System", "description": "Health checks"},
         ],
     )
@@ -125,6 +141,7 @@ def create_app() -> FastAPI:
     app.include_router(identity_router, prefix=settings.api_v1_prefix)
     app.include_router(onboarding_router, prefix=settings.api_v1_prefix)
     app.include_router(providers_router, prefix=settings.api_v1_prefix)
+    app.include_router(appointments_router, prefix=settings.api_v1_prefix)
 
     @app.get("/health", tags=["System"], summary="Liveness check")
     async def health() -> dict:

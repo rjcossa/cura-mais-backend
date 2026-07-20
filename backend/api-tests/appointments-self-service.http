@@ -1,0 +1,297 @@
+### Appointments — Self-Service + Public
+### Provider schedule setup (availability rules/exceptions), public
+### availability search, slot holds, booking, patient/provider retrieval,
+### rescheduling, cancellation, check-in, and waitlist.
+### See ../README (api-tests) for setup notes.
+###
+### This flow needs TWO accounts: a bookable DOCTOR/NUTRITIONIST provider
+### (with an ACTIVE service — see Providers section below) and a PATIENT.
+### Fastest way to get a ready-to-use provider without the full
+### registration + onboarding-approval round trip:
+###   python -m scripts.create_user --email doctor@example.com --role DOCTOR --create-provider
+### then use scripts/assign_role.py or a direct DB update to set the
+### provider's profile_status=ACTIVE/verification_status=VERIFIED if the
+### script doesn't already do so — see providers-self-service.http.
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@doctorEmail = doctor.appt.test1@example.com
+@doctorPassword = SuperSecret123!
+@patientEmail = ana.appt.test1@example.com
+@patientPassword = SuperSecret123!
+
+
+### Log in as the provider
+# @name providerLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{doctorEmail}}",
+  "password": "{{doctorPassword}}"
+}
+
+###
+
+@providerToken = {{providerLogin.response.body.$.data.accessToken}}
+
+### Log in as the patient
+# @name patientLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+###
+
+@patientToken = {{patientLogin.response.body.$.data.accessToken}}
+
+
+###############################################################################
+# One-time setup: a bookable service (Providers module)
+###############################################################################
+
+### Create a service to schedule availability against
+# @name createService
+POST {{apiPrefix}}/providers/me/services
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "serviceCode": "GENERAL_CONSULT",
+  "name": "General Medical Consultation",
+  "durationMinutes": 30,
+  "price": 1500.00,
+  "currency": "MZN",
+  "deliveryModes": ["VIDEO"],
+  "status": "ACTIVE"
+}
+
+###
+
+@serviceId = {{createService.response.body.$.data.id}}
+
+
+###############################################################################
+# Provider availability rules and exceptions
+###############################################################################
+
+### Create a weekly availability rule
+# @name createRule
+POST {{apiPrefix}}/appointments/provider/availability-rules
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "serviceId": "{{serviceId}}",
+  "deliveryMode": "VIDEO",
+  "timezone": "Africa/Maputo",
+  "daysOfWeek": ["MONDAY", "WEDNESDAY", "FRIDAY"],
+  "localStartTime": "08:00:00",
+  "localEndTime": "12:00:00",
+  "effectiveFrom": "2026-08-01",
+  "slotDurationMinutes": 30,
+  "bufferAfterMinutes": 10,
+  "minimumBookingNoticeMinutes": 60,
+  "capacity": 1
+}
+
+###
+
+@ruleId = {{createRule.response.body.$.data.id}}
+
+### List availability rules
+GET {{apiPrefix}}/appointments/provider/availability-rules
+Authorization: Bearer {{providerToken}}
+
+### Create a leave exception (reports affected appointments, doesn't cancel them)
+POST {{apiPrefix}}/appointments/provider/availability-exceptions
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "exceptionType": "UNAVAILABLE",
+  "reasonCode": "PERSONAL_LEAVE",
+  "startAt": "2026-08-20T08:00:00Z",
+  "endAt": "2026-08-20T17:00:00Z",
+  "timezone": "Africa/Maputo"
+}
+
+### List exceptions
+GET {{apiPrefix}}/appointments/provider/availability-exceptions
+Authorization: Bearer {{providerToken}}
+
+### Deactivate the rule (cancels unbooked future slots, preserves booked ones)
+# POST {{apiPrefix}}/appointments/provider/availability-rules/{{ruleId}}/deactivate
+# Authorization: Bearer {{providerToken}}
+
+
+###############################################################################
+# Public availability search (unauthenticated)
+###############################################################################
+
+### Search availability — adjust dateFrom/dateTo to a Mon/Wed/Fri after effectiveFrom
+# @name search
+GET {{apiPrefix}}/public/providers/{{createRule.response.body.$.data.id}}/availability?serviceId={{serviceId}}&dateFrom=2026-08-03&dateTo=2026-08-14&deliveryMode=VIDEO&timezone=Africa/Maputo
+Content-Type: application/json
+
+###
+
+@slotId = {{search.response.body.$.data.slots[0].slotId}}
+
+
+###############################################################################
+# Slot hold and booking (patient)
+###############################################################################
+
+### Create a hold on the first available slot
+# @name createHold
+POST {{apiPrefix}}/appointments/holds
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+Idempotency-Key: hold-key-{{$guid}}
+
+{
+  "slotId": "{{slotId}}",
+  "patientId": "PASTE_PATIENT_USER_ID_HERE"
+}
+
+###
+
+@holdId = {{createHold.response.body.$.data.holdId}}
+@holdToken = {{createHold.response.body.$.data.holdToken}}
+
+### Book the appointment
+# @name book
+POST {{apiPrefix}}/appointments
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+Idempotency-Key: book-key-{{$guid}}
+
+{
+  "holdId": "{{holdId}}",
+  "holdToken": "{{holdToken}}",
+  "patientId": "PASTE_PATIENT_USER_ID_HERE",
+  "acceptCancellationPolicy": true
+}
+
+###
+
+@appointmentId = {{book.response.body.$.data.appointmentId}}
+
+### Release a hold instead (if you change your mind before booking)
+# DELETE {{apiPrefix}}/appointments/holds/{{holdId}}
+# Authorization: Bearer {{patientToken}}
+
+
+###############################################################################
+# Retrieval
+###############################################################################
+
+### Get my appointments (patient)
+GET {{apiPrefix}}/appointments/me?status=CONFIRMED,PENDING_PAYMENT&page=0&size=20&sort=startAt,asc
+Authorization: Bearer {{patientToken}}
+
+### Get a specific appointment
+GET {{apiPrefix}}/appointments/{{appointmentId}}
+Authorization: Bearer {{patientToken}}
+
+### Provider calendar
+GET {{apiPrefix}}/appointments/provider/calendar?dateFrom=2026-08-01&dateTo=2026-08-07&timezone=Africa/Maputo
+Authorization: Bearer {{providerToken}}
+
+
+###############################################################################
+# Rescheduling and cancellation
+###############################################################################
+
+### Hold a new slot first, then reschedule into it
+# @name newHold
+POST {{apiPrefix}}/appointments/holds
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "slotId": "PASTE_A_DIFFERENT_SLOT_ID_HERE",
+  "patientId": "PASTE_PATIENT_USER_ID_HERE"
+}
+
+###
+
+### Reschedule (patient)
+POST {{apiPrefix}}/appointments/{{appointmentId}}/reschedule
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "newHoldId": "{{newHold.response.body.$.data.holdId}}",
+  "newHoldToken": "{{newHold.response.body.$.data.holdToken}}",
+  "reasonCode": "PATIENT_REQUEST"
+}
+
+### Cancel (patient)
+POST {{apiPrefix}}/appointments/{{appointmentId}}/cancel
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "reasonCode": "PATIENT_UNAVAILABLE",
+  "comments": "I will not be available."
+}
+
+### Cancel (provider)
+POST {{apiPrefix}}/appointments/provider/{{appointmentId}}/cancel
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "reasonCode": "PROVIDER_EMERGENCY"
+}
+
+
+###############################################################################
+# Check-in
+###############################################################################
+
+### Patient check-in (only once check-in has opened — 15 min before for VIDEO)
+POST {{apiPrefix}}/appointments/{{appointmentId}}/check-in
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{}
+
+### Provider check-in
+POST {{apiPrefix}}/appointments/provider/{{appointmentId}}/check-in
+Authorization: Bearer {{providerToken}}
+
+
+###############################################################################
+# Waitlist
+###############################################################################
+
+### Join a provider's waitlist
+# @name joinWaitlist
+POST {{apiPrefix}}/appointments/waitlist
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "providerId": "PASTE_PROVIDER_ID_HERE",
+  "serviceId": "{{serviceId}}",
+  "patientId": "PASTE_PATIENT_USER_ID_HERE",
+  "dateFrom": "2026-08-01",
+  "dateTo": "2026-08-14",
+  "preferredDeliveryModes": ["VIDEO"]
+}
+
+###
+
+@waitlistEntryId = {{joinWaitlist.response.body.$.data.id}}
+
+### Leave the waitlist
+DELETE {{apiPrefix}}/appointments/waitlist/{{waitlistEntryId}}
+Authorization: Bearer {{patientToken}}
