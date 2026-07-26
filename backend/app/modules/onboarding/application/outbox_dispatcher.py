@@ -35,7 +35,10 @@ from app.shared.institution.port import get_institution_adapter
 
 _dispatcher: OutboxDispatcher | None = None
 
-_INSTITUTIONAL_TYPES = {"HOSPITAL", "CLINIC", "PHARMACY"}
+# "PHARMACY" is deliberately not in this set — it's routed to the real
+# `PharmacyPortAdapter` below (checked before this set), not the
+# `app.shared.institution.port` mock these remaining types still use.
+_INSTITUTIONAL_TYPES = {"HOSPITAL", "CLINIC"}
 
 
 async def _deliver(row: EventOutbox, session) -> None:
@@ -68,24 +71,32 @@ async def _handle_post_approval_action(payload: dict, action: str, session) -> N
         IdentityCommandService(_role_service(session)),
     )
 
+    application_id = uuid.UUID(payload["applicationId"])
+
     if action == "ACTIVATE":
         await apply_approval_role_transition(
             identity, applicant_type=applicant_type, applicant_user_id=applicant_user_id, changed_by=changed_by
         )
-        if applicant_type in _INSTITUTIONAL_TYPES:
+        if applicant_type == "PHARMACY":
+            await _pharmacy_adapter(session).create_and_activate_pharmacy(application_id, approval_reference=reference)
+        elif applicant_type in _INSTITUTIONAL_TYPES:
             await get_institution_adapter().activate_institution(applicant_entity_id, approval_reference=reference)
         else:
             await _provider_adapter(session).activate_provider(applicant_entity_id, approval_reference=reference)
 
     elif action == "SUSPEND":
         reason = payload.get("reason", "")
-        if applicant_type in _INSTITUTIONAL_TYPES:
+        if applicant_type == "PHARMACY":
+            await _pharmacy_adapter(session).suspend_pharmacy(application_id, reason=reason)
+        elif applicant_type in _INSTITUTIONAL_TYPES:
             await get_institution_adapter().suspend_institution(applicant_entity_id, reason=reason)
         else:
             await _provider_adapter(session).suspend_provider(applicant_entity_id, reason=reason)
 
     elif action == "REINSTATE":
-        if applicant_type in _INSTITUTIONAL_TYPES:
+        if applicant_type == "PHARMACY":
+            await _pharmacy_adapter(session).reinstate_pharmacy(application_id, approval_reference=reference)
+        elif applicant_type in _INSTITUTIONAL_TYPES:
             await get_institution_adapter().activate_institution(applicant_entity_id, approval_reference=reference)
         else:
             await _provider_adapter(session).reinstate_provider(applicant_entity_id, approval_reference=reference)
@@ -95,6 +106,12 @@ def _provider_adapter(session):
     from app.modules.providers.infrastructure.provider_port_adapter import ProviderPortAdapter
 
     return ProviderPortAdapter(session)
+
+
+def _pharmacy_adapter(session):
+    from app.modules.pharmacies.infrastructure.pharmacy_port_adapter import PharmacyPortAdapter
+
+    return PharmacyPortAdapter(session)
 
 
 def _role_service(session):

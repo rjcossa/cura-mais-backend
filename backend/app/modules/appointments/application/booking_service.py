@@ -15,12 +15,19 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from decimal import Decimal
 
 from app.core.config import Settings
+from app.modules.appointments.application.reminder_service import ReminderService
+from app.modules.appointments.application.slot_hold_service import verify_hold_token
 from app.modules.appointments.domain.enums import AppointmentStatus, PaymentStatus
 from app.modules.appointments.domain.events import AppointmentEvent
 from app.modules.appointments.domain.exceptions import AppointmentError
-from app.modules.appointments.domain.models import Appointment, AppointmentParticipant, AppointmentStatusHistory
+from app.modules.appointments.domain.models import (
+    Appointment,
+    AppointmentParticipant,
+    AppointmentStatusHistory,
+)
 from app.modules.appointments.domain.repositories import (
     AppointmentRepository,
     HoldRepository,
@@ -29,11 +36,14 @@ from app.modules.appointments.domain.repositories import (
     SlotRepository,
     StatusHistoryRepository,
 )
-from app.modules.appointments.domain.rules import CancellationPolicy, compute_check_in_opens_at, compute_slot_status, is_patient_age_allowed
+from app.modules.appointments.domain.rules import (
+    CancellationPolicy,
+    compute_check_in_opens_at,
+    compute_slot_status,
+    is_patient_age_allowed,
+)
 from app.modules.appointments.infrastructure.identity_adapter import IdentityAdapter
 from app.modules.appointments.infrastructure.providers_adapter import ProvidersAdapter
-from app.modules.appointments.application.reminder_service import ReminderService
-from app.modules.appointments.application.slot_hold_service import verify_hold_token
 from app.shared.screening.port import ScreeningPort
 
 
@@ -175,7 +185,12 @@ class BookingService:
             requested_display_timezone=requested_display_timezone,
             status=status,
             payment_status=payment_status,
-            price_amount=None if pro_bono else service.price,
+            # `service.price` is the cross-module `ServiceSummary` DTO's
+            # `float` (Providers' own port boundary already normalises
+            # Decimal -> float there); `Decimal(str(...))` recovers the
+            # exact decimal value rather than the float's binary
+            # approximation before it lands in this Numeric column.
+            price_amount=None if pro_bono else Decimal(str(service.price)) if service.price is not None else None,
             price_currency=None if pro_bono else service.currency,
             pro_bono=pro_bono,
             payment_reference=payment_reference,

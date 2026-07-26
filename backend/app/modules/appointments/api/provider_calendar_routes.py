@@ -10,10 +10,10 @@ from fastapi import APIRouter, Depends, Query
 
 from app.core.envelope import ErrorEnvelope, success
 from app.core.exceptions import PermissionDeniedError
-from app.modules.identity.domain.enums import PermissionCode
 from app.modules.appointments.api.deps import CurrentAuth, CurrentProviderId, get_appointment_query_service
 from app.modules.appointments.application.appointment_query_service import AppointmentQueryService
 from app.modules.appointments.application.schemas import ProviderCalendarEntryOut
+from app.modules.identity.domain.enums import PermissionCode
 
 router = APIRouter(prefix="/appointments/provider", tags=["Appointments — Provider"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
 

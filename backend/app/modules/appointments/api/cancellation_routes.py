@@ -13,12 +13,19 @@ from fastapi import APIRouter, Depends
 
 from app.core.envelope import ErrorEnvelope, success
 from app.core.exceptions import PermissionDeniedError
-from app.modules.identity.domain.enums import PermissionCode
-from app.modules.appointments.api.deps import CurrentAuth, CurrentProviderId, DbSession, flush_and_refresh, get_appointment_query_service, get_cancellation_service
+from app.modules.appointments.api.deps import (
+    CurrentAuth,
+    CurrentProviderId,
+    DbSession,
+    flush_and_refresh,
+    get_appointment_query_service,
+    get_cancellation_service,
+)
 from app.modules.appointments.application.appointment_query_service import AppointmentQueryService
 from app.modules.appointments.application.cancellation_service import CancellationService
 from app.modules.appointments.application.schemas import CancelAppointmentRequest, CancellationOut
 from app.modules.appointments.domain.exceptions import AppointmentError
+from app.modules.identity.domain.enums import PermissionCode
 
 router = APIRouter(prefix="/appointments", tags=["Appointments — Booking"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
 provider_router = APIRouter(prefix="/appointments/provider", tags=["Appointments — Provider"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})

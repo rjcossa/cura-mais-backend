@@ -6,12 +6,12 @@ import dataclasses
 import datetime
 import uuid
 
+from app.modules.appointments.application.slot_generation_service import SlotGenerationService
 from app.modules.appointments.domain.exceptions import AppointmentError
 from app.modules.appointments.domain.models import AppointmentSlot
 from app.modules.appointments.domain.repositories import SlotRepository
 from app.modules.appointments.infrastructure.providers_adapter import ProvidersAdapter
 from app.modules.appointments.infrastructure.timezone_utils import resolve_timezone, utc_to_local
-from app.modules.appointments.application.slot_generation_service import SlotGenerationService
 
 
 @dataclasses.dataclass(slots=True)

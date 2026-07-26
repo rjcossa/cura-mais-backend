@@ -11,9 +11,9 @@ a public profile would defeat the purpose of having verification at all.
 from __future__ import annotations
 
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from typing import Annotated
 
 from app.core.envelope import ErrorEnvelope, success
 from app.core.exceptions import NotFoundError

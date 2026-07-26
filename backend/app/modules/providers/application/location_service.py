@@ -8,7 +8,6 @@ can never be set primary.
 
 from __future__ import annotations
 
-import datetime
 import uuid
 
 from app.modules.providers.domain.enums import DeliveryMode, LocationType

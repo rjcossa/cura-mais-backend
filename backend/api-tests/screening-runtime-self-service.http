@@ -1,0 +1,234 @@
+### Screening Runtime — Self-Service
+### Patient-facing flow: list/get assignments, start a session, fetch the
+### visible runtime form, save answers, track progress, and submit.
+### See ../README (api-tests) for setup notes.
+###
+### A screening assignment must exist before any of this works. Section 1
+### below creates one using the pre-registered sample definition
+### (`GENERAL_PRE_CONSULTATION_VERSION_ID` — see
+### app/modules/screening_runtime/infrastructure/sample_definitions.py),
+### via the internal endpoint an admin/back-office account calls. There's
+### no self-serve "assign myself a screening" endpoint by design (spec
+### section 6: assignment sources are APPOINTMENT/PROVIDER/BACK_OFFICE/
+### etc, never a bare patient self-request).
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@adminEmail = admin@example.com
+@adminPassword = SuperSecret123!
+@patientEmail = ana.screening.test1@example.com
+@patientPassword = SuperSecret123!
+
+@sampleVersionId = 50aab17b-e5bf-4ee0-b209-1ed56cf7f16e
+
+### Log in as the admin/back-office account
+# @name adminLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+###
+
+@adminToken = {{adminLogin.response.body.$.data.accessToken}}
+
+### Log in as the patient
+# @name patientLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+###
+
+@patientToken = {{patientLogin.response.body.$.data.accessToken}}
+
+### Get the patient's user id (needed for the assignment body below)
+# @name patientMe
+GET {{apiPrefix}}/users/me
+Authorization: Bearer {{patientToken}}
+
+###
+
+@patientId = {{patientMe.response.body.$.data.id}}
+
+###############################################################################
+# 1. One-time setup: create a screening assignment (internal/back-office)
+###############################################################################
+
+### Create a PATIENT_SELF_SERVICE assignment against the sample definition
+# @name createAssignment
+POST {{apiPrefix}}/internal/screenings/assignments
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "templateVersionId": "{{sampleVersionId}}",
+  "patientId": "{{patientId}}",
+  "sourceType": "PATIENT_SELF_SERVICE",
+  "required": true,
+  "completionPolicy": "OPTIONAL",
+  "maximumAttempts": 2
+}
+
+###
+
+@assignmentId = {{createAssignment.response.body.$.data.assignmentId}}
+
+###############################################################################
+# 2. Patient: list/get assignments
+###############################################################################
+
+### List my assignments
+GET {{apiPrefix}}/screenings/me/assignments
+Authorization: Bearer {{patientToken}}
+
+### Get assignment detail (name, purpose, emergency disclaimer, current session)
+GET {{apiPrefix}}/screenings/assignments/{{assignmentId}}
+Authorization: Bearer {{patientToken}}
+
+###############################################################################
+# 3. Patient: session lifecycle
+###############################################################################
+
+### Start (or resume) a session
+# @name startSession
+POST {{apiPrefix}}/screenings/assignments/{{assignmentId}}/sessions
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "respondentType": "PATIENT",
+  "locale": "en",
+  "acceptEmergencyDisclaimer": true
+}
+
+###
+
+@sessionId = {{startSession.response.body.$.data.sessionId}}
+@sessionVersion = {{startSession.response.body.$.data.version}}
+
+### Resume the session
+GET {{apiPrefix}}/screenings/sessions/{{sessionId}}
+Authorization: Bearer {{patientToken}}
+
+### Get the visible runtime questionnaire
+GET {{apiPrefix}}/screenings/sessions/{{sessionId}}/form
+Authorization: Bearer {{patientToken}}
+
+###############################################################################
+# 4. Patient: answer capture
+###############################################################################
+
+### Save the CHEST_PAIN answer
+# @name saveChestPain
+PUT {{apiPrefix}}/screenings/sessions/{{sessionId}}/answers/CHEST_PAIN
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "answer": false,
+  "sessionVersion": {{sessionVersion}}
+}
+
+###
+
+@sessionVersion2 = {{saveChestPain.response.body.$.data.sessionVersion}}
+
+### Save the SHORTNESS_OF_BREATH answer
+# @name saveShortnessOfBreath
+PUT {{apiPrefix}}/screenings/sessions/{{sessionId}}/answers/SHORTNESS_OF_BREATH
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "answer": false,
+  "sessionVersion": {{sessionVersion2}}
+}
+
+###
+
+@sessionVersion3 = {{saveShortnessOfBreath.response.body.$.data.sessionVersion}}
+
+### Save the SYMPTOM_SEVERITY answer (single choice)
+# @name saveSeverity
+PUT {{apiPrefix}}/screenings/sessions/{{sessionId}}/answers/SYMPTOM_SEVERITY
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "answer": "MILD",
+  "sessionVersion": {{sessionVersion3}}
+}
+
+###
+
+@sessionVersion4 = {{saveSeverity.response.body.$.data.sessionVersion}}
+
+### Save the SYMPTOM_DURATION_DAYS answer
+# @name saveDuration
+PUT {{apiPrefix}}/screenings/sessions/{{sessionId}}/answers/SYMPTOM_DURATION_DAYS
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "answer": 2,
+  "sessionVersion": {{sessionVersion4}}
+}
+
+###
+
+@sessionVersion5 = {{saveDuration.response.body.$.data.sessionVersion}}
+
+### Save a batch: HAS_CURRENT_MEDICATION + (now-visible) CURRENT_MEDICATIONS
+# @name saveBatch
+PUT {{apiPrefix}}/screenings/sessions/{{sessionId}}/answers
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "answers": [
+    { "questionCode": "HAS_CURRENT_MEDICATION", "answer": true },
+    { "questionCode": "CURRENT_MEDICATIONS", "answer": [{ "name": "Paracetamol", "dosage": "500mg" }] }
+  ],
+  "sessionVersion": {{sessionVersion5}}
+}
+
+###
+
+@sessionVersion6 = {{saveBatch.response.body.$.data.sessionVersion}}
+
+###############################################################################
+# 5. Patient: progress and submission
+###############################################################################
+
+### Get progress
+GET {{apiPrefix}}/screenings/sessions/{{sessionId}}/progress
+Authorization: Bearer {{patientToken}}
+
+### Validate completion without submitting
+POST {{apiPrefix}}/screenings/sessions/{{sessionId}}/validate
+Authorization: Bearer {{patientToken}}
+
+### Submit the session
+# @name submit
+POST {{apiPrefix}}/screenings/sessions/{{sessionId}}/submit
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "confirmAccuracy": true,
+  "confirmNoEmergencyReliance": true,
+  "sessionVersion": {{sessionVersion6}}
+}
+
+### Assignment should now show COMPLETED
+GET {{apiPrefix}}/screenings/assignments/{{assignmentId}}
+Authorization: Bearer {{patientToken}}

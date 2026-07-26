@@ -9,10 +9,10 @@ from fastapi import APIRouter, Depends
 
 from app.core.envelope import ErrorEnvelope, success
 from app.core.exceptions import PermissionDeniedError
-from app.modules.identity.domain.enums import PermissionCode
 from app.modules.appointments.api.deps import CurrentAuth, DbSession, flush_and_refresh, get_waitlist_service
 from app.modules.appointments.application.schemas import JoinWaitlistRequest, WaitlistEntryOut
 from app.modules.appointments.application.waitlist_service import WaitlistService
+from app.modules.identity.domain.enums import PermissionCode
 
 router = APIRouter(prefix="/appointments/waitlist", tags=["Appointments — Waitlist"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
 

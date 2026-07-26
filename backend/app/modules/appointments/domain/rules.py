@@ -10,8 +10,11 @@ from __future__ import annotations
 
 import datetime
 from dataclasses import dataclass
+from decimal import Decimal
 
 from app.modules.appointments.domain.enums import VIRTUAL_DELIVERY_MODES, SlotStatus
+
+_CENTS = Decimal("0.01")
 
 # --- Slot status derivation (spec 5.2) ---------------------------------------
 
@@ -74,15 +77,24 @@ class CancellationPolicy:
 
 @dataclass(slots=True)
 class CancellationOutcome:
-    fee: float
-    refund_amount: float
+    fee: Decimal
+    refund_amount: Decimal
+
+
+def _as_decimal_percentage(value: float | int | str) -> Decimal:
+    """`policy_snapshot` round-trips through JSONB, so a percentage like
+    `50.0` arrives back as a Python `float` — convert via `str()` rather
+    than `Decimal(value)` directly, since the latter would preserve the
+    float's binary-imprecise value (e.g. `Decimal(33.3)` is not exactly
+    `33.3`) instead of the decimal value it was meant to represent."""
+    return Decimal(str(value))
 
 
 def evaluate_cancellation(
     *,
     now: datetime.datetime,
     appointment_start_at: datetime.datetime,
-    price_amount: float | None,
+    price_amount: Decimal | None,
     policy_snapshot: dict,
     canceller_type: str,
 ) -> CancellationOutcome:
@@ -92,28 +104,28 @@ def evaluate_cancellation(
     patient isn't at fault; only a patient's own late cancellation incurs
     a fee.
     """
-    amount = price_amount or 0.0
+    amount = price_amount or Decimal("0.00")
     if canceller_type != "PATIENT" or amount <= 0:
-        return CancellationOutcome(fee=0.0, refund_amount=amount)
+        return CancellationOutcome(fee=Decimal("0.00"), refund_amount=amount)
 
     free_deadline = appointment_start_at - datetime.timedelta(
         hours=policy_snapshot.get("freeCancellationHoursBefore", 24)
     )
     if now <= free_deadline:
-        return CancellationOutcome(fee=0.0, refund_amount=amount)
+        return CancellationOutcome(fee=Decimal("0.00"), refund_amount=amount)
 
-    fee_percentage = policy_snapshot.get("lateCancellationFeePercentage", 0.0)
-    fee = round(amount * fee_percentage / 100, 2)
-    return CancellationOutcome(fee=fee, refund_amount=round(amount - fee, 2))
+    fee_percentage = _as_decimal_percentage(policy_snapshot.get("lateCancellationFeePercentage", 0))
+    fee = (amount * fee_percentage / 100).quantize(_CENTS)
+    return CancellationOutcome(fee=fee, refund_amount=(amount - fee).quantize(_CENTS))
 
 
-def evaluate_no_show_charge(*, price_amount: float | None, policy_snapshot: dict) -> CancellationOutcome:
-    amount = price_amount or 0.0
+def evaluate_no_show_charge(*, price_amount: Decimal | None, policy_snapshot: dict) -> CancellationOutcome:
+    amount = price_amount or Decimal("0.00")
     if amount <= 0:
-        return CancellationOutcome(fee=0.0, refund_amount=0.0)
-    fee_percentage = policy_snapshot.get("noShowFeePercentage", 0.0)
-    fee = round(amount * fee_percentage / 100, 2)
-    return CancellationOutcome(fee=fee, refund_amount=round(amount - fee, 2))
+        return CancellationOutcome(fee=Decimal("0.00"), refund_amount=Decimal("0.00"))
+    fee_percentage = _as_decimal_percentage(policy_snapshot.get("noShowFeePercentage", 0))
+    fee = (amount * fee_percentage / 100).quantize(_CENTS)
+    return CancellationOutcome(fee=fee, refund_amount=(amount - fee).quantize(_CENTS))
 
 
 # --- Patient age eligibility (booking validation list, spec section 13) -----

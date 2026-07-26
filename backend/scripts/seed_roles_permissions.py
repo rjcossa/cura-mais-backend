@@ -127,6 +127,148 @@ PERMISSION_DESCRIPTIONS: dict[PermissionCode, str] = {
     PermissionCode.APPOINTMENT_STATUS_CORRECT: "Administratively correct an appointment's status / mark a no-show",
     PermissionCode.PROVIDER_TIME_BLOCK: "Block provider time administratively",
     PermissionCode.APPOINTMENT_AUDIT_READ: "Read appointment audit/history records",
+    # Screening evaluation: patient self-service
+    PermissionCode.SCREENING_RESULT_READ_SELF: "Read own screening result",
+    PermissionCode.SCREENING_EMERGENCY_ACKNOWLEDGE_SELF: "Acknowledge own emergency screening guidance",
+    # Screening evaluation: provider
+    PermissionCode.SCREENING_REVIEW_QUEUE_READ_SELF: "Read own screening review queue",
+    PermissionCode.SCREENING_REVIEW_READ_SELF: "Read a screening review assigned to own provider",
+    PermissionCode.SCREENING_REVIEW_START_SELF: "Start a screening review",
+    PermissionCode.SCREENING_REVIEW_COMPLETE_SELF: "Complete a screening review with a decision",
+    PermissionCode.SCREENING_PRIORITY_OVERRIDE: "Downgrade an emergency screening priority / make a clinical back-office escalation decision",
+    # Screening evaluation: back office
+    PermissionCode.SCREENING_EVALUATION_SEARCH: "Search screening evaluations",
+    PermissionCode.SCREENING_EVALUATION_RETRY: "Retry a failed screening evaluation / simulate inbound events",
+    PermissionCode.SCREENING_EVALUATION_AUDIT_READ: "Read screening evaluation audit/history records",
+    PermissionCode.SCREENING_REVIEW_REASSIGN: "Reassign a screening review between reviewers",
+    # Screening definitions (agent-1) — added here only to unblock this
+    # shared seed script's `set(PermissionCode)` PLATFORM_ADMIN catch-all
+    # (every `PermissionCode` member needs a description before it can be
+    # seeded); Agent 1's own build owns refining these and adding its own
+    # ROLE_PERMISSIONS grants.
+    PermissionCode.SCREENING_TEMPLATE_CREATE_SELF: "Create an own (provider-owned) screening template",
+    PermissionCode.SCREENING_TEMPLATE_READ_SELF: "Read an own screening template",
+    PermissionCode.SCREENING_TEMPLATE_UPDATE_SELF: "Update an own screening template",
+    PermissionCode.SCREENING_TEMPLATE_SUBMIT_SELF: "Submit an own screening template for review",
+    PermissionCode.SCREENING_TEMPLATE_CREATE_PLATFORM: "Create a platform-owned screening template",
+    PermissionCode.SCREENING_TEMPLATE_UPDATE_PLATFORM: "Update a platform-owned screening template",
+    PermissionCode.SCREENING_TEMPLATE_REVIEW: "Review a screening template submitted for approval",
+    PermissionCode.SCREENING_TEMPLATE_APPROVE: "Approve a screening template version",
+    PermissionCode.SCREENING_TEMPLATE_PUBLISH: "Publish a screening template version",
+    PermissionCode.SCREENING_TEMPLATE_RETIRE: "Retire a published screening template version",
+    # Screening runtime: patient self-service
+    PermissionCode.SCREENING_ASSIGNMENT_READ_SELF: "Read own screening assignments",
+    PermissionCode.SCREENING_SESSION_START_SELF: "Start/resume/abandon own screening session",
+    PermissionCode.SCREENING_SESSION_READ_SELF: "Read own screening session/progress/runtime form",
+    PermissionCode.SCREENING_ANSWER_WRITE_SELF: "Save/delete own draft screening answers",
+    PermissionCode.SCREENING_FILE_UPLOAD_SELF: "Upload a file/image answer for own screening session",
+    PermissionCode.SCREENING_SESSION_SUBMIT_SELF: "Submit own screening session",
+    # Screening runtime: provider/internal
+    PermissionCode.SCREENING_ASSIGNMENT_CREATE: "Create a screening assignment",
+    PermissionCode.SCREENING_ASSIGNMENT_CANCEL: "Cancel a screening assignment",
+    PermissionCode.SCREENING_RESPONSE_SNAPSHOT_READ_CLINICAL: "Read a submitted screening response snapshot for clinical purposes",
+    # Consultations: patient/guardian self-service
+    PermissionCode.CONSULTATION_READ_SELF: "Read own consultations",
+    PermissionCode.CONSULTATION_CONSENT_MANAGE_SELF: "Grant/decline/withdraw own consultation consent",
+    PermissionCode.CONSULTATION_JOIN_SELF: "Obtain join access to own consultation",
+    PermissionCode.CONSULTATION_MESSAGE_SELF: "Send/read secure messages in own consultation",
+    PermissionCode.CONSULTATION_ATTACHMENT_MANAGE_SELF: "Upload/list/remove own consultation attachments",
+    PermissionCode.CONSULTATION_SUMMARY_READ_SELF: "Read own consultation's patient-visible summary",
+    PermissionCode.CONSULTATION_PARTICIPANT_ACCEPT_SELF: "Accept an own consultation participant invitation",
+    # Consultations: assigned provider
+    PermissionCode.CONSULTATION_READ_ASSIGNED: "Read an assigned consultation",
+    PermissionCode.CONSULTATION_JOIN_ASSIGNED: "Obtain join access to an assigned consultation",
+    PermissionCode.CONSULTATION_START_ASSIGNED: "Start an assigned consultation encounter",
+    PermissionCode.CONSULTATION_COMPLETE_ASSIGNED: "Pause/resume/complete an assigned consultation encounter",
+    PermissionCode.CONSULTATION_MESSAGE_ASSIGNED: "Send/read secure messages in an assigned consultation",
+    PermissionCode.CONSULTATION_NOTE_READ_ASSIGNED: "Read the clinical note for an assigned consultation",
+    PermissionCode.CONSULTATION_NOTE_WRITE_ASSIGNED: "Save a clinical note draft for an assigned consultation",
+    PermissionCode.CONSULTATION_NOTE_SIGN_ASSIGNED: "Sign/amend the clinical note for an assigned consultation",
+    PermissionCode.CONSULTATION_DIAGNOSIS_MANAGE_ASSIGNED: "Add/update/retract a diagnosis for an assigned consultation",
+    PermissionCode.CONSULTATION_OBSERVATION_MANAGE_ASSIGNED: "Add an observation for an assigned consultation",
+    PermissionCode.CONSULTATION_ATTACHMENT_MANAGE_ASSIGNED: "Manage attachments for an assigned consultation",
+    PermissionCode.CONSULTATION_PARTICIPANT_INVITE_ASSIGNED: "Invite/revoke an interpreter or additional provider on an assigned consultation",
+    PermissionCode.CONSULTATION_RECORDING_MANAGE_ASSIGNED: "Start/stop recording for an assigned consultation",
+    PermissionCode.CONSULTATION_PRESCRIPTION_REQUEST: "Request a prescription from an assigned consultation",
+    PermissionCode.CONSULTATION_REFERRAL_REQUEST: "Request a referral from an assigned consultation",
+    PermissionCode.CONSULTATION_EMERGENCY_ESCALATE: "Declare an emergency escalation on an assigned consultation",
+    # Consultations: back office
+    PermissionCode.CONSULTATION_SEARCH: "Search consultation operational metadata",
+    PermissionCode.CONSULTATION_OPERATIONAL_READ: "Read consultation operational detail",
+    PermissionCode.CONSULTATION_PROVISIONING_RETRY: "Manually retry communication-session provisioning",
+    PermissionCode.CONSULTATION_FORCE_TERMINATE: "Forcibly terminate a live consultation encounter",
+    PermissionCode.CONSULTATION_INCIDENT_MANAGE: "Manage consultation incidents",
+    # Consultations: clinical governance — deliberately not granted to any
+    # role below except PLATFORM_ADMIN (via its `set(PermissionCode)`
+    # catch-all) until a real break-glass reviewer-group policy exists
+    # (spec section 41 lists this as an open launch decision).
+    PermissionCode.CONSULTATION_CLINICAL_READ_ELEVATED: "Read clinical content outside ordinary participant/assignment rules",
+    PermissionCode.CONSULTATION_NOTE_VOID: "Void a signed clinical note through clinical governance",
+    PermissionCode.CONSULTATION_RECORDING_ACCESS: "Access a consultation recording artifact",
+    PermissionCode.CONSULTATION_BREAK_GLASS: "Invoke break-glass emergency clinical access",
+    # Prescriptions: prescriber self-service
+    PermissionCode.PRESCRIPTION_CREATE_SELF: "Create a prescription draft",
+    PermissionCode.PRESCRIPTION_READ_SELF: "Read an own prescription (prescriber or patient)",
+    PermissionCode.PRESCRIPTION_UPDATE_DRAFT_SELF: "Update an own prescription draft or its items",
+    PermissionCode.PRESCRIPTION_VALIDATE_SELF: "Run validation on an own prescription draft",
+    PermissionCode.PRESCRIPTION_SAFETY_ACKNOWLEDGE_SELF: "Acknowledge a safety finding on an own prescription draft",
+    PermissionCode.PRESCRIPTION_SAFETY_OVERRIDE_SELF: "Override a safety finding on an own prescription draft",
+    PermissionCode.PRESCRIPTION_ISSUE_SELF: "Issue an own prescription draft",
+    PermissionCode.PRESCRIPTION_AMEND_SELF: "Amend an own issued prescription",
+    PermissionCode.PRESCRIPTION_RENEW_SELF: "Renew an own issued prescription",
+    PermissionCode.PRESCRIPTION_CANCEL_SELF: "Cancel an own issued prescription",
+    PermissionCode.PRESCRIPTION_CLARIFICATION_RESPOND_SELF: "Resolve a pharmacy clarification on an own prescription",
+    PermissionCode.PRESCRIPTION_SUBSTITUTION_DECIDE_SELF: "Decide a proposed substitution (prescriber or patient)",
+    PermissionCode.PRESCRIPTION_FULFILMENT_READ_SELF: "Read fulfilment history for an own prescription",
+    # Prescriptions: patient self-service
+    PermissionCode.PRESCRIPTION_DOCUMENT_READ_SELF: "Read the document status of an own prescription",
+    PermissionCode.PRESCRIPTION_ACCESS_GRANT_SELF: "Grant a pharmacy access to an own prescription",
+    PermissionCode.PRESCRIPTION_ACCESS_REVOKE_SELF: "Revoke a pharmacy access grant on an own prescription",
+    # Prescriptions: pharmacy
+    PermissionCode.PRESCRIPTION_VERIFY: "Verify a prescription's authenticity and current status",
+    PermissionCode.PRESCRIPTION_PHARMACY_REVIEW: "Create, approve, or reject a pharmacy review",
+    PermissionCode.PRESCRIPTION_CLARIFICATION_REQUEST: "Request a clarification from the prescriber or patient",
+    PermissionCode.PRESCRIPTION_SUBSTITUTION_PROPOSE: "Propose a generic substitution",
+    PermissionCode.PRESCRIPTION_DISPENSE_CLAIM_CREATE: "Reserve prescription quantity via a dispense claim",
+    PermissionCode.PRESCRIPTION_DISPENSE_CLAIM_RELEASE: "Release an unconsumed dispense claim",
+    PermissionCode.PRESCRIPTION_DISPENSATION_RECORD: "Record a dispensation against a prescription",
+    PermissionCode.PRESCRIPTION_DISPENSATION_REVERSE: "Reverse a previously recorded dispensation",
+    PermissionCode.PRESCRIPTION_FULFILMENT_READ: "Read fulfilment activity within lawful pharmacy scope",
+    # Prescriptions: back office
+    PermissionCode.PRESCRIPTION_SEARCH: "Search prescription operational metadata",
+    PermissionCode.PRESCRIPTION_READ_RESTRICTED: "Read masked back-office prescription detail",
+    PermissionCode.PRESCRIPTION_VOID: "Administratively void a prescription",
+    PermissionCode.PRESCRIPTION_DISPENSING_BLOCK: "Administratively block dispensing on a prescription",
+    PermissionCode.PRESCRIPTION_DISPENSING_UNBLOCK: "Administratively unblock dispensing on a prescription",
+    PermissionCode.PRESCRIPTION_DISPENSATION_REVERSAL_APPROVE: "Approve a dispensation reversal requiring elevated authority",
+    PermissionCode.PRESCRIPTION_AUDIT_READ: "Read prescription audit and integrity-verification data",
+    PermissionCode.PRESCRIPTION_SECURITY_INVESTIGATE: "Investigate suspected prescription fraud or misuse",
+    PermissionCode.PRESCRIPTION_PHARMACY_DIRECTORY_MANAGE: "Register pharmacies, branches, and pharmacists into the pharmacy directory",
+    PermissionCode.PRESCRIPTION_MEDICATION_RECALL_MANAGE: "Apply or lift a medication recall across affected prescriptions",
+    # Pharmacies: self-service
+    PermissionCode.PHARMACY_PROFILE_READ_SELF: "Read own pharmacy operational profile",
+    PermissionCode.PHARMACY_PROFILE_UPDATE_SELF: "Update own pharmacy operational profile",
+    PermissionCode.PHARMACY_BRANCH_READ_SELF: "Read own pharmacy's branches",
+    PermissionCode.PHARMACY_BRANCH_MANAGE_SELF: "Create, update, and activate own pharmacy's branches",
+    PermissionCode.PHARMACY_STAFF_READ_SELF: "Read own pharmacy's staff assignments",
+    PermissionCode.PHARMACY_STAFF_MANAGE_SELF: "Assign and revoke own pharmacy's staff",
+    PermissionCode.PHARMACY_LISTING_READ_SELF: "Read own pharmacy's medicine listings",
+    PermissionCode.PHARMACY_LISTING_CREATE_SELF: "Create a medicine listing at own pharmacy's branch",
+    PermissionCode.PHARMACY_LISTING_UPDATE_SELF: "Update own pharmacy's medicine listing",
+    PermissionCode.PHARMACY_LISTING_ACTIVATE_SELF: "Activate or deactivate own pharmacy's medicine listing",
+    PermissionCode.PHARMACY_LISTING_ARCHIVE_SELF: "Archive own pharmacy's medicine listing",
+    PermissionCode.PHARMACY_PRICE_MANAGE_SELF: "Set own pharmacy's listing prices",
+    PermissionCode.PHARMACY_IMPORT_MANAGE_SELF: "Submit and commit bulk catalogue imports",
+    PermissionCode.PHARMACY_INVENTORY_READ_SELF: "Read own pharmacy's inventory",
+    PermissionCode.PHARMACY_INVENTORY_RECEIVE_SELF: "Receive stock into own pharmacy's inventory",
+    PermissionCode.PHARMACY_INVENTORY_ADJUST_SELF: "Adjust or reconcile own pharmacy's inventory",
+    PermissionCode.PHARMACY_INVENTORY_QUARANTINE_SELF: "Quarantine own pharmacy's inventory batches",
+    # Pharmacies: back office
+    PermissionCode.PHARMACY_SEARCH: "Search pharmacies (back office)",
+    PermissionCode.PHARMACY_READ: "Read any pharmacy's detail (back office)",
+    PermissionCode.PHARMACY_SUSPEND: "Suspend a pharmacy or branch (back office)",
+    PermissionCode.PHARMACY_REINSTATE: "Reinstate a suspended pharmacy or branch (back office)",
+    PermissionCode.PHARMACY_LISTING_MODERATE: "Approve or reject a pharmacy listing (back office)",
 }
 
 # Every authenticated user gets these regardless of role — anyone might
@@ -157,6 +299,41 @@ BASE_PERMISSIONS = {
     PermissionCode.APPOINTMENT_CANCEL_SELF,
     PermissionCode.APPOINTMENT_CHECK_IN_SELF,
     PermissionCode.APPOINTMENT_WAITLIST_MANAGE_SELF,
+    PermissionCode.CONSULTATION_READ_SELF,
+    PermissionCode.CONSULTATION_CONSENT_MANAGE_SELF,
+    PermissionCode.CONSULTATION_JOIN_SELF,
+    PermissionCode.CONSULTATION_MESSAGE_SELF,
+    PermissionCode.CONSULTATION_ATTACHMENT_MANAGE_SELF,
+    PermissionCode.CONSULTATION_SUMMARY_READ_SELF,
+    PermissionCode.CONSULTATION_PARTICIPANT_ACCEPT_SELF,
+    # Screening self-service joins BASE_PERMISSIONS for the same reason as
+    # Appointments' own self-service grants above: anyone might complete a
+    # pre-consultation screening as a patient, regardless of their other roles.
+    PermissionCode.SCREENING_RESULT_READ_SELF,
+    PermissionCode.SCREENING_EMERGENCY_ACKNOWLEDGE_SELF,
+    # Screening runtime self-service joins BASE_PERMISSIONS for the same
+    # reason — anyone might be assigned and complete a screening
+    # questionnaire as a patient, regardless of their other roles.
+    PermissionCode.SCREENING_ASSIGNMENT_READ_SELF,
+    PermissionCode.SCREENING_SESSION_START_SELF,
+    PermissionCode.SCREENING_SESSION_READ_SELF,
+    PermissionCode.SCREENING_ANSWER_WRITE_SELF,
+    PermissionCode.SCREENING_FILE_UPLOAD_SELF,
+    PermissionCode.SCREENING_SESSION_SUBMIT_SELF,
+    # Prescriptions self-service joins BASE_PERMISSIONS for the same reason
+    # as Consultations/Screening above — anyone might be the patient on a
+    # prescription regardless of their other roles. These same codes also
+    # gate the *prescriber's* own-prescription reads/decisions (spec 19.2
+    # and 19.3 literally reuse PRESCRIPTION_READ_SELF/
+    # PRESCRIPTION_FULFILMENT_READ_SELF/PRESCRIPTION_SUBSTITUTION_DECIDE_SELF
+    # for both roles), so DOCTOR needs them too — already covered since
+    # DOCTOR's grant below starts from BASE_PERMISSIONS.
+    PermissionCode.PRESCRIPTION_READ_SELF,
+    PermissionCode.PRESCRIPTION_DOCUMENT_READ_SELF,
+    PermissionCode.PRESCRIPTION_ACCESS_GRANT_SELF,
+    PermissionCode.PRESCRIPTION_ACCESS_REVOKE_SELF,
+    PermissionCode.PRESCRIPTION_SUBSTITUTION_DECIDE_SELF,
+    PermissionCode.PRESCRIPTION_FULFILMENT_READ_SELF,
 }
 
 # Reviewer-level onboarding permissions (spec 25.2) — granted to reviewers
@@ -256,20 +433,249 @@ APPOINTMENT_BACKOFFICE_PERMISSIONS = {
     PermissionCode.APPOINTMENT_AUDIT_READ,
 }
 
+# Screening evaluation: provider (spec section 20) — scoped to *approved*
+# DOCTOR/NUTRITIONIST only, same reasoning as PROVIDER_APPOINTMENT_PERMISSIONS.
+SCREENING_PROVIDER_PERMISSIONS = {
+    PermissionCode.SCREENING_REVIEW_QUEUE_READ_SELF,
+    PermissionCode.SCREENING_REVIEW_READ_SELF,
+    PermissionCode.SCREENING_REVIEW_START_SELF,
+    PermissionCode.SCREENING_REVIEW_COMPLETE_SELF,
+}
+
+# Screening evaluation: back office (spec section 20) — no reviewer/approver
+# split defined for these either, same reasoning as
+# APPOINTMENT_BACKOFFICE_PERMISSIONS.
+SCREENING_BACKOFFICE_PERMISSIONS = {
+    PermissionCode.SCREENING_EVALUATION_SEARCH,
+    PermissionCode.SCREENING_EVALUATION_RETRY,
+    PermissionCode.SCREENING_EVALUATION_AUDIT_READ,
+    PermissionCode.SCREENING_REVIEW_REASSIGN,
+}
+
+# Screening runtime: assignment creation for provider-initiated screenings
+# (agent-2 spec section 15 — "Providers ... may create assignments for
+# pre-consultation intake, follow-up assessment, ...").
+SCREENING_RUNTIME_PROVIDER_PERMISSIONS = {
+    PermissionCode.SCREENING_ASSIGNMENT_CREATE,
+}
+
+# Screening runtime: back office (agent-2 spec section 22) — no reviewer/
+# approver split defined here either, same reasoning as
+# APPOINTMENT_BACKOFFICE_PERMISSIONS.
+SCREENING_RUNTIME_BACKOFFICE_PERMISSIONS = {
+    PermissionCode.SCREENING_ASSIGNMENT_CREATE,
+    PermissionCode.SCREENING_ASSIGNMENT_CANCEL,
+    PermissionCode.SCREENING_RESPONSE_SNAPSHOT_READ_CLINICAL,
+}
+
+# Screening definitions (agent-1 spec section 18): provider authoring —
+# drafting-only, no live-data risk, so applicants get it too, same
+# reasoning as PROVIDER_SELF_PERMISSIONS (unlike the approved-only
+# PROVIDER_APPOINTMENT_PERMISSIONS).
+SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS = {
+    PermissionCode.SCREENING_TEMPLATE_CREATE_SELF,
+    PermissionCode.SCREENING_TEMPLATE_READ_SELF,
+    PermissionCode.SCREENING_TEMPLATE_UPDATE_SELF,
+    PermissionCode.SCREENING_TEMPLATE_SUBMIT_SELF,
+}
+
+# Screening definitions: platform authoring/review — drafting platform
+# content and reviewing it is one job, granted to both back-office roles
+# (an approver can also review, same as Onboarding's own reviewer/approver
+# split).
+SCREENING_DEFINITIONS_REVIEWER_PERMISSIONS = {
+    PermissionCode.SCREENING_TEMPLATE_CREATE_PLATFORM,
+    PermissionCode.SCREENING_TEMPLATE_UPDATE_PLATFORM,
+    PermissionCode.SCREENING_TEMPLATE_REVIEW,
+}
+
+# Screening definitions: approval/publication — maker-checker separation
+# (spec 5.4: the author must not approve their own template). Deliberately
+# NOT granted to BACK_OFFICE_REVIEWER, only BACK_OFFICE_APPROVER, mirroring
+# ONBOARDING_APPROVER_PERMISSIONS' exact split.
+SCREENING_DEFINITIONS_APPROVER_PERMISSIONS = {
+    PermissionCode.SCREENING_TEMPLATE_APPROVE,
+    PermissionCode.SCREENING_TEMPLATE_PUBLISH,
+    PermissionCode.SCREENING_TEMPLATE_RETIRE,
+}
+
+# Consultations: assigned provider (spec section 29.3) — scoped to
+# *approved* DOCTOR/NUTRITIONIST only, same reasoning as
+# PROVIDER_APPOINTMENT_PERMISSIONS (an applicant has no live encounters).
+# Prescribing authority within CONSULTATION_PRESCRIPTION_REQUEST is a
+# business-rule check inside the service layer (nutritionists get the
+# permission but a nutritionist's request is rejected there), not an RBAC
+# split — see `application/outcome_orchestration_service.py`.
+CONSULTATION_PROVIDER_PERMISSIONS = {
+    PermissionCode.CONSULTATION_READ_ASSIGNED,
+    PermissionCode.CONSULTATION_JOIN_ASSIGNED,
+    PermissionCode.CONSULTATION_START_ASSIGNED,
+    PermissionCode.CONSULTATION_COMPLETE_ASSIGNED,
+    PermissionCode.CONSULTATION_MESSAGE_ASSIGNED,
+    PermissionCode.CONSULTATION_NOTE_READ_ASSIGNED,
+    PermissionCode.CONSULTATION_NOTE_WRITE_ASSIGNED,
+    PermissionCode.CONSULTATION_NOTE_SIGN_ASSIGNED,
+    PermissionCode.CONSULTATION_DIAGNOSIS_MANAGE_ASSIGNED,
+    PermissionCode.CONSULTATION_OBSERVATION_MANAGE_ASSIGNED,
+    PermissionCode.CONSULTATION_ATTACHMENT_MANAGE_ASSIGNED,
+    PermissionCode.CONSULTATION_PARTICIPANT_INVITE_ASSIGNED,
+    PermissionCode.CONSULTATION_RECORDING_MANAGE_ASSIGNED,
+    PermissionCode.CONSULTATION_PRESCRIPTION_REQUEST,
+    PermissionCode.CONSULTATION_REFERRAL_REQUEST,
+    PermissionCode.CONSULTATION_EMERGENCY_ESCALATE,
+}
+
+# Consultations: back office (spec 29.3) — CONSULTATION_FORCE_TERMINATE and
+# CONSULTATION_INCIDENT_MANAGE are deliberately APPROVER-only (spec 14.5:
+# forced termination "requires elevated permission"), mirroring
+# ONBOARDING_APPROVER_PERMISSIONS' reviewer/approver split.
+CONSULTATION_BACKOFFICE_PERMISSIONS = {
+    PermissionCode.CONSULTATION_SEARCH,
+    PermissionCode.CONSULTATION_OPERATIONAL_READ,
+}
+CONSULTATION_BACKOFFICE_APPROVER_PERMISSIONS = CONSULTATION_BACKOFFICE_PERMISSIONS | {
+    PermissionCode.CONSULTATION_PROVISIONING_RETRY,
+    PermissionCode.CONSULTATION_FORCE_TERMINATE,
+    PermissionCode.CONSULTATION_INCIDENT_MANAGE,
+}
+
+# Prescriptions: prescriber (spec 19.2) — restricted to DOCTOR only, not
+# NUTRITIONIST. Unlike Consultations' CONSULTATION_PRESCRIPTION_REQUEST
+# (granted to both provider types, with the DOCTOR-only restriction
+# enforced deep in `outcome_orchestration_service`'s business rule), this
+# module is the real prescribing authority itself, so the RBAC grant
+# mirrors `app.modules.prescriptions.domain.enums.PRESCRIBING_PROVIDER_TYPES`
+# directly — a nutritionist gets a clean 403 at the permission check
+# rather than reaching a deeper domain error.
+PRESCRIPTION_PROVIDER_PERMISSIONS = {
+    PermissionCode.PRESCRIPTION_CREATE_SELF,
+    PermissionCode.PRESCRIPTION_UPDATE_DRAFT_SELF,
+    PermissionCode.PRESCRIPTION_VALIDATE_SELF,
+    PermissionCode.PRESCRIPTION_SAFETY_ACKNOWLEDGE_SELF,
+    PermissionCode.PRESCRIPTION_SAFETY_OVERRIDE_SELF,
+    PermissionCode.PRESCRIPTION_ISSUE_SELF,
+    PermissionCode.PRESCRIPTION_AMEND_SELF,
+    PermissionCode.PRESCRIPTION_RENEW_SELF,
+    PermissionCode.PRESCRIPTION_CANCEL_SELF,
+    PermissionCode.PRESCRIPTION_CLARIFICATION_RESPOND_SELF,
+}
+
+# Prescriptions: pharmacy (spec 19.4) — granted to PHARMACY_ADMIN.
+PRESCRIPTION_PHARMACY_PERMISSIONS = {
+    PermissionCode.PRESCRIPTION_VERIFY,
+    PermissionCode.PRESCRIPTION_PHARMACY_REVIEW,
+    PermissionCode.PRESCRIPTION_CLARIFICATION_REQUEST,
+    PermissionCode.PRESCRIPTION_SUBSTITUTION_PROPOSE,
+    PermissionCode.PRESCRIPTION_DISPENSE_CLAIM_CREATE,
+    PermissionCode.PRESCRIPTION_DISPENSE_CLAIM_RELEASE,
+    PermissionCode.PRESCRIPTION_DISPENSATION_RECORD,
+    PermissionCode.PRESCRIPTION_DISPENSATION_REVERSE,
+    PermissionCode.PRESCRIPTION_FULFILMENT_READ,
+}
+
+# Prescriptions: back office (spec 19.5) — void/block/unblock/reversal-
+# approval/security-investigate are deliberately APPROVER-only, same
+# reviewer/approver split as Consultations' own back-office permissions.
+PRESCRIPTION_BACKOFFICE_PERMISSIONS = {
+    PermissionCode.PRESCRIPTION_SEARCH,
+    PermissionCode.PRESCRIPTION_READ_RESTRICTED,
+    PermissionCode.PRESCRIPTION_AUDIT_READ,
+}
+PRESCRIPTION_BACKOFFICE_APPROVER_PERMISSIONS = PRESCRIPTION_BACKOFFICE_PERMISSIONS | {
+    PermissionCode.PRESCRIPTION_VOID,
+    PermissionCode.PRESCRIPTION_DISPENSING_BLOCK,
+    PermissionCode.PRESCRIPTION_DISPENSING_UNBLOCK,
+    PermissionCode.PRESCRIPTION_DISPENSATION_REVERSAL_APPROVE,
+    PermissionCode.PRESCRIPTION_SECURITY_INVESTIGATE,
+    # Both trust-anchor-creating (a registered pharmacist gains real
+    # dispensing authority) or safety-critical (an automatic dispensing
+    # block across every affected prescription) — approver-only, same as
+    # void/block/unblock above.
+    PermissionCode.PRESCRIPTION_PHARMACY_DIRECTORY_MANAGE,
+    PermissionCode.PRESCRIPTION_MEDICATION_RECALL_MANAGE,
+}
+
+# Pharmacies: self-service (spec 23.2) — granted to PHARMACY_ADMIN. Branch-
+# and role-level scoping within a pharmacy (owner/branch manager/pharmacist/
+# inventory manager/...) is enforced by the module's own
+# `pharmacy_staff_assignments` table, not by finer-grained Identity roles —
+# same "Identity owns platform roles, the module owns operational
+# membership" split spec section 6.3 documents.
+PHARMACY_SELF_PERMISSIONS = {
+    PermissionCode.PHARMACY_PROFILE_READ_SELF,
+    PermissionCode.PHARMACY_PROFILE_UPDATE_SELF,
+    PermissionCode.PHARMACY_BRANCH_READ_SELF,
+    PermissionCode.PHARMACY_BRANCH_MANAGE_SELF,
+    PermissionCode.PHARMACY_STAFF_READ_SELF,
+    PermissionCode.PHARMACY_STAFF_MANAGE_SELF,
+    PermissionCode.PHARMACY_LISTING_READ_SELF,
+    PermissionCode.PHARMACY_LISTING_CREATE_SELF,
+    PermissionCode.PHARMACY_LISTING_UPDATE_SELF,
+    PermissionCode.PHARMACY_LISTING_ACTIVATE_SELF,
+    PermissionCode.PHARMACY_LISTING_ARCHIVE_SELF,
+    PermissionCode.PHARMACY_PRICE_MANAGE_SELF,
+    PermissionCode.PHARMACY_IMPORT_MANAGE_SELF,
+    PermissionCode.PHARMACY_INVENTORY_READ_SELF,
+    PermissionCode.PHARMACY_INVENTORY_RECEIVE_SELF,
+    PermissionCode.PHARMACY_INVENTORY_ADJUST_SELF,
+    PermissionCode.PHARMACY_INVENTORY_QUARANTINE_SELF,
+}
+
+# Pharmacies: back office (spec 23.4) — read/search granted to reviewers,
+# suspend/reinstate/moderate reserved for approvers, same reviewer/approver
+# split as every other module's back-office permissions here.
+PHARMACY_BACKOFFICE_PERMISSIONS = {
+    PermissionCode.PHARMACY_SEARCH,
+    PermissionCode.PHARMACY_READ,
+}
+PHARMACY_BACKOFFICE_APPROVER_PERMISSIONS = PHARMACY_BACKOFFICE_PERMISSIONS | {
+    PermissionCode.PHARMACY_SUSPEND,
+    PermissionCode.PHARMACY_REINSTATE,
+    PermissionCode.PHARMACY_LISTING_MODERATE,
+}
+
 ROLE_PERMISSIONS: dict[RoleCode, set[PermissionCode]] = {
     RoleCode.PATIENT: BASE_PERMISSIONS,
-    RoleCode.DOCTOR_APPLICANT: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS,
-    RoleCode.DOCTOR: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS | PROVIDER_APPOINTMENT_PERMISSIONS,
-    RoleCode.NUTRITIONIST_APPLICANT: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS,
-    RoleCode.NUTRITIONIST: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS | PROVIDER_APPOINTMENT_PERMISSIONS,
+    RoleCode.DOCTOR_APPLICANT: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS | SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS,
+    # DOCTOR alone also gets SCREENING_PRIORITY_OVERRIDE — the "elevated
+    # clinical permission" spec 11.4 requires to downgrade an emergency
+    # screening priority. NUTRITIONIST gets the base review permissions
+    # but not this one; a deliberate clinical-authority distinction, not
+    # an oversight.
+    RoleCode.DOCTOR: BASE_PERMISSIONS
+    | PROVIDER_SELF_PERMISSIONS
+    | PROVIDER_APPOINTMENT_PERMISSIONS
+    | SCREENING_PROVIDER_PERMISSIONS
+    | SCREENING_RUNTIME_PROVIDER_PERMISSIONS
+    | SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS
+    | CONSULTATION_PROVIDER_PERMISSIONS
+    | PRESCRIPTION_PROVIDER_PERMISSIONS
+    | {PermissionCode.SCREENING_PRIORITY_OVERRIDE},
+    RoleCode.NUTRITIONIST_APPLICANT: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS | SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS,
+    RoleCode.NUTRITIONIST: BASE_PERMISSIONS
+    | PROVIDER_SELF_PERMISSIONS
+    | PROVIDER_APPOINTMENT_PERMISSIONS
+    | SCREENING_PROVIDER_PERMISSIONS
+    | SCREENING_RUNTIME_PROVIDER_PERMISSIONS
+    | SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS
+    | CONSULTATION_PROVIDER_PERMISSIONS,
     RoleCode.HOSPITAL_ADMIN: BASE_PERMISSIONS,
-    RoleCode.PHARMACY_ADMIN: BASE_PERMISSIONS,
+    RoleCode.PHARMACY_ADMIN: BASE_PERMISSIONS | PRESCRIPTION_PHARMACY_PERMISSIONS | PHARMACY_SELF_PERMISSIONS,
     RoleCode.SUPPORT_AGENT: BASE_PERMISSIONS | {PermissionCode.USER_ADMIN_READ},
     RoleCode.BACK_OFFICE_REVIEWER: BASE_PERMISSIONS
     | {PermissionCode.USER_ADMIN_READ}
     | ONBOARDING_REVIEWER_PERMISSIONS
     | PROVIDER_BACKOFFICE_PERMISSIONS
-    | APPOINTMENT_BACKOFFICE_PERMISSIONS,
+    | APPOINTMENT_BACKOFFICE_PERMISSIONS
+    | SCREENING_BACKOFFICE_PERMISSIONS
+    | SCREENING_RUNTIME_BACKOFFICE_PERMISSIONS
+    | SCREENING_DEFINITIONS_REVIEWER_PERMISSIONS
+    | CONSULTATION_BACKOFFICE_PERMISSIONS
+    | PRESCRIPTION_BACKOFFICE_PERMISSIONS
+    | PHARMACY_BACKOFFICE_PERMISSIONS,
+    # BACK_OFFICE_APPROVER alone also gets SCREENING_PRIORITY_OVERRIDE —
+    # the "authorised clinical role" spec 12.3 requires before an
+    # administrative escalation may change a clinical outcome.
     RoleCode.BACK_OFFICE_APPROVER: BASE_PERMISSIONS
     | {
         PermissionCode.USER_ADMIN_READ,
@@ -279,11 +685,19 @@ ROLE_PERMISSIONS: dict[RoleCode, set[PermissionCode]] = {
         PermissionCode.ROLE_REVOKE,
         PermissionCode.SESSION_ADMIN_REVOKE,
         PermissionCode.ONBOARDING_AUDIT_READ,
+        PermissionCode.SCREENING_PRIORITY_OVERRIDE,
     }
     | ONBOARDING_REVIEWER_PERMISSIONS
     | ONBOARDING_APPROVER_PERMISSIONS
     | PROVIDER_BACKOFFICE_PERMISSIONS
-    | APPOINTMENT_BACKOFFICE_PERMISSIONS,
+    | APPOINTMENT_BACKOFFICE_PERMISSIONS
+    | SCREENING_BACKOFFICE_PERMISSIONS
+    | SCREENING_RUNTIME_BACKOFFICE_PERMISSIONS
+    | SCREENING_DEFINITIONS_REVIEWER_PERMISSIONS
+    | SCREENING_DEFINITIONS_APPROVER_PERMISSIONS
+    | CONSULTATION_BACKOFFICE_APPROVER_PERMISSIONS
+    | PRESCRIPTION_BACKOFFICE_APPROVER_PERMISSIONS
+    | PHARMACY_BACKOFFICE_APPROVER_PERMISSIONS,
     RoleCode.PLATFORM_ADMIN: BASE_PERMISSIONS | set(PermissionCode),
 }
 

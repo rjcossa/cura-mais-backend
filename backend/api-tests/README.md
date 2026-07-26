@@ -33,6 +33,18 @@ VS Code extension (`humao.rest-client`). Open any `.http` file and click
 | [`providers-back-office.http`](providers-back-office.http) | Search, detail, corrections, suspend/reinstate/hide, and the institution affiliation confirm/reject stand-in |
 | [`appointments-self-service.http`](appointments-self-service.http) | Provider availability rules/exceptions, public availability search, slot holds, booking, patient/provider retrieval, rescheduling, cancellation, check-in, waitlist |
 | [`appointments-back-office.http`](appointments-back-office.http) | Search, detail, manual confirm/booking, provider time blocking, status correction, platform cancellation, no-show marking, and the payment/consultation webhook stand-ins |
+| [`screening-runtime-self-service.http`](screening-runtime-self-service.http) | Patient screening flow: list/get assignments, start/resume a session, runtime form, answer capture (single/batch), progress, validation, submission |
+| [`screening-runtime-back-office.http`](screening-runtime-back-office.http) | Internal assignment lifecycle: create (with idempotent replay), replace, cancel |
+| [`screening-evaluation-self-service.http`](screening-evaluation-self-service.http) | Patient screening result + emergency acknowledgement, provider review queue/detail/start/complete/request-information, and the approved guidance-message reference lookup |
+| [`screening-evaluation-back-office.http`](screening-evaluation-back-office.http) | Definition registration + response-submission simulation (Agent 1 / Agent 2 stand-ins), search, detail, retry, and administrative escalation |
+| [`screening-definitions.http`](screening-definitions.http) | Agent 1 full lifecycle: create a template, author sections/questions/options, visibility rule, scoring, emergency evaluation rule, set the emergency disclaimer, submit → approve (different user) → publish → clone → retire |
+| [`consultations-self-service.http`](consultations-self-service.http) | Booking-to-consultation setup, retrieval, consent, join-access/connection-check, secure messaging, attachments, and the patient-visible summary |
+| [`consultations-provider.http`](consultations-provider.http) | MFA enrolment, encounter lifecycle (start/pause/resume/complete), clinical notes (draft/sign/amend), diagnoses/observations, provider-side attachments, prescription/referral/emergency-escalation orchestration, participant invitation, and recording |
+| [`consultations-back-office.http`](consultations-back-office.http) | Search, operational detail, provisioning retry, forced termination, and the internal-service-token-gated presence/webhook endpoints |
+| [`prescriptions-provider.http`](prescriptions-provider.http) | Draft creation, items, validation, issuance, lineage, amendment, and cancellation |
+| [`prescriptions-self-service.http`](prescriptions-self-service.http) | Patient list/get, document status, pharmacy access-grant creation/list/revocation |
+| [`prescriptions-pharmacy.http`](prescriptions-pharmacy.http) | Verify, review, dispense claim, and dispensation — requires a one-time Python-shell pharmacy registration, see the file's own header |
+| [`prescriptions-back-office.http`](prescriptions-back-office.http) | Search, restricted detail, dispensing block/unblock, void, and integrity verification |
 
 ## Chaining requests
 

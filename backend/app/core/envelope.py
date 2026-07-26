@@ -7,13 +7,11 @@ section 27).
 
 from __future__ import annotations
 
-from typing import Any, Generic, TypeVar
+from typing import Any
 
 from pydantic import BaseModel
 
 from app.core.exceptions import AppError
-
-T = TypeVar("T")
 
 
 class ErrorDetail(BaseModel):
@@ -27,7 +25,7 @@ class ErrorEnvelope(BaseModel):
     error: ErrorDetail
 
 
-class SuccessEnvelope(BaseModel, Generic[T]):
+class SuccessEnvelope[T](BaseModel):
     success: bool = True
     data: T
 

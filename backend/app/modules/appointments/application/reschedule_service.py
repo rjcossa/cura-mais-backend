@@ -15,12 +15,19 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from decimal import Decimal
 
 from app.core.config import Settings
+from app.modules.appointments.application.reminder_service import ReminderService
+from app.modules.appointments.application.slot_hold_service import verify_hold_token
 from app.modules.appointments.domain.enums import AppointmentStatus, PaymentStatus
 from app.modules.appointments.domain.events import AppointmentEvent
 from app.modules.appointments.domain.exceptions import AppointmentError
-from app.modules.appointments.domain.models import Appointment, AppointmentRescheduleHistory, AppointmentStatusHistory
+from app.modules.appointments.domain.models import (
+    Appointment,
+    AppointmentRescheduleHistory,
+    AppointmentStatusHistory,
+)
 from app.modules.appointments.domain.repositories import (
     AppointmentRepository,
     HoldRepository,
@@ -30,8 +37,8 @@ from app.modules.appointments.domain.repositories import (
     StatusHistoryRepository,
 )
 from app.modules.appointments.domain.rules import compute_check_in_opens_at, compute_slot_status
-from app.modules.appointments.application.reminder_service import ReminderService
-from app.modules.appointments.application.slot_hold_service import verify_hold_token
+
+_CENTS = Decimal("0.01")
 
 _RESCHEDULABLE_STATUSES = frozenset(
     {
@@ -117,7 +124,6 @@ class RescheduleService:
 
         old_start_at, old_end_at = appointment.start_at, appointment.end_at
         old_location_id, old_delivery_mode = appointment.location_id, appointment.delivery_mode
-        old_price = float(appointment.price_amount) if appointment.price_amount is not None else 0.0
 
         if old_slot is not None:
             old_slot.booked_capacity = max(0, old_slot.booked_capacity - 1)
@@ -153,7 +159,7 @@ class RescheduleService:
         if appointment.status == AppointmentStatus.CHECK_IN_OPEN.value:
             appointment.status = AppointmentStatus.CONFIRMED.value
 
-        price_difference = 0.0
+        price_difference = Decimal("0.00")
         # New price comes from the *new* slot's service snapshot at
         # rescheduling time — Providers is the current source of truth for
         # price, unlike the *original* booking price, which is
@@ -208,7 +214,7 @@ class RescheduleService:
         return appointment
 
     async def apply_price_difference(
-        self, appointment: Appointment, *, new_price: float | None, now: datetime.datetime
+        self, appointment: Appointment, *, new_price: Decimal | None, now: datetime.datetime
     ) -> Appointment:
         """Spec 18.4. Split out from `reschedule()` since the new price
         must be resolved by the caller (route layer, which already has a
@@ -217,14 +223,14 @@ class RescheduleService:
         """
         if new_price is None or appointment.price_amount is None:
             return appointment
-        old_price = float(appointment.price_amount)
+        old_price = appointment.price_amount
         if new_price > old_price:
             appointment.payment_status = PaymentStatus.PAYMENT_ADJUSTMENT_REQUIRED.value
             await self._outbox.enqueue(
                 AppointmentEvent.PAYMENT_REQUESTED,
                 {
                     "appointmentId": str(appointment.id),
-                    "amount": round(new_price - old_price, 2),
+                    "amount": float((new_price - old_price).quantize(_CENTS)),
                     "currency": appointment.price_currency,
                     "adjustment": True,
                 },
@@ -236,7 +242,7 @@ class RescheduleService:
                 {
                     "appointmentId": str(appointment.id),
                     "paymentReference": appointment.payment_reference,
-                    "amount": round(old_price - new_price, 2),
+                    "amount": float((old_price - new_price).quantize(_CENTS)),
                     "partial": True,
                 },
                 aggregate_id=appointment.id,

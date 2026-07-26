@@ -13,7 +13,12 @@ from app.modules.identity.domain.enums import PermissionCode
 from app.modules.providers.api.deps import CurrentAuth, get_media_service, get_profile_service
 from app.modules.providers.application.media_service import MediaService
 from app.modules.providers.application.profile_service import ProfileService
-from app.modules.providers.application.schemas import ConfirmMediaUploadRequest, CreateMediaUploadRequest, MediaOut, MediaUploadRequestOut
+from app.modules.providers.application.schemas import (
+    ConfirmMediaUploadRequest,
+    CreateMediaUploadRequest,
+    MediaOut,
+    MediaUploadRequestOut,
+)
 
 router = APIRouter(
     prefix="/providers/me/media",

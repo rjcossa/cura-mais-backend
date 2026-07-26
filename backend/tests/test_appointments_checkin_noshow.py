@@ -42,7 +42,12 @@ async def _book_confirmed_appointment(client, session_factory, *, start_at=None)
 
 async def test_open_check_in_transitions_confirmed_to_check_in_open(session_factory):
     from app.modules.appointments.application.checkin_service import CheckInService
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyParticipantRepository, SqlAlchemyStatusHistoryRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyParticipantRepository,
+        SqlAlchemyStatusHistoryRepository,
+    )
 
     provider = await make_bookable_provider(session_factory, pro_bono=True, price=None, currency=None)
     # 15 minutes before start is the virtual check-in window (spec 20.1's own example).
@@ -55,9 +60,16 @@ async def test_open_check_in_transitions_confirmed_to_check_in_open(session_fact
     from app.modules.appointments.application.slot_hold_service import SlotHoldService
     from app.modules.appointments.infrastructure.identity_adapter import IdentityAdapter
     from app.modules.appointments.infrastructure.providers_adapter import ProvidersAdapter
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyHoldRepository, SqlAlchemyReminderRepository, SqlAlchemySlotRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyHoldRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemySlotRepository,
+    )
     from app.modules.identity.application.identity_ports import IdentityQueryService
-    from app.modules.identity.infrastructure.repositories import SqlAlchemyRoleRepository, SqlAlchemyUserRepository
+    from app.modules.identity.infrastructure.repositories import (
+        SqlAlchemyRoleRepository,
+        SqlAlchemyUserRepository,
+    )
     from app.shared.screening.port import get_screening_adapter
 
     now = datetime.datetime.now(datetime.UTC)
@@ -93,7 +105,12 @@ async def test_patient_check_in(client, session_factory):
     appointment, provider, patient_id, headers = await _book_confirmed_appointment(client, session_factory)
 
     from app.modules.appointments.application.checkin_service import CheckInService
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyParticipantRepository, SqlAlchemyStatusHistoryRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyParticipantRepository,
+        SqlAlchemyStatusHistoryRepository,
+    )
 
     async with session_factory() as session:
         checkin = CheckInService(SqlAlchemyAppointmentRepository(session), SqlAlchemyParticipantRepository(session), SqlAlchemyStatusHistoryRepository(session), SqlAlchemyOutboxRepository(session))
@@ -117,7 +134,12 @@ async def test_early_check_in_rejected(client, session_factory):
 async def test_duplicate_check_in_rejected(client, session_factory):
     appointment, provider, patient_id, headers = await _book_confirmed_appointment(client, session_factory)
     from app.modules.appointments.application.checkin_service import CheckInService
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyParticipantRepository, SqlAlchemyStatusHistoryRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyParticipantRepository,
+        SqlAlchemyStatusHistoryRepository,
+    )
 
     async with session_factory() as session:
         checkin = CheckInService(SqlAlchemyAppointmentRepository(session), SqlAlchemyParticipantRepository(session), SqlAlchemyStatusHistoryRepository(session), SqlAlchemyOutboxRepository(session))
@@ -144,7 +166,11 @@ async def test_consultation_started_and_completed(client, session_factory):
     from app.modules.appointments.application.consultation_event_service import ConsultationEventService
     from app.modules.appointments.application.reminder_service import ReminderService
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyProcessedEventRepository, SqlAlchemyReminderRepository, SqlAlchemyStatusHistoryRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyProcessedEventRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemyStatusHistoryRepository,
     )
 
     appointment, provider, patient_id, headers = await _book_confirmed_appointment(client, session_factory)
@@ -168,7 +194,9 @@ async def test_consultation_started_and_completed(client, session_factory):
         await session.commit()
     assert completed.status == "COMPLETED"
 
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyReminderRepository as ReminderRepo
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyReminderRepository as ReminderRepo,
+    )
 
     async with session_factory() as session:
         reminders = await ReminderRepo(session).list_for_appointment(appointment_id)
@@ -180,7 +208,11 @@ async def test_duplicate_consultation_event_is_idempotent(client, session_factor
     from app.modules.appointments.application.consultation_event_service import ConsultationEventService
     from app.modules.appointments.application.reminder_service import ReminderService
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyProcessedEventRepository, SqlAlchemyReminderRepository, SqlAlchemyStatusHistoryRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyProcessedEventRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemyStatusHistoryRepository,
     )
 
     appointment, provider, patient_id, headers = await _book_confirmed_appointment(client, session_factory)
@@ -210,7 +242,11 @@ async def test_consultation_started_for_cancelled_appointment_rejected(client, s
     from app.modules.appointments.application.consultation_event_service import ConsultationEventService
     from app.modules.appointments.application.reminder_service import ReminderService
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyProcessedEventRepository, SqlAlchemyReminderRepository, SqlAlchemyStatusHistoryRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyProcessedEventRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemyStatusHistoryRepository,
     )
 
     appointment, provider, patient_id, headers = await _book_confirmed_appointment(client, session_factory)
@@ -240,7 +276,11 @@ async def test_patient_no_show_after_grace_period(client, session_factory):
     from app.modules.appointments.application.no_show_service import NoShowService
     from app.modules.appointments.application.reminder_service import ReminderService
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyParticipantRepository, SqlAlchemyReminderRepository, SqlAlchemyStatusHistoryRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyParticipantRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemyStatusHistoryRepository,
     )
 
     appointment, provider, patient_id, headers = await _book_confirmed_appointment(client, session_factory)
@@ -268,7 +308,11 @@ async def test_provider_no_show_gives_full_refund(session_factory):
     from app.modules.appointments.application.reminder_service import ReminderService
     from app.modules.appointments.domain.models import Appointment
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyParticipantRepository, SqlAlchemyReminderRepository, SqlAlchemyStatusHistoryRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyParticipantRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemyStatusHistoryRepository,
     )
 
     provider = await make_bookable_provider(session_factory, price=1500.0, currency="MZN")
@@ -302,7 +346,11 @@ async def test_no_show_before_grace_period_rejected(client, session_factory):
     from app.modules.appointments.application.no_show_service import NoShowService
     from app.modules.appointments.application.reminder_service import ReminderService
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyParticipantRepository, SqlAlchemyReminderRepository, SqlAlchemyStatusHistoryRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyParticipantRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemyStatusHistoryRepository,
     )
 
     appointment, provider, patient_id, headers = await _book_confirmed_appointment(client, session_factory)

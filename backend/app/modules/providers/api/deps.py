@@ -14,13 +14,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.modules.identity.api.deps import CurrentAuth
 from app.modules.identity.application.identity_ports import IdentityQueryService
-from app.modules.identity.infrastructure.repositories import SqlAlchemyRoleRepository, SqlAlchemyUserRepository
+from app.modules.identity.infrastructure.repositories import (
+    SqlAlchemyRoleRepository,
+    SqlAlchemyUserRepository,
+)
 from app.modules.providers.application.affiliation_service import AffiliationService
 from app.modules.providers.application.completeness_service import CompletenessService
 from app.modules.providers.application.language_service import LanguageService
 from app.modules.providers.application.location_service import LocationService
 from app.modules.providers.application.media_service import MediaService
-from app.modules.providers.application.professional_registration_service import ProfessionalRegistrationService
+from app.modules.providers.application.professional_registration_service import (
+    ProfessionalRegistrationService,
+)
 from app.modules.providers.application.profile_service import ProfileService
 from app.modules.providers.application.publication_service import PublicationService
 from app.modules.providers.application.qualification_service import QualificationService

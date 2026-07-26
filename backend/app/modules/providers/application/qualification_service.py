@@ -10,7 +10,11 @@ from app.modules.providers.domain.enums import QualificationType
 from app.modules.providers.domain.events import ProviderEvent
 from app.modules.providers.domain.exceptions import ProviderError
 from app.modules.providers.domain.models import Provider, ProviderQualification
-from app.modules.providers.domain.repositories import OutboxRepository, QualificationRepository, SpecialityRepository
+from app.modules.providers.domain.repositories import (
+    OutboxRepository,
+    QualificationRepository,
+    SpecialityRepository,
+)
 
 _MATERIAL_QUALIFICATION_FIELDS = {"qualification_type", "qualification_name", "institution_name", "institution_country"}
 

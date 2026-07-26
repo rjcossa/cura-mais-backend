@@ -1,0 +1,141 @@
+### Prescriptions — Pharmacy
+###
+### Setup required before any request below will work: Prescriptions checks
+### pharmacy/branch/pharmacist state against the real Pharmacies module
+### (`app.modules.pharmacies`), not a mock — there's no HTTP shortcut to
+### create one from scratch. A pharmacy only becomes real either through a
+### full Onboarding application/review/approval flow (applicantType
+### "PHARMACY"), or, for local manual testing, by inserting the rows
+### directly the same way `tests/test_prescriptions_lifecycle.py::_register_pharmacy`
+### does: a `Pharmacy` row (operationalStatus ACTIVE), a `PharmacyBranch`
+### row (status ACTIVE) under it, and a `PharmacyStaffAssignment` row with
+### assignmentRole "PHARMACIST" and status ACTIVE for the pharmacist user
+### below — see that helper for the exact fields.
+###
+### Bootstrap the pharmacist account:
+###   python -m scripts.create_user --email pharmacist.rx.test@example.com --role PHARMACY_ADMIN
+###
+### Run prescriptions-provider.http and prescriptions-self-service.http
+### first so an issued prescription + access grant already exist.
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@pharmacistEmail = pharmacist.rx.test@example.com
+@pharmacistPassword = SuperSecret123!
+
+@prescriptionId = REPLACE_WITH_ISSUED_PRESCRIPTION_ID
+@prescriptionNumber = REPLACE_WITH_PRESCRIPTION_NUMBER
+@verificationToken = REPLACE_WITH_GRANT_VERIFICATION_TOKEN
+@accessGrantId = REPLACE_WITH_GRANT_ID
+@pharmacyId = 11111111-1111-1111-1111-111111111111
+@pharmacyBranchId = 22222222-2222-2222-2222-222222222222
+
+### Log in as the pharmacist
+# @name pharmacistLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{pharmacistEmail}}",
+  "password": "{{pharmacistPassword}}"
+}
+
+###
+
+@pharmacistToken = {{pharmacistLogin.response.body.$.data.accessToken}}
+
+### Verify prescription
+# @name verify
+POST {{apiPrefix}}/pharmacy/prescriptions/verify
+Authorization: Bearer {{pharmacistToken}}
+Content-Type: application/json
+
+{
+  "prescriptionNumber": "{{prescriptionNumber}}",
+  "verificationToken": "{{verificationToken}}",
+  "pharmacyId": "{{pharmacyId}}",
+  "pharmacyBranchId": "{{pharmacyBranchId}}",
+  "purpose": "DISPENSING"
+}
+
+###
+
+@itemId = {{verify.response.body.$.data.items[0].itemId}}
+
+### Create pharmacy review
+# @name createReview
+POST {{apiPrefix}}/pharmacy/prescriptions/{{prescriptionId}}/reviews
+Authorization: Bearer {{pharmacistToken}}
+Content-Type: application/json
+
+{
+  "accessGrantId": "{{accessGrantId}}",
+  "pharmacyId": "{{pharmacyId}}",
+  "pharmacyBranchId": "{{pharmacyBranchId}}",
+  "patientIdentityConfirmed": true,
+  "signatureConfirmed": true
+}
+
+###
+
+@reviewId = {{createReview.response.body.$.data.id}}
+
+### Approve review
+POST {{apiPrefix}}/pharmacy/prescriptions/{{prescriptionId}}/reviews/{{reviewId}}/approve
+Authorization: Bearer {{pharmacistToken}}
+Content-Type: application/json
+
+{
+  "comments": "Prescription verified and approved for fulfilment.",
+  "pharmacistAttestation": true
+}
+
+###
+
+### Create dispense claim
+# @name createClaim
+POST {{apiPrefix}}/pharmacy/prescriptions/{{prescriptionId}}/dispense-claims
+Authorization: Bearer {{pharmacistToken}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "reviewId": "{{reviewId}}",
+  "pharmacyId": "{{pharmacyId}}",
+  "pharmacyBranchId": "{{pharmacyBranchId}}",
+  "expiresInSeconds": 900,
+  "items": [
+    { "prescriptionItemId": "{{itemId}}", "quantity": 14, "quantityUnitCode": "CAPSULE" }
+  ]
+}
+
+###
+
+@claimId = {{createClaim.response.body.$.data.id}}
+
+### Record dispensation
+# @name dispense
+POST {{apiPrefix}}/pharmacy/prescriptions/{{prescriptionId}}/dispensations
+Authorization: Bearer {{pharmacistToken}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "dispenseClaimId": "{{claimId}}",
+  "pharmacyId": "{{pharmacyId}}",
+  "pharmacyBranchId": "{{pharmacyBranchId}}",
+  "fulfilmentMode": "COLLECTION",
+  "dispensedAt": "2026-07-24T11:00:00Z",
+  "pharmacistAttestation": true,
+  "items": [
+    {
+      "prescriptionItemId": "{{itemId}}",
+      "dispensedMedicationCatalogueItemId": "00000000-0000-0000-0000-000000000001",
+      "quantity": 14,
+      "quantityUnitCode": "CAPSULE",
+      "batchNumber": "BATCH-EXAMPLE-001",
+      "productExpiryDate": "2028-01-31"
+    }
+  ]
+}

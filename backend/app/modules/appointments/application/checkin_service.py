@@ -11,7 +11,7 @@ import uuid
 from app.modules.appointments.domain.enums import AppointmentStatus
 from app.modules.appointments.domain.events import AppointmentEvent, AppointmentNotification
 from app.modules.appointments.domain.exceptions import AppointmentError
-from app.modules.appointments.domain.models import Appointment, AppointmentParticipant, AppointmentStatusHistory
+from app.modules.appointments.domain.models import Appointment, AppointmentStatusHistory
 from app.modules.appointments.domain.repositories import (
     AppointmentRepository,
     OutboxRepository,

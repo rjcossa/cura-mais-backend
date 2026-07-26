@@ -12,11 +12,16 @@ from fastapi.responses import JSONResponse
 from app.core.envelope import ErrorEnvelope, success
 from app.core.exceptions import PermissionDeniedError
 from app.core.idempotency import get_idempotent_response, save_idempotent_response
-from app.modules.identity.domain.enums import PermissionCode
 from app.modules.appointments.api.deps import CurrentAuth, DbSession, flush_and_refresh, get_slot_hold_service
-from app.modules.appointments.application.schemas import CreateHoldRequest, HoldOut, HoldPricingOut, HoldSlotOut
+from app.modules.appointments.application.schemas import (
+    CreateHoldRequest,
+    HoldOut,
+    HoldPricingOut,
+    HoldSlotOut,
+)
 from app.modules.appointments.application.slot_hold_service import SlotHoldService
 from app.modules.appointments.infrastructure.repositories import SqlAlchemySlotRepository
+from app.modules.identity.domain.enums import PermissionCode
 
 router = APIRouter(prefix="/appointments/holds", tags=["Appointments — Holds"], responses={401: {"model": ErrorEnvelope}})
 

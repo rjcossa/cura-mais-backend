@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
@@ -379,7 +380,7 @@ class ProviderService(Base):
 
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
 
-    price: Mapped[float | None] = mapped_column(Numeric(18, 2))
+    price: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     currency: Mapped[str | None] = mapped_column(String(3))
 
     pro_bono: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import datetime
-import uuid
 
 from tests.conftest import (
     APPOINTMENT_PATIENT_PERMISSIONS,
@@ -44,7 +43,11 @@ async def test_create_reminders_on_confirmation_skips_past_offsets(client, sessi
 async def test_send_due_reminder_marks_sent(session_factory):
     from app.modules.appointments.application.reminder_service import ReminderService
     from app.modules.appointments.domain.models import Appointment
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyReminderRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyReminderRepository,
+    )
 
     provider = await make_bookable_provider(session_factory, pro_bono=True, price=None, currency=None)
     patient_id = await make_user_with_role(session_factory, "PATIENT")
@@ -160,7 +163,10 @@ async def test_join_waitlist(client, session_factory):
 
 async def test_waitlist_match_notifies_without_auto_booking(session_factory):
     from app.modules.appointments.application.waitlist_service import WaitlistService
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyOutboxRepository, SqlAlchemyWaitlistRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyWaitlistRepository,
+    )
 
     provider = await make_bookable_provider(session_factory)
     patient_id = await make_user_with_role(session_factory, "PATIENT")
@@ -195,7 +201,10 @@ async def test_waitlist_match_notifies_without_auto_booking(session_factory):
 
 async def test_waitlist_notification_respects_cooldown(session_factory):
     from app.modules.appointments.application.waitlist_service import WaitlistService
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyOutboxRepository, SqlAlchemyWaitlistRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyWaitlistRepository,
+    )
 
     provider = await make_bookable_provider(session_factory)
     patient_id = await make_user_with_role(session_factory, "PATIENT")

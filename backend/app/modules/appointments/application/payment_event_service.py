@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from decimal import Decimal
 
+from app.modules.appointments.application.reminder_service import ReminderService
 from app.modules.appointments.domain.enums import AppointmentStatus, PaymentStatus
 from app.modules.appointments.domain.events import AppointmentEvent
 from app.modules.appointments.domain.exceptions import AppointmentError
@@ -17,7 +19,8 @@ from app.modules.appointments.domain.repositories import (
     StatusHistoryRepository,
 )
 from app.modules.appointments.domain.rules import compute_slot_status
-from app.modules.appointments.application.reminder_service import ReminderService
+
+_CENTS = Decimal("0.01")
 
 
 class PaymentEventService:
@@ -57,9 +60,13 @@ class PaymentEventService:
             raise AppointmentError.for_code("APPOINTMENT_PAYMENT_AMOUNT_MISMATCH", "This payment does not belong to this appointment.")
 
         # Spec 15.5 — validate against the *booked* price snapshot, never
-        # recalculate from a later provider-service price.
-        expected_amount = float(appointment.price_amount) if appointment.price_amount is not None else 0.0
-        if round(amount, 2) != round(expected_amount, 2):
+        # recalculate from a later provider-service price. Comparing via
+        # Decimal (not `round()` on the raw floats) avoids a false
+        # mismatch from binary float imprecision on either side — `amount`
+        # is external, wire-format input, so `Decimal(str(...))` is the
+        # correct way to recover its decimal value.
+        expected_amount = appointment.price_amount if appointment.price_amount is not None else Decimal("0.00")
+        if Decimal(str(amount)).quantize(_CENTS) != expected_amount.quantize(_CENTS):
             await self._processed_events.mark_processed(event_id, "PaymentCompleted")
             raise AppointmentError.for_code("APPOINTMENT_PAYMENT_AMOUNT_MISMATCH")
         if appointment.price_currency and currency != appointment.price_currency:

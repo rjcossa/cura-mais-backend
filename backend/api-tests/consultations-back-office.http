@@ -1,0 +1,174 @@
+### Consultations — Back Office + Internal/Trusted Callers
+### Search, operational detail, provisioning retry, incident-based forced
+### termination, and the internal-service-token-gated presence/webhook
+### endpoints.
+### See ../README (api-tests) for setup notes, including how to get an
+### admin/back-office account (there's no self-serve bootstrap).
+###
+### Search/detail work against whatever consultations already exist in
+### your dev DB — run consultations-self-service.http or
+### consultations-provider.http first to have a real one, or paste an id
+### you already know. `CONSULTATION_SEARCH`/`CONSULTATION_OPERATIONAL_READ`
+### are granted to BACK_OFFICE_REVIEWER; provisioning-retry/terminate need
+### BACK_OFFICE_APPROVER (spec 29.3).
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@reviewerEmail = reviewer@example.com
+@reviewerPassword = SuperSecret123!
+@approverEmail = approver@example.com
+@approverPassword = SuperSecret123!
+
+@internalServiceToken = CHANGE_ME_dev_only_internal_service_token
+
+### Log in as a BACK_OFFICE_REVIEWER account
+# @name reviewerLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{reviewerEmail}}",
+  "password": "{{reviewerPassword}}"
+}
+
+###
+
+@reviewerToken = {{reviewerLogin.response.body.$.data.accessToken}}
+
+### Log in as a BACK_OFFICE_APPROVER account
+# @name approverLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{approverEmail}}",
+  "password": "{{approverPassword}}"
+}
+
+###
+
+@approverToken = {{approverLogin.response.body.$.data.accessToken}}
+
+
+###############################################################################
+# 1. Search and operational detail (spec 21.1-21.2)
+###############################################################################
+
+### Search — filter by any combination of these
+# @name search
+GET {{apiPrefix}}/back-office/consultations?status=SCHEDULED&page=0&size=20
+Authorization: Bearer {{reviewerToken}}
+
+###
+
+@consultationId = {{search.response.body.$.data.content[0].id}}
+
+### Search by consultation number
+GET {{apiPrefix}}/back-office/consultations?consultationNumber=PASTE_CONSULTATION_NUMBER_HERE
+Authorization: Bearer {{reviewerToken}}
+
+### Search by provider
+GET {{apiPrefix}}/back-office/consultations?providerId=PASTE_PROVIDER_ID_HERE
+Authorization: Bearer {{reviewerToken}}
+
+### Get operational detail (metadata + status history + incidents — never
+### clinical content: no notes, diagnoses, messages, recordings, attachments)
+GET {{apiPrefix}}/back-office/consultations/{{consultationId}}
+Authorization: Bearer {{reviewerToken}}
+
+
+###############################################################################
+# 2. Provisioning retry (spec 21.3 — BACK_OFFICE_APPROVER only)
+###############################################################################
+
+### Manually retry provisioning — idempotent, reuses the existing
+### idempotency reference so it never creates a second active room
+POST {{apiPrefix}}/back-office/consultations/{{consultationId}}/provisioning/retry
+Authorization: Bearer {{approverToken}}
+
+
+###############################################################################
+# 3. Incident-based forced termination (spec 14.5 — MFA + APPROVER)
+###############################################################################
+
+### Get the current version first
+# @name beforeTerminate
+GET {{apiPrefix}}/back-office/consultations/{{consultationId}}
+Authorization: Bearer {{reviewerToken}}
+
+### Terminate — needs an MFA-verified approver token (see
+### consultations-provider.http's Section 0 for the enrol/confirm/verify
+### sequence; repeat it here for the approver account)
+POST {{apiPrefix}}/back-office/consultations/{{consultationId}}/terminate
+Content-Type: application/json
+Authorization: Bearer PASTE_MFA_VERIFIED_APPROVER_TOKEN_HERE
+
+{
+  "reasonCode": "PRIVACY_INCIDENT",
+  "comments": "Session terminated by safety operator.",
+  "expectedVersion": 0
+}
+
+
+###############################################################################
+# 4. Internal / trusted callers (spec 13.2, 24) — X-Internal-Service-Token,
+# not an Identity access token. Value must match the server's configured
+# `internal_service_token` setting (see app/core/config.py — the value
+# above is the fresh-install default).
+###############################################################################
+
+### Record a participant join (needs the participant's own
+### `consultation_participants.id` — no endpoint exposes it yet, look it
+### up via psql/DB browser, same caveat as consultations-provider.http)
+POST {{apiPrefix}}/consultations/{{consultationId}}/presence/joined
+Content-Type: application/json
+X-Internal-Service-Token: {{internalServiceToken}}
+
+{
+  "participantId": "PASTE_PARTICIPANT_ID_HERE",
+  "occurredAt": "2026-08-03T08:00:00Z",
+  "connection": { "deviceClass": "WEB", "quality": "GOOD" }
+}
+
+### Record a participant leave
+POST {{apiPrefix}}/consultations/{{consultationId}}/presence/left
+Content-Type: application/json
+X-Internal-Service-Token: {{internalServiceToken}}
+
+{
+  "participantId": "PASTE_PARTICIPANT_ID_HERE",
+  "occurredAt": "2026-08-03T08:25:00Z",
+  "terminationReason": "PARTICIPANT_LEFT"
+}
+
+### Real-time provider webhook (spec 24) — `provider` in the path is just a
+### routing label (this codebase has one mock realtime provider,
+### `MOCK_REALTIME`); a genuine external caller would sign the body instead
+### of using this token — see `MockRealtimeAdapter.sign_webhook_body` if you
+### want to construct a real signature for `X-Webhook-Signature` instead.
+### externalSessionId must match a real `consultation_communication_sessions
+### .external_session_id` (look one up, or provision one via section 2
+### above first).
+POST {{apiPrefix}}/internal/realtime/webhooks/MOCK_REALTIME
+Content-Type: application/json
+X-Internal-Service-Token: {{internalServiceToken}}
+
+{
+  "eventId": "PASTE_A_FRESH_UUID_HERE",
+  "eventType": "SESSION_STARTED",
+  "externalSessionId": "PASTE_EXTERNAL_SESSION_ID_HERE",
+  "occurredAt": "2026-08-03T08:00:00Z"
+}
+
+### A recording-available webhook example
+POST {{apiPrefix}}/internal/realtime/webhooks/MOCK_REALTIME
+Content-Type: application/json
+X-Internal-Service-Token: {{internalServiceToken}}
+
+{
+  "eventId": "PASTE_ANOTHER_FRESH_UUID_HERE",
+  "eventType": "RECORDING_AVAILABLE",
+  "externalSessionId": "PASTE_EXTERNAL_SESSION_ID_HERE",
+  "occurredAt": "2026-08-03T08:30:00Z"
+}

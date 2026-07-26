@@ -3,9 +3,29 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from tests.conftest import patient_payload
+
+
+async def test_concurrent_duplicate_registration_is_rejected_cleanly(client):
+    """Two concurrent registrations for the same email race on the
+    `ux_users_email` unique index (the check-then-insert pre-check in
+    `_register` isn't atomic with the insert). The loser must get a clean
+    409 EMAIL_ALREADY_REGISTERED, not an unhandled 500."""
+    payload = patient_payload(email="concurrent@example.com", mobileNumber="+258843333333")
+
+    r1, r2 = await asyncio.gather(
+        client.post("/api/v1/auth/register/patient", json=payload),
+        client.post("/api/v1/auth/register/patient", json=payload),
+    )
+
+    statuses = sorted([r1.status_code, r2.status_code])
+    assert statuses == [201, 409], (r1.status_code, r2.status_code)
+    loser = r1 if r1.status_code == 409 else r2
+    assert loser.json()["error"]["code"] == "EMAIL_ALREADY_REGISTERED"
 
 
 async def test_register_patient_success(client):

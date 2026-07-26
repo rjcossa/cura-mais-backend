@@ -61,7 +61,11 @@ from app.modules.identity.application.normalization import (  # noqa: E402
 from app.modules.identity.application.role_service import RoleService  # noqa: E402
 from app.modules.identity.application.security import PasswordHasher, PasswordPolicy  # noqa: E402
 from app.modules.identity.domain.enums import AccountStatus, AuthProvider, RoleCode  # noqa: E402
-from app.modules.identity.domain.models import AuthenticationIdentity, IdentitySecurityEvent, User  # noqa: E402
+from app.modules.identity.domain.models import (  # noqa: E402
+    AuthenticationIdentity,
+    IdentitySecurityEvent,
+    User,
+)
 from app.modules.identity.infrastructure.repositories import (  # noqa: E402
     SqlAlchemyOutboxRepository,
     SqlAlchemyRoleRepository,

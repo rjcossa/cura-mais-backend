@@ -17,7 +17,6 @@ from fastapi import APIRouter, Depends, Query
 
 from app.core.envelope import ErrorEnvelope, success
 from app.core.exceptions import PermissionDeniedError
-from app.modules.identity.domain.enums import PermissionCode
 from app.modules.appointments.api.deps import (
     CurrentAuth,
     DbSession,
@@ -46,6 +45,7 @@ from app.modules.appointments.application.schemas import (
     SimulateConsultationEventRequest,
     SimulatePaymentEventRequest,
 )
+from app.modules.identity.domain.enums import PermissionCode
 
 router = APIRouter(prefix="/back-office/appointments", tags=["Appointments — Back Office"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
 provider_time_router = APIRouter(prefix="/back-office/providers", tags=["Appointments — Back Office"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})

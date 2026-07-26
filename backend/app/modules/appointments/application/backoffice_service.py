@@ -17,18 +17,22 @@ from __future__ import annotations
 import datetime
 import uuid
 
+from app.modules.appointments.application.booking_service import BookingService
+from app.modules.appointments.application.slot_hold_service import SlotHoldService
 from app.modules.appointments.domain.enums import AppointmentStatus, PaymentStatus
 from app.modules.appointments.domain.events import AppointmentEvent
 from app.modules.appointments.domain.exceptions import AppointmentError
-from app.modules.appointments.domain.models import Appointment, AppointmentStatusHistory, ProviderAvailabilityException
+from app.modules.appointments.domain.models import (
+    Appointment,
+    AppointmentStatusHistory,
+    ProviderAvailabilityException,
+)
 from app.modules.appointments.domain.repositories import (
     AppointmentRepository,
     AvailabilityExceptionRepository,
     OutboxRepository,
     StatusHistoryRepository,
 )
-from app.modules.appointments.application.booking_service import BookingService
-from app.modules.appointments.application.slot_hold_service import SlotHoldService
 
 
 class BackOfficeService:

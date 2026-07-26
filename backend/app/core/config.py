@@ -16,6 +16,19 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
+# Marker carried by every security-critical secret's dev-only default. A
+# value still starting with this must never be used in production.
+_INSECURE_DEFAULT_MARKER = "CHANGE_ME"
+
+# Security-critical secrets that must be overridden (via environment
+# variables) before the application may run in production.
+_PRODUCTION_REQUIRED_SECRETS = (
+    "token_hash_pepper",
+    "mfa_encryption_key",
+    "consultation_content_encryption_key",
+    "internal_service_token",
+)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -151,9 +164,102 @@ class Settings(BaseSettings):
     appointment_provider_no_show_grace_minutes: int = 15
     appointment_scheduled_task_interval_seconds: float = 60.0
 
+    # --- Screening evaluation ---------------------------------------------
+    # Operationally-tunable defaults (spec sections 11.3, 4 principle 12) —
+    # no per-service/per-provider policy source exists for these either,
+    # same rationale as the Appointments settings above.
+    screening_provider_review_due_minutes: int = 240
+    # Never "ALLOWED" — a structural failure must never look low-risk
+    # (spec section 4 principles 5-6).
+    screening_failsafe_booking_eligibility: str = "REVIEW_REQUIRED"
+    screening_default_country_code: str = "MZ"
+
+    # --- Screening Runtime (Agent 2) ---------------------------------------
+    # Spec section 25.9 requires a session expiry "according to policy" —
+    # distinct from an assignment's own `dueAt` (spec 9.1's response
+    # includes both). No per-template inactivity policy exists yet (Agent
+    # 1 has no such column), so this is one platform-wide default, same
+    # posture Appointments' own cancellation-policy config already takes
+    # for the equivalent gap.
+    screening_session_inactivity_expiry_hours: int = 72
+    screening_scheduled_task_interval_seconds: float = 60.0
+
+    # --- Consultations ---------------------------------------------------
+    # Fernet key (32 url-safe base64-encoded bytes) used to encrypt clinical
+    # note/message/incident content at rest (spec sections 16.2, 15.4,
+    # 29.6). Same shape and dev-only-default posture as `mfa_encryption_key`
+    # above — a real deployment MUST source this from a managed key service,
+    # not this default (see the module handoff's encryption ADR).
+    consultation_content_encryption_key: str = "CHANGE_ME_dev_only_fernet_key_44_chars_______="
+    # Shared secret required on the trusted presence callbacks
+    # (`/presence/joined`, `/presence/left`) and the realtime-provider
+    # webhook endpoint, via `X-Internal-Service-Token` — this codebase has
+    # no service-to-service auth layer yet (see the module handoff), so a
+    # constant-time-compared shared secret is the pragmatic stand-in.
+    internal_service_token: str = "CHANGE_ME_dev_only_internal_service_token"
+    # Operationally-tunable defaults (spec sections 11.1, 12.3, 16.2,
+    # 31.2) — same "no per-service/per-provider policy source yet"
+    # rationale already documented for the Appointments settings above.
+    consultation_provisioning_lead_minutes: int = 30
+    consultation_provisioning_retry_cutoff_minutes: int = 5
+    consultation_room_expiry_minutes_after_end: int = 60
+    consultation_join_window_before_minutes: int = 15
+    consultation_join_window_after_minutes: int = 45
+    consultation_join_token_expire_minutes: int = 15
+    consultation_documentation_due_hours: int = 24
+    consultation_message_max_length: int = 4000
+    consultation_scheduled_task_interval_seconds: float = 60.0
+    consultation_attachment_max_file_size_bytes: int = 10 * 1024 * 1024
+
+    # --- Prescriptions -----------------------------------------------------
+    # Operationally-tunable defaults (spec sections 5.4/17.3's validation
+    # freshness window, 6.1's default validity period, 13.9/18.3's claim
+    # duration) — same "no per-jurisdiction policy source yet" rationale
+    # already documented for the Appointments/Consultations settings above;
+    # spec section 35 explicitly defers these exact values to business/
+    # clinical/legal approval before production launch.
+    prescription_validation_freshness_minutes: int = 5
+    prescription_default_validity_days: int = 30
+    prescription_access_grant_max_hours: int = 72
+    prescription_dispense_claim_max_seconds: int = 3600
+    prescription_dispense_claim_default_seconds: int = 900
+    prescription_verification_max_attempts: int = 5
+    prescription_verification_lockout_minutes: int = 15
+    prescription_scheduled_task_interval_seconds: float = 60.0
+    # Used when a draft is created without an explicit jurisdiction (e.g.
+    # `ConsultationPrescriptionAdapter`, which has no jurisdiction input to
+    # forward from `PrescriptionRequestIn`) — same "no per-jurisdiction
+    # policy source yet" gap as `screening_default_country_code`.
+    prescription_default_jurisdiction_country_code: str = "MZ"
+
     @property
     def is_production(self) -> bool:
         return self.environment.lower() in {"production", "prod"}
+
+    def insecure_default_secrets(self) -> list[str]:
+        """Names of security-critical secrets still set to their dev-only
+        placeholder. Empty when every secret has been overridden."""
+        return [
+            name
+            for name in _PRODUCTION_REQUIRED_SECRETS
+            if str(getattr(self, name)).startswith(_INSECURE_DEFAULT_MARKER)
+        ]
+
+    def validate_for_production(self) -> None:
+        """Refuse to run in production while any security-critical secret
+        still carries its insecure dev-only default. Shipping the checked-in
+        placeholders would let anyone forge access/refresh tokens, decrypt
+        MFA secrets and clinical content, and call trusted internal
+        endpoints. A no-op outside production."""
+        if not self.is_production:
+            return
+        insecure = self.insecure_default_secrets()
+        if insecure:
+            raise RuntimeError(
+                "Refusing to start in production: the following secrets still use "
+                "their insecure dev-only defaults and must be provided via "
+                f"environment variables: {', '.join(insecure)}."
+            )
 
 
 @lru_cache

@@ -1,0 +1,199 @@
+### Prescriptions — Prescriber
+### Draft creation, items, validation, safety-finding acknowledgement,
+### issuance, lineage, amendment, renewal, and cancellation.
+###
+### Bootstrap (same caveat as consultations-provider.http): DOCTOR
+### permissions in this module (PRESCRIPTION_CREATE_SELF etc.) are granted
+### only to the DOCTOR role, not DOCTOR_APPLICANT — scripts/create_user.py
+### can only create a DOCTOR_APPLICANT (+provider row) directly. After
+### running the command below you must either drive the real onboarding
+### approval flow to promote the applicant to DOCTOR, or (dev-only) flip
+### the row directly:
+###   UPDATE providers SET profile_status='ACTIVE', verification_status='VERIFIED' WHERE user_id = '<id>';
+###   -- then swap the role: python -m scripts.assign_role --email doctor.rx.test@example.com --role DOCTOR
+###
+###   python -m scripts.create_user --email doctor.rx.test@example.com --role DOCTOR_APPLICANT --create-provider
+###
+### The Medication Catalogue mock (app.shared.medication_catalogue.port) is
+### pre-seeded with three medicines usable directly, no setup required:
+###   00000000-0000-0000-0000-000000000001  Amoxicillin 500mg capsule
+###   00000000-0000-0000-0000-000000000002  Paracetamol 500mg tablet
+###   00000000-0000-0000-0000-000000000003  Ibuprofen 200mg tablet
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@doctorEmail = doctor.rx.test@example.com
+@doctorPassword = SuperSecret123!
+@patientEmail = ana.rx.test@example.com
+@patientPassword = SuperSecret123!
+
+### Log in as the prescriber
+# @name doctorLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{doctorEmail}}",
+  "password": "{{doctorPassword}}"
+}
+
+###
+
+@doctorToken = {{doctorLogin.response.body.$.data.accessToken}}
+
+### Log in as the patient
+# @name patientLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+###
+
+@patientToken = {{patientLogin.response.body.$.data.accessToken}}
+
+### Patient user id
+# @name patientMe
+GET {{apiPrefix}}/users/me
+Authorization: Bearer {{patientToken}}
+
+###
+
+@patientId = {{patientMe.response.body.$.data.id}}
+
+### Create a prescription draft
+# @name createDraft
+POST {{apiPrefix}}/prescriptions
+Authorization: Bearer {{doctorToken}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "patientId": "{{patientId}}",
+  "prescriptionType": "STANDARD",
+  "intent": "ORIGINAL_ORDER",
+  "jurisdictionCountryCode": "MZ"
+}
+
+###
+
+@prescriptionId = {{createDraft.response.body.$.data.id}}
+@version0 = {{createDraft.response.body.$.data.version}}
+
+### Add an item
+# @name addItem
+POST {{apiPrefix}}/prescriptions/{{prescriptionId}}/items
+Authorization: Bearer {{doctorToken}}
+Content-Type: application/json
+
+{
+  "medicationCatalogueItemId": "00000000-0000-0000-0000-000000000001",
+  "routeCode": "ORAL",
+  "doseValue": 1,
+  "doseUnitCode": "CAPSULE",
+  "frequencyCode": "TWICE_DAILY",
+  "timingInstructions": { "timesOfDay": ["MORNING", "EVENING"], "relationToMeal": "AFTER_MEAL" },
+  "durationDays": 7,
+  "startDate": "2026-07-24",
+  "authorisedQuantity": 14,
+  "quantityUnitCode": "CAPSULE",
+  "authorisedFills": 1,
+  "substitutionAllowed": true,
+  "patientDirections": "Take one capsule by mouth twice daily after meals for seven days.",
+  "version": {{version0}}
+}
+
+###
+
+@version1 = {{addItem.response.body.$.data.prescriptionVersion}}
+
+### Validate the draft
+# @name validateDraft
+POST {{apiPrefix}}/prescriptions/{{prescriptionId}}/validate
+Authorization: Bearer {{doctorToken}}
+Content-Type: application/json
+
+{
+  "validationScope": "FULL",
+  "expectedVersion": {{version1}}
+}
+
+###
+
+### Re-fetch the prescription (validate doesn't itself change the
+### optimistic-lock version — see validation_service.py's own comment on
+### why acknowledge/validate deliberately leave `version` alone once a run
+### exists — but re-fetching here keeps this file robust either way)
+# @name getPrescription
+GET {{apiPrefix}}/prescriptions/{{prescriptionId}}
+Authorization: Bearer {{doctorToken}}
+
+###
+
+@currentVersion = {{getPrescription.response.body.$.data.version}}
+
+### Issue the prescription
+# @name issue
+POST {{apiPrefix}}/prescriptions/{{prescriptionId}}/issue
+Authorization: Bearer {{doctorToken}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "expectedVersion": {{currentVersion}},
+  "confirmPatientIdentity": true,
+  "confirmClinicalAccuracy": true,
+  "signatureMethod": "PLATFORM_ELECTRONIC_SIGNATURE"
+}
+
+###
+
+@prescriptionNumber = {{issue.response.body.$.data.prescriptionNumber}}
+@verificationCode = {{issue.response.body.$.data.verificationCode}}
+
+### List my (prescriber) prescriptions
+GET {{apiPrefix}}/prescriptions/provider/me?page=0&size=20
+Authorization: Bearer {{doctorToken}}
+
+###
+
+### Get lineage
+GET {{apiPrefix}}/prescriptions/{{prescriptionId}}/lineage
+Authorization: Bearer {{doctorToken}}
+
+###
+
+### Amend the issued prescription
+# @name amend
+POST {{apiPrefix}}/prescriptions/{{prescriptionId}}/amend
+Authorization: Bearer {{doctorToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "DOSAGE_CHANGED",
+  "clinicalRationale": "Dose adjusted after review of the patient's response.",
+  "copyUnfulfilledItems": true
+}
+
+###
+
+### Cancel the original issued prescription (fresh version — re-fetch first)
+# @name getForCancel
+GET {{apiPrefix}}/prescriptions/{{prescriptionId}}
+Authorization: Bearer {{doctorToken}}
+
+###
+
+POST {{apiPrefix}}/prescriptions/{{prescriptionId}}/cancel
+Authorization: Bearer {{doctorToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "THERAPY_DISCONTINUED",
+  "clinicalRationale": "Treatment discontinued after clinical reassessment.",
+  "expectedVersion": {{getForCancel.response.body.$.data.version}}
+}

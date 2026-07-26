@@ -1,0 +1,351 @@
+### Consultations — Self-Service (Patient + shared participant actions)
+### Retrieval, consent, join-access/connection-check, secure messaging,
+### attachments, and the patient-visible summary.
+### See ../README (api-tests) for setup notes.
+###
+### A real consultation only exists once a CONFIRMED appointment's
+### `AppointmentConfirmed` event has been delivered by Appointments' own
+### background outbox dispatcher (running as part of `uvicorn app.main:app`)
+### to the real Consultation module — there is no self-serve "create a
+### consultation directly" endpoint (spec 6.1: creation is trigger-only).
+### Section 1 below books a PRO_BONO service so the appointment reaches
+### CONFIRMED immediately (no payment step needed) — wait a couple of
+### seconds after booking (the dispatcher polls every ~2s) before running
+### the "resolve consultation" request.
+###
+### Needs a bookable DOCTOR provider (see appointments-self-service.http's
+### own header for the fastest way to get one:
+###   python -m scripts.create_user --email doctor.consult.test1@example.com --role DOCTOR --create-provider
+### then set profile_status=ACTIVE/verification_status=VERIFIED via
+### scripts/assign_role.py or a direct DB update if the script doesn't
+### already do so) and a PATIENT account (register via auth.http).
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@doctorEmail = doctor.consult.test1@example.com
+@doctorPassword = SuperSecret123!
+@patientEmail = ana.consult.test1@example.com
+@patientPassword = SuperSecret123!
+
+### Log in as the provider
+# @name providerLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{doctorEmail}}",
+  "password": "{{doctorPassword}}"
+}
+
+###
+
+@providerToken = {{providerLogin.response.body.$.data.accessToken}}
+
+### Log in as the patient
+# @name patientLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+###
+
+@patientToken = {{patientLogin.response.body.$.data.accessToken}}
+
+### Get the patient's user id (needed for booking + consent subject id)
+# @name patientMe
+GET {{apiPrefix}}/users/me
+Authorization: Bearer {{patientToken}}
+
+###
+
+@patientId = {{patientMe.response.body.$.data.id}}
+
+### Get the provider's id (providers.id, not the identity user id — needed
+### for the public availability search below)
+# @name providerMe
+GET {{apiPrefix}}/providers/me
+Authorization: Bearer {{providerToken}}
+
+###
+
+@providerId = {{providerMe.response.body.$.data.id}}
+
+
+###############################################################################
+# 1. One-time setup: pro-bono service, availability, booking to CONFIRMED
+###############################################################################
+
+### Create a pro-bono VIDEO service (auto-confirms on booking — no payment step)
+# @name createService
+POST {{apiPrefix}}/providers/me/services
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "serviceCode": "CONSULT_SELF_TEST",
+  "name": "Consultation Module Test Service",
+  "durationMinutes": 30,
+  "proBono": true,
+  "deliveryModes": ["VIDEO"],
+  "status": "ACTIVE"
+}
+
+###
+
+@serviceId = {{createService.response.body.$.data.id}}
+
+### Create a weekly availability rule
+# @name createRule
+POST {{apiPrefix}}/appointments/provider/availability-rules
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "serviceId": "{{serviceId}}",
+  "deliveryMode": "VIDEO",
+  "timezone": "Africa/Maputo",
+  "daysOfWeek": ["MONDAY", "WEDNESDAY", "FRIDAY"],
+  "localStartTime": "08:00:00",
+  "localEndTime": "12:00:00",
+  "effectiveFrom": "2026-08-01",
+  "slotDurationMinutes": 30,
+  "bufferAfterMinutes": 10,
+  "minimumBookingNoticeMinutes": 60,
+  "capacity": 1
+}
+
+### Search availability — adjust dateFrom/dateTo to a Mon/Wed/Fri after effectiveFrom
+# @name search
+GET {{apiPrefix}}/public/providers/{{providerId}}/availability?serviceId={{serviceId}}&dateFrom=2026-08-03&dateTo=2026-08-14&deliveryMode=VIDEO&timezone=Africa/Maputo
+
+###
+
+@slotId = {{search.response.body.$.data.slots[0].slotId}}
+
+### Hold the first available slot
+# @name createHold
+POST {{apiPrefix}}/appointments/holds
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+Idempotency-Key: consult-hold-{{$guid}}
+
+{
+  "slotId": "{{slotId}}",
+  "patientId": "{{patientId}}"
+}
+
+###
+
+@holdId = {{createHold.response.body.$.data.holdId}}
+@holdToken = {{createHold.response.body.$.data.holdToken}}
+
+### Book — pro-bono service means this lands straight at CONFIRMED
+# @name book
+POST {{apiPrefix}}/appointments
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+Idempotency-Key: consult-book-{{$guid}}
+
+{
+  "holdId": "{{holdId}}",
+  "holdToken": "{{holdToken}}",
+  "patientId": "{{patientId}}",
+  "acceptCancellationPolicy": true
+}
+
+###
+
+@appointmentId = {{book.response.body.$.data.appointmentId}}
+
+### Resolve the consultation created by AppointmentConfirmed delivery.
+### Wait ~2-3 seconds after `book` above before sending this (the
+### Appointments outbox dispatcher polls periodically, it isn't synchronous).
+# @name getConsultationByAppointment
+GET {{apiPrefix}}/appointments/{{appointmentId}}/consultation
+Authorization: Bearer {{patientToken}}
+
+###
+
+@consultationId = {{getConsultationByAppointment.response.body.$.data.id}}
+@consultationVersion = {{getConsultationByAppointment.response.body.$.data.version}}
+
+
+###############################################################################
+# 2. Retrieval
+###############################################################################
+
+### List my consultations (patient)
+GET {{apiPrefix}}/consultations/me?role=PATIENT&page=0&size=20
+Authorization: Bearer {{patientToken}}
+
+### Get authorised consultation view
+GET {{apiPrefix}}/consultations/{{consultationId}}
+Authorization: Bearer {{patientToken}}
+
+
+###############################################################################
+# 3. Consent (spec 10.1-10.2) — both are mandatory before join/start work
+###############################################################################
+
+### Grant TELECONSULTATION consent
+# @name consentTeleconsultation
+POST {{apiPrefix}}/consultations/{{consultationId}}/consents
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "consentType": "TELECONSULTATION",
+  "policyCode": "TELECONSULTATION_V1",
+  "policyVersion": "1.0",
+  "decision": "GRANTED",
+  "captureMethod": "WEB_CHECKBOX"
+}
+
+###
+
+@teleconsentId = {{consentTeleconsultation.response.body.$.data.id}}
+
+### Grant CLINICAL_DATA_PROCESSING consent
+POST {{apiPrefix}}/consultations/{{consultationId}}/consents
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "consentType": "CLINICAL_DATA_PROCESSING",
+  "policyCode": "CLINICAL_DATA_V1",
+  "policyVersion": "1.0",
+  "decision": "GRANTED",
+  "captureMethod": "WEB_CHECKBOX"
+}
+
+### List consent state (consentState on the consultation should now be SATISFIED)
+GET {{apiPrefix}}/consultations/{{consultationId}}/consents
+Authorization: Bearer {{patientToken}}
+
+### Withdraw a consent (example only — leave commented, breaks the flow below)
+# POST {{apiPrefix}}/consultations/{{consultationId}}/consents/{{teleconsentId}}/withdraw
+# Content-Type: application/json
+# Authorization: Bearer {{patientToken}}
+#
+# { "reason": "Changed my mind." }
+
+
+###############################################################################
+# 4. Join access and connection check (spec 12, 13.4). The trusted
+# presence/joined/left callbacks (spec 13.2) are internal-service-token
+# gated — see the "Internal / trusted callers" section of
+# consultations-back-office.http.
+###############################################################################
+
+### Obtain a short-lived join token (only once provisioning has reached READY —
+### this can 409 CONSULTATION_COMMUNICATION_SESSION_NOT_READY for the first
+### ~30 min before the scheduled start; use the back-office provisioning/retry
+### request in consultations-back-office.http to force it early for testing)
+# @name joinAccess
+POST {{apiPrefix}}/consultations/{{consultationId}}/join-access
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "requestedCapabilities": ["AUDIO", "VIDEO", "CHAT"]
+}
+
+### Run a connection check
+POST {{apiPrefix}}/consultations/{{consultationId}}/connection-checks
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "microphoneOk": true,
+  "cameraOk": true,
+  "networkReachable": true
+}
+
+
+###############################################################################
+# 5. Secure messaging (spec 15)
+###############################################################################
+
+### Patient sends a message
+# @name sendMessage
+POST {{apiPrefix}}/consultations/{{consultationId}}/messages
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "clientMessageId": "{{$guid}}",
+  "messageType": "TEXT",
+  "text": "Hello doctor, I can hear you now."
+}
+
+### Provider lists messages
+GET {{apiPrefix}}/consultations/{{consultationId}}/messages?afterSequence=0&size=50
+Authorization: Bearer {{providerToken}}
+
+### Provider replies
+POST {{apiPrefix}}/consultations/{{consultationId}}/messages
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "clientMessageId": "{{$guid}}",
+  "messageType": "TEXT",
+  "text": "I can hear you too — let's get started."
+}
+
+
+###############################################################################
+# 6. Attachments (spec 18)
+###############################################################################
+
+### Patient requests an upload
+# @name attachmentUpload
+POST {{apiPrefix}}/consultations/{{consultationId}}/attachments/upload-request
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "attachmentType": "PATIENT_SHARED_IMAGE",
+  "fileName": "rash-photo.jpg",
+  "mimeType": "image/jpeg",
+  "fileSize": 845201,
+  "intendedVisibility": "PATIENT_AND_PROVIDER"
+}
+
+###
+
+@attachmentId = {{attachmentUpload.response.body.$.data.attachmentId}}
+
+### Patient confirms the upload
+POST {{apiPrefix}}/consultations/{{consultationId}}/attachments/{{attachmentId}}/confirm
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "checksum": "sha256:dd2a7ac9aead0c07961bfcf167f9a61c1",
+  "caption": "Image taken this morning.",
+  "includeInMedicalRecord": true
+}
+
+### List authorised attachments (provider side too — visible per PATIENT_AND_PROVIDER)
+GET {{apiPrefix}}/consultations/{{consultationId}}/attachments
+Authorization: Bearer {{providerToken}}
+
+### Remove the attachment association (uploader or assigned provider)
+# DELETE {{apiPrefix}}/consultations/{{consultationId}}/attachments/{{attachmentId}}?reason=No%20longer%20needed
+# Authorization: Bearer {{patientToken}}
+
+
+###############################################################################
+# 7. Patient-visible summary (spec 16.6) — 404s until the provider's note is
+# signed (see consultations-provider.http)
+###############################################################################
+
+### Read the signed summary
+GET {{apiPrefix}}/consultations/{{consultationId}}/summary
+Authorization: Bearer {{patientToken}}

@@ -95,7 +95,7 @@ async def test_unsupported_provider_type_rejected(session_factory):
         adapter = ProviderPortAdapter(session)
         try:
             await adapter.create_provider(uuid.uuid4(), provider_type="ASTROLOGER", first_name="X", last_name="Y")
-            assert False, "expected PROVIDER_TYPE_INVALID"
+            raise AssertionError("expected PROVIDER_TYPE_INVALID")
         except ProviderError as exc:
             assert exc.code == "PROVIDER_TYPE_INVALID"
 

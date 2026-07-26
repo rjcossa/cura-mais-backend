@@ -11,6 +11,8 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     # 26.1 Application
     "ONBOARDING_APPLICATION_NOT_FOUND": (404, "The application was not found."),
     "ONBOARDING_APPLICATION_ALREADY_EXISTS": (409, "An open application already exists for this applicant type and purpose."),
+    "ONBOARDING_APPLICANT_TYPE_INVALID": (422, "This is not a supported applicant type."),
+    "ONBOARDING_APPLICATION_PURPOSE_INVALID": (422, "This is not a supported application purpose."),
     "ONBOARDING_APPLICATION_STATE_INVALID": (409, "The application is not in a state that allows this action."),
     "ONBOARDING_APPLICATION_NOT_EDITABLE": (409, "The application can no longer be edited."),
     "ONBOARDING_APPLICATION_ALREADY_SUBMITTED": (409, "The application has already been submitted."),

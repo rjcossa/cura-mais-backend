@@ -16,7 +16,12 @@ from app.modules.onboarding.application.section_definitions import (
     get_section_definition,
     get_section_definitions,
 )
-from app.modules.onboarding.domain.enums import ApplicationStatus, PartyType
+from app.modules.onboarding.domain.enums import (
+    ApplicantType,
+    ApplicationPurpose,
+    ApplicationStatus,
+    PartyType,
+)
 from app.modules.onboarding.domain.events import OnboardingEvent, OnboardingNotification
 from app.modules.onboarding.domain.exceptions import OnboardingError
 from app.modules.onboarding.domain.models import (
@@ -61,6 +66,18 @@ class ApplicationService:
         applicant_entity_id: uuid.UUID | None = None,
         applicant_full_name: str | None = None,
     ) -> OnboardingApplication:
+        # `applicant_type`/`purpose` arrive as raw strings from the route's
+        # untyped request body (any authenticated user may apply for any
+        # applicant type by design — see BASE_PERMISSIONS in
+        # scripts/seed_roles_permissions.py — so this is an input-shape
+        # check, not an authorization check). Both columns carry a DB-level
+        # CHECK constraint, so without this an invalid value would surface
+        # as an unhandled IntegrityError/500 instead of a clean 422.
+        if applicant_type not in {t.value for t in ApplicantType}:
+            raise OnboardingError.for_code("ONBOARDING_APPLICANT_TYPE_INVALID")
+        if purpose not in {p.value for p in ApplicationPurpose}:
+            raise OnboardingError.for_code("ONBOARDING_APPLICATION_PURPOSE_INVALID")
+
         if not await self._identity.is_user_active(applicant_user_id):
             raise OnboardingError.for_code(
                 "ONBOARDING_APPROVAL_PRECONDITION_FAILED", "The applicant's account is not active."

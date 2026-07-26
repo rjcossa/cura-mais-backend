@@ -31,9 +31,11 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.providers.application.completeness_service import CompletenessService
+from app.modules.providers.application.professional_registration_service import (
+    ProfessionalRegistrationService,
+)
 from app.modules.providers.application.profile_service import ProfileService
 from app.modules.providers.application.qualification_service import QualificationService
-from app.modules.providers.application.professional_registration_service import ProfessionalRegistrationService
 from app.modules.providers.application.service_offering_service import ServiceOfferingService
 from app.modules.providers.domain.exceptions import ProviderError
 from app.modules.providers.domain.models import Provider
@@ -48,7 +50,10 @@ from app.modules.providers.infrastructure.repositories import (
     SqlAlchemyServiceRepository,
     SqlAlchemySpecialityRepository,
 )
-from app.shared.provider.port import ProviderActivationCall, ProviderProfile  # noqa: F401 - re-exported shape reference
+from app.shared.provider.port import (  # noqa: F401 - re-exported shape reference
+    ProviderActivationCall,
+    ProviderProfile,
+)
 
 
 class ProviderPortAdapter:

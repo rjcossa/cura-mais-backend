@@ -10,8 +10,10 @@ import datetime
 import uuid
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.identity.domain.exceptions import IdentityError
 from app.modules.identity.domain.models import (
     AuthenticationIdentity,
     EventOutbox,
@@ -49,8 +51,23 @@ class SqlAlchemyUserRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def add(self, user: User) -> None:
+        """`register_patient`/`register_doctor_applicant` pre-check
+        `get_by_email`/`get_by_mobile` before calling this — that check
+        is not atomic with this insert, so two concurrent registrations
+        for the same email/mobile can both pass it. `ux_users_email` /
+        `ux_users_mobile` are the real guard; translate a violation into
+        the same domain error the pre-check would have raised, instead of
+        letting a raw IntegrityError reach the caller as an unhandled 500.
+        """
         self._session.add(user)
-        await self._session.flush()
+        try:
+            await self._session.flush()
+        except IntegrityError as exc:
+            await self._session.rollback()
+            constraint = getattr(getattr(exc, "orig", None), "constraint_name", None)
+            if constraint == "ux_users_mobile":
+                raise IdentityError.for_code("MOBILE_ALREADY_REGISTERED") from exc
+            raise IdentityError.for_code("EMAIL_ALREADY_REGISTERED") from exc
 
     async def get_auth_identity(
         self, provider: str, provider_subject: str

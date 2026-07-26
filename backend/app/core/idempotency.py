@@ -16,9 +16,10 @@ import hashlib
 from dataclasses import dataclass
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import IdempotencyKeyReusedError
+from app.core.exceptions import IdempotencyKeyReusedError, IdempotencyRequestConflictError
 from app.core.models import IdempotencyKey
 
 _DEFAULT_TTL = datetime.timedelta(hours=24)
@@ -57,6 +58,25 @@ async def save_idempotent_response(
     status: int,
     body: dict,
 ) -> None:
+    """Persists the response for this idempotency key.
+
+    `get_idempotent_response` (check) and this function (act) are not
+    atomic, so two concurrent requests presenting the *same* key can both
+    pass the check and both reach here. The `ux_idempotency_endpoint_key`
+    unique index is the real guard: Postgres blocks the second writer on
+    that index entry until the first's transaction resolves, then raises a
+    unique-violation once it commits. Only one request should record a
+    response — on that race, this rolls back the *whole* transaction
+    (undoing this request's own work, not just the failed insert) rather
+    than replaying the winner's response, since replaying without also
+    discarding this request's earlier writes would let a duplicate,
+    unreferenced side effect silently commit alongside the winner's. Per
+    `app.core.database.get_db`, an `AppError` normally still commits (it's
+    used for expected business rejections that should keep their side
+    effects) — the explicit `db.rollback()` below is what overrides that
+    for this specific error, so the caller can safely retry with the same
+    key once the winner's write has committed.
+    """
     record = IdempotencyKey(
         endpoint=endpoint,
         idempotency_key=idempotency_key,
@@ -66,4 +86,8 @@ async def save_idempotent_response(
         expires_at=datetime.datetime.now(datetime.UTC) + _DEFAULT_TTL,
     )
     db.add(record)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise IdempotencyRequestConflictError() from exc

@@ -1,11 +1,14 @@
 """Appointments module's outbox dispatcher (spec section 30). Thin
 wrapper around the shared `OutboxDispatcher` (`app/core/outbox.py`), same
 shape as every other module's — but with more delivery responsibility
-than most: this module is the *caller* into two mocked cross-module ports
-(Payments, Consultation) as well as the notification adapters, since
-neither Payments nor Consultation exist for real yet. Same "the caller's
-own outbox dispatcher calls the mocked callee" pattern Onboarding already
-established for Provider/Institution before Providers existed for real.
+than most: this module is the *caller* into the Payments and Consultation
+ports as well as the notification adapters. Payments is still mocked;
+Consultation is now backed by the real `app.modules.consultations` module
+(`app.shared.consultation.port.get_consultation_adapter` used to hand back
+an in-memory mock — see that file's own docstring) — same "the caller's
+own outbox dispatcher calls the real/mocked callee" pattern Onboarding
+already established for Provider/Institution before Providers existed for
+real.
 
 External-calendar sync is deliberately **not** wired in here — spec
 section 25 frames it as opt-in ("the module *may* integrate") and needs
@@ -26,11 +29,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session_factory
 from app.core.notifications import get_email_adapter, get_sms_adapter
 from app.core.outbox import OutboxDispatcher
+from app.modules.appointments.application.waitlist_service import WaitlistService
 from app.modules.appointments.domain.enums import VIRTUAL_DELIVERY_MODES
 from app.modules.appointments.domain.events import AppointmentEvent
 from app.modules.appointments.domain.models import Appointment, EventOutbox
-from app.modules.appointments.infrastructure.repositories import SqlAlchemyOutboxRepository, SqlAlchemyWaitlistRepository
-from app.modules.appointments.application.waitlist_service import WaitlistService
+from app.modules.appointments.infrastructure.repositories import (
+    SqlAlchemyOutboxRepository,
+    SqlAlchemyWaitlistRepository,
+)
 from app.modules.identity.infrastructure.repositories import SqlAlchemyUserRepository
 from app.shared.consultation.port import get_consultation_adapter
 from app.shared.payments.port import get_payment_adapter
@@ -113,17 +119,29 @@ async def _deliver_consultation_session_request(session: AsyncSession, payload: 
         or appointment.consultation_session_id is not None
     ):
         return
-    result = await get_consultation_adapter().request_consultation_session(
+    result = await get_consultation_adapter(session).request_consultation_session(
         appointment_id=appointment.id, delivery_mode=appointment.delivery_mode, scheduled_start_at=appointment.start_at
     )
     appointment.consultation_session_id = result.session_id
+
+
+async def _deliver_consultation_session_reschedule(session: AsyncSession, payload: dict) -> None:
+    appointment = await _get_appointment(session, payload["appointmentId"])
+    if appointment is None or appointment.consultation_session_id is None:
+        return
+    await get_consultation_adapter(session).reschedule_consultation_session(
+        appointment.consultation_session_id,
+        delivery_mode=appointment.delivery_mode,
+        scheduled_start_at=appointment.start_at,
+        scheduled_end_at=appointment.end_at,
+    )
 
 
 async def _deliver_consultation_session_cancel(session: AsyncSession, payload: dict) -> None:
     appointment = await _get_appointment(session, payload["appointmentId"])
     if appointment is None or appointment.consultation_session_id is None:
         return
-    await get_consultation_adapter().cancel_consultation_session(appointment.consultation_session_id)
+    await get_consultation_adapter(session).cancel_consultation_session(appointment.consultation_session_id)
 
 
 async def _notify_waitlist_of_new_capacity(session: AsyncSession, payload: dict) -> None:
@@ -155,6 +173,9 @@ async def _deliver(row: EventOutbox, session: AsyncSession) -> None:
         await _deliver_notification(
             session, {**payload, "notificationCommand": payload.get("notificationCommand", "APPOINTMENT_CONFIRMED"), "channel": payload.get("channel", "EMAIL")}
         )
+    elif row.event_type == AppointmentEvent.RESCHEDULED:
+        await _deliver_consultation_session_reschedule(session, payload)
+        await _deliver_notification(session, payload)
     elif row.event_type in _CANCELLATION_EVENTS:
         await _deliver_consultation_session_cancel(session, payload)
         await _notify_waitlist_of_new_capacity(session, payload)

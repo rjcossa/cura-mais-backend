@@ -1,0 +1,258 @@
+### Screening Evaluation — Self-Service (Patient + Provider)
+### Patient-facing result retrieval and emergency acknowledgement, plus
+### the provider screening-review queue/detail/start/complete/request-
+### information flow. Reference guidance-message lookup at the bottom.
+### See ../README (api-tests) for setup notes.
+###
+### This file needs THREE accounts: a PATIENT, a DOCTOR/NUTRITIONIST with
+### a provider profile (any status — screening review doesn't require an
+### ACTIVE/VERIFIED provider the way booking does; see
+### providers-self-service.http or
+### `python -m scripts.create_user --role DOCTOR_APPLICANT --create-provider`),
+### and a back-office account to register a definition and simulate the
+### response submission (there's no real Agent 1/Agent 2 to do this for
+### real yet — see screening-evaluation-back-office.http for that stand-in
+### in more detail).
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@patientEmail = ana.screening.test1@example.com
+@patientPassword = SuperSecret123!
+@doctorEmail = doctor.screening.test1@example.com
+@doctorPassword = SuperSecret123!
+@adminEmail = admin@example.com
+@adminPassword = SuperSecret123!
+
+
+### Log in as the patient
+# @name patientLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+###
+
+@patientToken = {{patientLogin.response.body.$.data.accessToken}}
+
+### Get my own profile (copy the "id" field into @patientId below)
+# @name patientMe
+GET {{apiPrefix}}/users/me
+Authorization: Bearer {{patientToken}}
+
+###
+
+@patientId = {{patientMe.response.body.$.data.id}}
+
+### Log in as the provider
+# @name providerLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{doctorEmail}}",
+  "password": "{{doctorPassword}}"
+}
+
+###
+
+@providerToken = {{providerLogin.response.body.$.data.accessToken}}
+
+### Log in as a back-office account (one-time setup below only)
+# @name adminLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+###
+
+@adminToken = {{adminLogin.response.body.$.data.accessToken}}
+
+
+###############################################################################
+# One-time setup: register a definition and simulate an emergency
+# submission for this patient, assigned to this provider for review
+# (Agent 1 / Agent 2 stand-ins — see screening-evaluation-back-office.http)
+###############################################################################
+
+### Get my own provider id (as the provider) — copy into @providerId below
+# @name providerMe
+GET {{apiPrefix}}/providers/me
+Authorization: Bearer {{providerToken}}
+
+###
+
+@providerId = {{providerMe.response.body.$.data.id}}
+
+### Register the definition
+# @name registerDefinition
+POST {{apiPrefix}}/back-office/screening-evaluations/definitions
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "versionId": "44444444-4444-4444-4444-444444444444",
+  "checksum": "checksum-v1",
+  "engineVersion": "1.0.0",
+  "scoringDimensions": [],
+  "rules": [
+    {
+      "code": "EMERGENCY_CHEST_PAIN",
+      "category": "EMERGENCY",
+      "priority": 1,
+      "condition": {
+        "operator": "AND",
+        "conditions": [
+          { "sourceType": "ANSWER", "reference": "severeChestPain", "operator": "IS_TRUE", "valueType": "boolean" }
+        ]
+      },
+      "actions": [
+        { "actionType": "SET_PRIORITY", "parameters": { "priority": "EMERGENCY" } },
+        { "actionType": "ADD_FLAG", "parameters": { "code": "POSSIBLE_EMERGENCY", "severity": "CRITICAL" } },
+        { "actionType": "ADD_RECOMMENDATION", "parameters": { "code": "SEEK_HELP", "audience": "PATIENT", "messageTemplateCode": "SEEK_EMERGENCY_HELP" } },
+        { "actionType": "REQUIRE_PROVIDER_REVIEW", "parameters": {} }
+      ],
+      "stopOnMatch": true
+    }
+  ],
+  "defaultPriority": "STANDARD",
+  "defaultBookingEligibility": "ALLOWED"
+}
+
+### Simulate the emergency response submission
+# @name simulate
+POST {{apiPrefix}}/back-office/screening-evaluations/simulate-response-submitted
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "eventId": "55555555-5555-5555-5555-555555555555",
+  "responseSnapshotId": "66666666-6666-6666-6666-666666666666",
+  "templateVersionId": "44444444-4444-4444-4444-444444444444",
+  "patientId": "{{patientId}}",
+  "providerId": "{{providerId}}",
+  "answers": { "severeChestPain": true }
+}
+
+###
+
+@evaluationId = {{simulate.response.body.$.data.evaluationId}}
+
+
+###############################################################################
+# Patient: screening result + emergency acknowledgement
+###############################################################################
+
+### Get my screening result
+GET {{apiPrefix}}/screenings/results/{{evaluationId}}
+Authorization: Bearer {{patientToken}}
+
+### Get my screening result by response snapshot id
+GET {{apiPrefix}}/screenings/results/by-snapshot/66666666-6666-6666-6666-666666666666
+Authorization: Bearer {{patientToken}}
+
+### Acknowledge the emergency guidance
+# @name acknowledge
+POST {{apiPrefix}}/screenings/results/{{evaluationId}}/emergency-acknowledgements
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "acknowledged": true,
+  "selectedAction": "SEEK_EMERGENCY_HELP",
+  "displayedEmergencyContactCode": "MZ_EMERGENCY_DEFAULT"
+}
+
+### Acknowledging a second time is rejected (already recorded)
+POST {{apiPrefix}}/screenings/results/{{evaluationId}}/emergency-acknowledgements
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "acknowledged": true
+}
+
+
+###############################################################################
+# Provider: screening review queue and decisions
+###############################################################################
+
+### My screening review queue
+# @name reviewQueue
+GET {{apiPrefix}}/providers/me/screening-reviews?status=PENDING&page=0&size=20
+Authorization: Bearer {{providerToken}}
+
+###
+
+@reviewId = {{reviewQueue.response.body.$.data.items[0].id}}
+
+### Review detail (scores, rule matches, flags, automated outcome,
+### minimised patient summary)
+GET {{apiPrefix}}/providers/me/screening-reviews/{{reviewId}}
+Authorization: Bearer {{providerToken}}
+
+### Start the review
+# @name startReview
+POST {{apiPrefix}}/providers/me/screening-reviews/{{reviewId}}/start
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{}
+
+###
+
+@reviewVersion = {{startReview.response.body.$.data.version}}
+
+### Complete the review — accept the automated outcome
+POST {{apiPrefix}}/providers/me/screening-reviews/{{reviewId}}/complete
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "decision": "ACCEPT_AUTOMATED_OUTCOME",
+  "patientMessageCode": "EXPEDITED_CONSULTATION_RECOMMENDED",
+  "version": {{reviewVersion}}
+}
+
+### Downgrading an EMERGENCY priority requires SCREENING_PRIORITY_OVERRIDE
+### (only DOCTOR / BACK_OFFICE_APPROVER / PLATFORM_ADMIN hold this by
+### default) and mandatory comments — this example will 403 for a
+### NUTRITIONIST or an account without that elevated permission.
+POST {{apiPrefix}}/providers/me/screening-reviews/{{reviewId}}/complete
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "decision": "DOWNGRADE_PRIORITY",
+  "finalPriority": "STANDARD",
+  "bookingEligibility": "ALLOWED",
+  "comments": "Re-assessed on call — patient is stable, safe to proceed.",
+  "version": {{reviewVersion}}
+}
+
+### Request more information instead of completing (triggers a follow-up
+### assignment through the Agent 2 stand-in)
+POST {{apiPrefix}}/providers/me/screening-reviews/{{reviewId}}/request-information
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "comments": "Please clarify symptom duration and onset.",
+  "version": {{reviewVersion}}
+}
+
+
+###############################################################################
+# Reference data (no auth)
+###############################################################################
+
+### Approved patient guidance message catalog
+GET {{apiPrefix}}/screenings/reference/guidance-messages

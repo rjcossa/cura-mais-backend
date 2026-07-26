@@ -6,6 +6,7 @@ import datetime
 import uuid
 
 from app.core.config import Settings
+from app.modules.appointments.application.reminder_service import ReminderService
 from app.modules.appointments.domain.enums import AppointmentStatus, PaymentStatus, is_transition_allowed
 from app.modules.appointments.domain.events import AppointmentEvent, AppointmentNotification
 from app.modules.appointments.domain.exceptions import AppointmentError
@@ -17,7 +18,6 @@ from app.modules.appointments.domain.repositories import (
     StatusHistoryRepository,
 )
 from app.modules.appointments.domain.rules import evaluate_no_show_charge, is_no_show_grace_period_elapsed
-from app.modules.appointments.application.reminder_service import ReminderService
 
 
 class NoShowService:
@@ -51,7 +51,7 @@ class NoShowService:
         appointment.status = AppointmentStatus.NO_SHOW_PATIENT.value
 
         outcome = evaluate_no_show_charge(
-            price_amount=float(appointment.price_amount) if appointment.price_amount is not None else None,
+            price_amount=appointment.price_amount,
             policy_snapshot=appointment.cancellation_policy_snapshot,
         )
         if appointment.payment_status == PaymentStatus.PAID.value and outcome.refund_amount > 0:
@@ -78,7 +78,7 @@ class NoShowService:
             AppointmentEvent.PATIENT_NO_SHOW,
             {
                 "appointmentId": str(appointment.id),
-                "chargeAmount": outcome.fee,
+                "chargeAmount": float(outcome.fee),
                 "notificationCommand": AppointmentNotification.PATIENT_NO_SHOW,
                 "channel": "EMAIL",
             },
@@ -87,7 +87,7 @@ class NoShowService:
         if outcome.refund_amount > 0:
             await self._outbox.enqueue(
                 AppointmentEvent.REFUND_REQUESTED,
-                {"appointmentId": str(appointment.id), "paymentReference": appointment.payment_reference, "amount": outcome.refund_amount},
+                {"appointmentId": str(appointment.id), "paymentReference": appointment.payment_reference, "amount": float(outcome.refund_amount)},
                 aggregate_id=appointment.id,
             )
         return appointment

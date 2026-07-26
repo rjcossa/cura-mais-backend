@@ -1,0 +1,140 @@
+### Screening Runtime — Internal / Back Office
+### Create, cancel, and replace screening assignments — the internal
+### assignment lifecycle other modules (Appointments, Providers) or a
+### back-office operator would drive. See ../README (api-tests) for
+### setup notes, including how to get an admin/back-office account.
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@adminEmail = admin@example.com
+@adminPassword = SuperSecret123!
+@patientEmail = ana.screening.test1@example.com
+@patientPassword = SuperSecret123!
+
+@sampleVersionId = 50aab17b-e5bf-4ee0-b209-1ed56cf7f16e
+
+### Log in as the admin/back-office account
+# @name adminLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+###
+
+@adminToken = {{adminLogin.response.body.$.data.accessToken}}
+
+### Log in as the patient (only needed to resolve a patient id below)
+# @name patientLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+###
+
+@patientToken = {{patientLogin.response.body.$.data.accessToken}}
+
+### Get the patient's user id
+# @name patientMe
+GET {{apiPrefix}}/users/me
+Authorization: Bearer {{patientToken}}
+
+###
+
+@patientId = {{patientMe.response.body.$.data.id}}
+
+###############################################################################
+# Create
+###############################################################################
+
+### Create an APPOINTMENT-sourced assignment (idempotent per source reference)
+# @name createAssignment
+POST {{apiPrefix}}/internal/screenings/assignments
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "templateVersionId": "{{sampleVersionId}}",
+  "patientId": "{{patientId}}",
+  "sourceType": "APPOINTMENT",
+  "sourceReferenceId": "4ddf2207-2684-47be-a593-d7274a3ac1d6",
+  "required": true,
+  "completionPolicy": "BEFORE_APPOINTMENT",
+  "dueAt": "2027-01-01T00:00:00Z"
+}
+
+###
+
+@assignmentId = {{createAssignment.response.body.$.data.assignmentId}}
+
+### Re-posting the identical body returns the same assignment (idempotent)
+POST {{apiPrefix}}/internal/screenings/assignments
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "templateVersionId": "{{sampleVersionId}}",
+  "patientId": "{{patientId}}",
+  "sourceType": "APPOINTMENT",
+  "sourceReferenceId": "4ddf2207-2684-47be-a593-d7274a3ac1d6",
+  "required": true,
+  "completionPolicy": "BEFORE_APPOINTMENT",
+  "dueAt": "2027-01-01T00:00:00Z"
+}
+
+###############################################################################
+# Replace (only allowed before any session has started)
+###############################################################################
+
+### Replace with a new template version
+POST {{apiPrefix}}/internal/screenings/assignments/{{assignmentId}}/replace
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "newTemplateVersionId": "{{sampleVersionId}}"
+}
+
+###############################################################################
+# Cancel
+###############################################################################
+
+### Create a separate assignment to cancel (so the one above stays intact)
+# @name createAssignmentToCancel
+POST {{apiPrefix}}/internal/screenings/assignments
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "templateVersionId": "{{sampleVersionId}}",
+  "patientId": "{{patientId}}",
+  "sourceType": "PROVIDER",
+  "required": false,
+  "completionPolicy": "OPTIONAL"
+}
+
+###
+
+@assignmentToCancelId = {{createAssignmentToCancel.response.body.$.data.assignmentId}}
+
+### Cancel it
+POST {{apiPrefix}}/internal/screenings/assignments/{{assignmentToCancelId}}/cancel
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "NO_LONGER_NEEDED",
+  "comments": "Cancelled from the REST client collection"
+}
+
+### Confirm it shows CANCELLED
+GET {{apiPrefix}}/screenings/assignments/{{assignmentToCancelId}}
+Authorization: Bearer {{adminToken}}

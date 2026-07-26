@@ -10,7 +10,6 @@ from fastapi import APIRouter, Depends
 
 from app.core.envelope import ErrorEnvelope, success
 from app.core.exceptions import PermissionDeniedError
-from app.modules.identity.domain.enums import PermissionCode
 from app.modules.appointments.api.deps import (
     CurrentAuth,
     CurrentProviderId,
@@ -20,8 +19,14 @@ from app.modules.appointments.api.deps import (
     get_slot_generation_service,
 )
 from app.modules.appointments.application.availability_exception_service import AvailabilityExceptionService
-from app.modules.appointments.application.schemas import AffectedAppointmentOut, CreateExceptionRequest, CreateExceptionResponseOut, ExceptionOut
+from app.modules.appointments.application.schemas import (
+    AffectedAppointmentOut,
+    CreateExceptionRequest,
+    CreateExceptionResponseOut,
+    ExceptionOut,
+)
 from app.modules.appointments.application.slot_generation_service import SlotGenerationService
+from app.modules.identity.domain.enums import PermissionCode
 
 router = APIRouter(
     prefix="/appointments/provider/availability-exceptions",

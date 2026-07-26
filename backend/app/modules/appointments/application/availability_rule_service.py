@@ -9,7 +9,11 @@ from app.modules.appointments.domain.enums import VIRTUAL_DELIVERY_MODES, Availa
 from app.modules.appointments.domain.events import AppointmentEvent
 from app.modules.appointments.domain.exceptions import AppointmentError
 from app.modules.appointments.domain.models import ProviderAvailabilityRule
-from app.modules.appointments.domain.repositories import AvailabilityRuleRepository, OutboxRepository, SlotRepository
+from app.modules.appointments.domain.repositories import (
+    AvailabilityRuleRepository,
+    OutboxRepository,
+    SlotRepository,
+)
 from app.modules.appointments.infrastructure.providers_adapter import ProvidersAdapter
 from app.modules.appointments.infrastructure.timezone_utils import resolve_timezone
 

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
@@ -45,7 +46,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ExcludeConstraint, JSONB, UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID, ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -317,7 +318,7 @@ class Appointment(Base):
     status: Mapped[str] = mapped_column(String(40), nullable=False)
     payment_status: Mapped[str] = mapped_column(String(40), nullable=False)
 
-    price_amount: Mapped[float | None] = mapped_column(Numeric(18, 2))
+    price_amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     price_currency: Mapped[str | None] = mapped_column(String(3))
     pro_bono: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
@@ -484,7 +485,7 @@ class AppointmentRescheduleHistory(Base):
     reason_code: Mapped[str | None] = mapped_column(String(100))
     comments: Mapped[str | None] = mapped_column(Text)
 
-    price_difference: Mapped[float | None] = mapped_column(Numeric(18, 2))
+    price_difference: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     currency: Mapped[str | None] = mapped_column(String(3))
 
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
@@ -511,8 +512,8 @@ class AppointmentCancellation(Base):
     reason_code: Mapped[str] = mapped_column(String(100), nullable=False)
     comments: Mapped[str | None] = mapped_column(Text)
 
-    cancellation_fee: Mapped[float | None] = mapped_column(Numeric(18, 2))
-    refund_amount: Mapped[float | None] = mapped_column(Numeric(18, 2))
+    cancellation_fee: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
+    refund_amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     currency: Mapped[str | None] = mapped_column(String(3))
 
     refund_reference: Mapped[str | None] = mapped_column(String(255))

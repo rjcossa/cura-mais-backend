@@ -104,3 +104,19 @@ class IdempotencyKeyReusedError(AppError):
             code="IDEMPOTENCY_KEY_REUSED",
             message="This idempotency key was already used with a different request body.",
         )
+
+
+class IdempotencyRequestConflictError(AppError):
+    """Raised when two concurrent requests race to record the same
+    (endpoint, idempotency-key) pair. Whichever request loses the race
+    gets this instead of a raw database error; its own writes are rolled
+    back (see `app.core.idempotency.save_idempotent_response`), so a retry
+    with the same key is safe and will replay the winner's response."""
+
+    status_code = 409
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="IDEMPOTENCY_REQUEST_CONFLICT",
+            message="A request with this idempotency key is already being processed. Please retry.",
+        )

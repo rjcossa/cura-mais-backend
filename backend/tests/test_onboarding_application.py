@@ -39,6 +39,26 @@ async def test_duplicate_open_application_rejected(client, session_factory):
     assert r.json()["error"]["code"] == "ONBOARDING_APPLICATION_ALREADY_EXISTS"
 
 
+async def test_invalid_applicant_type_rejected(client, session_factory):
+    _, headers = await _make_applicant(session_factory)
+    r = await client.post(
+        "/api/v1/onboarding/me/application", json={"applicantType": "ASTROLOGER"}, headers=headers
+    )
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "ONBOARDING_APPLICANT_TYPE_INVALID"
+
+
+async def test_invalid_application_purpose_rejected(client, session_factory):
+    _, headers = await _make_applicant(session_factory)
+    r = await client.post(
+        "/api/v1/onboarding/me/application",
+        json={"applicantType": "DOCTOR", "purpose": "NOT_A_REAL_PURPOSE"},
+        headers=headers,
+    )
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "ONBOARDING_APPLICATION_PURPOSE_INVALID"
+
+
 async def test_different_applicant_types_can_both_be_open(client, session_factory):
     _, headers = await _make_applicant(session_factory)
     r1 = await client.post("/api/v1/onboarding/me/application", json={"applicantType": "DOCTOR"}, headers=headers)

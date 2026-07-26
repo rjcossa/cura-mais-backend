@@ -63,10 +63,15 @@ async def test_payment_success_confirms_appointment(client, session_factory):
 
 async def test_duplicate_payment_event_is_idempotent(client, session_factory):
     from app.modules.appointments.application.payment_event_service import PaymentEventService
-    from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyProcessedEventRepository, SqlAlchemyReminderRepository, SqlAlchemySlotRepository, SqlAlchemyStatusHistoryRepository,
-    )
     from app.modules.appointments.application.reminder_service import ReminderService
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyProcessedEventRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemySlotRepository,
+        SqlAlchemyStatusHistoryRepository,
+    )
 
     appointment, provider, patient_id, headers = await _book_paid_appointment(client, session_factory)
     event_id = uuid.uuid4()
@@ -124,18 +129,27 @@ async def test_payment_failure_before_deadline_leaves_appointment_pending(client
 
 
 async def test_payment_deadline_expiry_releases_slot(session_factory):
+    from app.modules.appointments.application.booking_service import BookingService
     from app.modules.appointments.application.payment_event_service import PaymentEventService
-    from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyProcessedEventRepository, SqlAlchemyReminderRepository, SqlAlchemySlotRepository, SqlAlchemyStatusHistoryRepository,
-    )
     from app.modules.appointments.application.reminder_service import ReminderService
     from app.modules.appointments.application.slot_hold_service import SlotHoldService
-    from app.modules.appointments.application.booking_service import BookingService
     from app.modules.appointments.infrastructure.identity_adapter import IdentityAdapter
     from app.modules.appointments.infrastructure.providers_adapter import ProvidersAdapter
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyHoldRepository, SqlAlchemyParticipantRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyHoldRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyParticipantRepository,
+        SqlAlchemyProcessedEventRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemySlotRepository,
+        SqlAlchemyStatusHistoryRepository,
+    )
     from app.modules.identity.application.identity_ports import IdentityQueryService
-    from app.modules.identity.infrastructure.repositories import SqlAlchemyRoleRepository, SqlAlchemyUserRepository
+    from app.modules.identity.infrastructure.repositories import (
+        SqlAlchemyRoleRepository,
+        SqlAlchemyUserRepository,
+    )
     from app.shared.screening.port import get_screening_adapter
 
     provider = await make_bookable_provider(session_factory, price=1500.00, currency="MZN")
@@ -208,7 +222,10 @@ async def test_provider_accepts_pending_confirmation_appointment(client, session
 
 async def test_provider_declines_releases_slot_and_refunds(client, session_factory):
     from app.modules.appointments.domain.models import Appointment
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyAppointmentRepository, SqlAlchemySlotRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemySlotRepository,
+    )
 
     provider = await make_bookable_provider(session_factory, price=1500.0, currency="MZN")
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)

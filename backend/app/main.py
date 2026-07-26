@@ -27,6 +27,21 @@ from app.core.envelope import error_body
 from app.core.exceptions import AppError, ErrorField, ValidationAppError
 from app.core.logging_config import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.core.rate_limit import run_polling_loop as run_rate_limiter_sweep_loop
+from app.modules.appointments.api.router import appointments_router
+from app.modules.appointments.application.outbox_dispatcher import (
+    run_polling_loop as run_appointments_outbox_loop,
+)
+from app.modules.appointments.application.scheduled_tasks import (
+    run_polling_loop as run_appointments_scheduled_tasks,
+)
+from app.modules.consultations.api.router import consultations_router
+from app.modules.consultations.application.outbox_dispatcher import (
+    run_polling_loop as run_consultations_outbox_loop,
+)
+from app.modules.consultations.application.scheduled_tasks import (
+    run_polling_loop as run_consultations_scheduled_tasks,
+)
 from app.modules.identity.api.router import identity_router
 from app.modules.identity.application.outbox_dispatcher import run_polling_loop as run_identity_outbox_loop
 from app.modules.onboarding.api.router import onboarding_router
@@ -36,16 +51,34 @@ from app.modules.onboarding.application.outbox_dispatcher import (
 from app.modules.onboarding.application.scheduled_tasks import (
     run_polling_loop as run_onboarding_scheduled_tasks,
 )
+from app.modules.pharmacies.api.router import pharmacies_router
+from app.modules.pharmacies.application.outbox_dispatcher import run_polling_loop as run_pharmacies_outbox_loop
+from app.modules.prescriptions.api.router import prescriptions_router
+from app.modules.prescriptions.application.outbox_dispatcher import (
+    run_polling_loop as run_prescriptions_outbox_loop,
+)
+from app.modules.prescriptions.application.scheduled_tasks import (
+    run_polling_loop as run_prescriptions_scheduled_tasks,
+)
 from app.modules.providers.api.router import providers_router
 from app.modules.providers.application.outbox_dispatcher import run_polling_loop as run_providers_outbox_loop
 from app.modules.providers.application.scheduled_tasks import (
     run_polling_loop as run_providers_scheduled_tasks,
 )
-from app.modules.appointments.api.router import appointments_router
-from app.modules.appointments.application.outbox_dispatcher import run_polling_loop as run_appointments_outbox_loop
-from app.modules.appointments.application.scheduled_tasks import (
-    run_polling_loop as run_appointments_scheduled_tasks,
+from app.modules.screening.api.router import screening_router
+from app.modules.screening.application.outbox_dispatcher import run_polling_loop as run_screening_outbox_loop
+from app.modules.screening_definitions.api.router import screening_definitions_router
+from app.modules.screening_definitions.application.outbox_dispatcher import (
+    run_polling_loop as run_screening_definitions_outbox_loop,
 )
+from app.modules.screening_runtime.api.router import screening_runtime_router
+from app.modules.screening_runtime.application.outbox_dispatcher import (
+    run_polling_loop as run_screening_runtime_outbox_loop,
+)
+from app.modules.screening_runtime.application.scheduled_tasks import (
+    run_polling_loop as run_screening_runtime_scheduled_tasks,
+)
+from app.modules.screening_runtime.infrastructure.sample_definitions import register_sample_definitions
 
 logger = logging.getLogger(__name__)
 
@@ -56,8 +89,19 @@ async def lifespan(app: FastAPI):
     configure_logging()
     logger.info("Starting %s (environment=%s)", settings.app_name, settings.environment)
 
+    # Fail fast rather than silently running production with the checked-in
+    # dev-only crypto secrets (forgeable tokens, decryptable MFA/clinical
+    # content). No-op outside production.
+    settings.validate_for_production()
+
+    # Dev/manual-testing convenience: gives the `.http` collection a real,
+    # stable `versionId` to assign screenings against without a real Agent
+    # 1 publish flow — see that function's docstring.
+    register_sample_definitions()
+
     stop_event = asyncio.Event()
     background_tasks = [
+        asyncio.create_task(run_rate_limiter_sweep_loop(stop_event=stop_event)),
         asyncio.create_task(run_identity_outbox_loop(stop_event=stop_event)),
         asyncio.create_task(run_onboarding_outbox_loop(stop_event=stop_event)),
         asyncio.create_task(run_onboarding_scheduled_tasks(stop_event=stop_event)),
@@ -65,6 +109,15 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(run_providers_scheduled_tasks(stop_event=stop_event)),
         asyncio.create_task(run_appointments_outbox_loop(stop_event=stop_event)),
         asyncio.create_task(run_appointments_scheduled_tasks(stop_event=stop_event)),
+        asyncio.create_task(run_screening_outbox_loop(stop_event=stop_event)),
+        asyncio.create_task(run_screening_runtime_outbox_loop(stop_event=stop_event)),
+        asyncio.create_task(run_screening_runtime_scheduled_tasks(stop_event=stop_event)),
+        asyncio.create_task(run_screening_definitions_outbox_loop(stop_event=stop_event)),
+        asyncio.create_task(run_consultations_outbox_loop(stop_event=stop_event)),
+        asyncio.create_task(run_consultations_scheduled_tasks(stop_event=stop_event)),
+        asyncio.create_task(run_prescriptions_outbox_loop(stop_event=stop_event)),
+        asyncio.create_task(run_prescriptions_scheduled_tasks(stop_event=stop_event)),
+        asyncio.create_task(run_pharmacies_outbox_loop(stop_event=stop_event)),
     ]
 
     yield
@@ -95,9 +148,29 @@ def create_app() -> FastAPI:
             "profiles, registrations, qualifications, specialities, services, locations, "
             "institution affiliations, and publication for doctors and nutritionists. "
             "**Appointments**: provider availability, slot generation, holds, booking, "
-            "payment/rescheduling/cancellation, check-in, no-shows, reminders, and waitlists."
+            "payment/rescheduling/cancellation, check-in, no-shows, reminders, and waitlists. "
+            "**Screening**: pre-consultation screening evaluation, clinical triage, safety "
+            "flags, emergency guidance/acknowledgement, and provider review. "
+            "**Screening Runtime**: assignment of published screening versions to patients, "
+            "runtime questionnaire sessions, conditional visibility, answer capture, file "
+            "answers, progress tracking, and immutable response submission. "
+            "**Screening Definitions**: authoring, versioning, validation, maker-checker "
+            "approval and publication of reusable screening questionnaire templates — "
+            "sections, questions, conditional visibility rules, scoring dimensions and "
+            "emergency/evaluation rules. "
+            "**Consultations**: the post-booking clinical encounter — communication-session "
+            "provisioning, consent, waiting room/presence, start/pause/resume/complete, "
+            "secure messaging, versioned and signed clinical notes, diagnoses/observations, "
+            "attachments, outcomes, prescription/referral/emergency orchestration, recording, "
+            "and incidents. "
+            "**Prescriptions**: prescription drafting, structural and clinical-safety "
+            "validation, safety-finding acknowledgement/override, canonicalisation and "
+            "signing, issuance, amendment/renewal/cancellation/expiry, patient access and "
+            "pharmacy access grants, pharmacy verification/review/clarification/"
+            "substitution, dispense claims, dispensation and reversal, and back-office "
+            "operational controls."
         ),
-        version="0.4.0",
+        version="0.9.0",
         lifespan=lifespan,
         openapi_tags=[
             {"name": "Authentication", "description": "Registration, login, token refresh, logout"},
@@ -123,6 +196,32 @@ def create_app() -> FastAPI:
             {"name": "Appointments — Provider", "description": "Calendar, accept/decline, cancel, check-in (provider side)"},
             {"name": "Appointments — Waitlist", "description": "Join/leave a provider's waitlist"},
             {"name": "Appointments — Back Office", "description": "Search, manual booking, corrections, provider time blocks"},
+            {"name": "Screening — Results", "description": "Patient-facing screening evaluation results"},
+            {"name": "Screening — Emergency Acknowledgement", "description": "Acknowledge emergency screening guidance"},
+            {"name": "Screening — Provider Review", "description": "Provider screening review queue and decisions"},
+            {"name": "Screening — Back Office", "description": "Search, retry, escalate, definition/event simulation stand-ins"},
+            {"name": "Screening — Reference Data", "description": "Approved patient guidance message catalog"},
+            {"name": "Screening — Internal Assignments", "description": "Create/cancel/replace a screening assignment (internal callers)"},
+            {"name": "Screening — Assignments", "description": "Patient-facing assignment listing/detail"},
+            {"name": "Screening — Sessions", "description": "Start/resume a screening session, runtime questionnaire, abandon"},
+            {"name": "Screening — Answers", "description": "Save/batch-save/delete draft answers"},
+            {"name": "Screening — Files", "description": "File/image answer upload requests and confirmation"},
+            {"name": "Screening — Progress", "description": "Session progress and completion validation"},
+            {"name": "Screening — Submission", "description": "Submit a screening session into an immutable response snapshot"},
+            {"name": "Screening Definitions — Templates", "description": "Create, list, update metadata, deactivate screening templates"},
+            {"name": "Screening Definitions — Versions", "description": "List, complete definition, clone, validate, submit/approve/reject/publish/retire"},
+            {"name": "Screening Definitions — Sections", "description": "Add/update/reorder/delete sections within a draft version"},
+            {"name": "Screening Definitions — Questions", "description": "Add/update/reorder/delete questions and options within a draft version"},
+            {"name": "Screening Definitions — Visibility Rules", "description": "Conditional section/question visibility rules"},
+            {"name": "Screening Definitions — Scoring", "description": "Scoring dimensions and scoring rules"},
+            {"name": "Screening Definitions — Evaluation Rules", "description": "Declarative evaluation and emergency rules"},
+            {"name": "Screening Definitions — Approval", "description": "Reviewer assignment and checklist tracking"},
+            {"name": "Consultations", "description": "Retrieval, consent, participants, join access, presence, lifecycle, messaging, notes, diagnoses, observations, attachments, outcomes, orchestration, recording"},
+            {"name": "Consultations — Back Office", "description": "Search, operational detail, forced termination, provisioning retry, incidents"},
+            {"name": "Prescriptions — Prescriber", "description": "Draft creation, items, validation, safety acknowledgement/override, issue, amend/renew/cancel, lineage"},
+            {"name": "Prescriptions — Patient", "description": "List/get, document status, pharmacy access grants, substitution decisions"},
+            {"name": "Prescriptions — Pharmacy", "description": "Verification, review, clarification, substitution, dispense claims, dispensation, reversal"},
+            {"name": "Prescriptions — Back Office", "description": "Search, restricted detail, dispensing block/unblock, void, integrity verification"},
             {"name": "System", "description": "Health checks"},
         ],
     )
@@ -142,6 +241,12 @@ def create_app() -> FastAPI:
     app.include_router(onboarding_router, prefix=settings.api_v1_prefix)
     app.include_router(providers_router, prefix=settings.api_v1_prefix)
     app.include_router(appointments_router, prefix=settings.api_v1_prefix)
+    app.include_router(screening_router, prefix=settings.api_v1_prefix)
+    app.include_router(screening_runtime_router, prefix=settings.api_v1_prefix)
+    app.include_router(screening_definitions_router, prefix=settings.api_v1_prefix)
+    app.include_router(consultations_router, prefix=settings.api_v1_prefix)
+    app.include_router(prescriptions_router, prefix=settings.api_v1_prefix)
+    app.include_router(pharmacies_router, prefix=settings.api_v1_prefix)
 
     @app.get("/health", tags=["System"], summary="Liveness check")
     async def health() -> dict:

@@ -14,9 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.exceptions import PermissionDeniedError
-from app.modules.identity.api.deps import CurrentAuth
-from app.modules.identity.application.identity_ports import IdentityQueryService
-from app.modules.identity.infrastructure.repositories import SqlAlchemyRoleRepository, SqlAlchemyUserRepository
 from app.modules.appointments.application.appointment_query_service import AppointmentQueryService
 from app.modules.appointments.application.availability_exception_service import AvailabilityExceptionService
 from app.modules.appointments.application.availability_rule_service import AvailabilityRuleService
@@ -53,6 +50,12 @@ from app.modules.appointments.infrastructure.repositories import (
     SqlAlchemySlotRepository,
     SqlAlchemyStatusHistoryRepository,
     SqlAlchemyWaitlistRepository,
+)
+from app.modules.identity.api.deps import CurrentAuth
+from app.modules.identity.application.identity_ports import IdentityQueryService
+from app.modules.identity.infrastructure.repositories import (
+    SqlAlchemyRoleRepository,
+    SqlAlchemyUserRepository,
 )
 from app.shared.screening.port import get_screening_adapter
 

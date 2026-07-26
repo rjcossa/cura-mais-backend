@@ -50,7 +50,10 @@ async def test_successful_patient_reschedule(client, session_factory):
     assert r.status_code == 200, r.text
     assert r.json()["data"]["rescheduleCount"] == 1
 
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyRescheduleHistoryRepository, SqlAlchemySlotRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyRescheduleHistoryRepository,
+        SqlAlchemySlotRepository,
+    )
 
     async with session_factory() as session:
         history = await SqlAlchemyRescheduleHistoryRepository(session).list_for_appointment(appointment["appointmentId"])
@@ -105,12 +108,17 @@ async def test_exceed_reschedule_limit_rejected(client, session_factory):
 
 
 async def test_reschedule_completed_appointment_rejected(client, session_factory):
+    import uuid
+
     from app.modules.appointments.application.consultation_event_service import ConsultationEventService
     from app.modules.appointments.application.reminder_service import ReminderService
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyProcessedEventRepository, SqlAlchemyReminderRepository, SqlAlchemyStatusHistoryRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyProcessedEventRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemyStatusHistoryRepository,
     )
-    import uuid
 
     appointment, provider, patient_id, headers = await _book_free_appointment(client, session_factory)
     appointment_id = appointment["appointmentId"]
@@ -235,12 +243,17 @@ async def test_duplicate_cancellation_rejected(client, session_factory):
 
 
 async def test_cancel_in_progress_appointment_rejected_for_patient(client, session_factory):
+    import uuid
+
     from app.modules.appointments.application.consultation_event_service import ConsultationEventService
     from app.modules.appointments.application.reminder_service import ReminderService
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyOutboxRepository, SqlAlchemyProcessedEventRepository, SqlAlchemyReminderRepository, SqlAlchemyStatusHistoryRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyProcessedEventRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemyStatusHistoryRepository,
     )
-    import uuid
 
     appointment, provider, patient_id, headers = await _book_free_appointment(client, session_factory)
     appointment_id = appointment["appointmentId"]

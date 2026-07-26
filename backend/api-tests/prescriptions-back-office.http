@@ -1,0 +1,121 @@
+### Prescriptions — Back Office
+### Search, restricted detail, dispensing block/unblock, void, and
+### integrity verification.
+###
+### Bootstrap: python -m scripts.create_user --email rx.backoffice.test@example.com --role BACK_OFFICE_APPROVER
+### (BACK_OFFICE_APPROVER, not REVIEWER, since void/block/unblock are
+### approver-only per PRESCRIPTION_BACKOFFICE_APPROVER_PERMISSIONS —
+### see scripts/seed_roles_permissions.py)
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@approverEmail = rx.backoffice.test@example.com
+@approverPassword = SuperSecret123!
+
+@prescriptionId = REPLACE_WITH_ISSUED_PRESCRIPTION_ID
+
+### Log in as back-office approver
+# @name approverLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{approverEmail}}",
+  "password": "{{approverPassword}}"
+}
+
+###
+
+@approverToken = {{approverLogin.response.body.$.data.accessToken}}
+
+### Search prescriptions
+GET {{apiPrefix}}/back-office/prescriptions?status=ISSUED&page=0&size=20
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Get restricted detail
+GET {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Verify integrity (rebuilds the canonical payload and re-checks the
+### signature against the stored hash)
+POST {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}/verify-integrity
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Block dispensing
+POST {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}/block-dispensing
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "FRAUD_REVIEW",
+  "comments": "Dispensing temporarily blocked pending verification."
+}
+
+###
+
+### Unblock dispensing
+POST {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}/unblock-dispensing
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "REVIEW_COMPLETE",
+  "comments": "Fraud review completed; no issue found."
+}
+
+###
+
+### Re-fetch for current version before voiding
+# @name getForVoid
+GET {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Void prescription (exceptional — requires elevated permission)
+POST {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}/void
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "DUPLICATE_CREATION",
+  "comments": "Duplicate of another prescription created in error.",
+  "expectedVersion": 0
+}
+
+### === Medication recall (added: blocks/unblocks dispensing automatically
+### across every ISSUED prescription with an ACTIVE item referencing the
+### recalled catalogue item — see application/recall_service.py. There is
+### no real Medication Catalogue module to publish a MedicationRecalled
+### event yet, so this is triggered directly here instead of consumed from
+### an event stream.)
+
+@recalledMedicationId = 00000000-0000-0000-0000-000000000001
+
+### Apply a recall
+POST {{apiPrefix}}/back-office/prescriptions/medication-recalls/{{recalledMedicationId}}/apply
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "MANUFACTURER_DEFECT",
+  "comments": "Batch contamination reported by the manufacturer."
+}
+
+###
+
+### Lift a recall
+POST {{apiPrefix}}/back-office/prescriptions/medication-recalls/{{recalledMedicationId}}/lift
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "comments": "Recall lifted after investigation concluded."
+}

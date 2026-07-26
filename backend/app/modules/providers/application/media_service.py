@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import uuid
 
-from app.modules.providers.domain.events import ProviderEvent
 from app.modules.providers.domain.exceptions import ProviderError
 from app.modules.providers.domain.models import Provider, ProviderProfileMedia
 from app.modules.providers.domain.repositories import MediaRepository, OutboxRepository

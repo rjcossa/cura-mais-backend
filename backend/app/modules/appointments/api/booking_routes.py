@@ -13,7 +13,6 @@ from fastapi.responses import JSONResponse
 from app.core.envelope import ErrorEnvelope, success
 from app.core.exceptions import PermissionDeniedError
 from app.core.idempotency import get_idempotent_response, save_idempotent_response
-from app.modules.identity.domain.enums import PermissionCode
 from app.modules.appointments.api.deps import (
     CurrentAuth,
     DbSession,
@@ -23,9 +22,18 @@ from app.modules.appointments.api.deps import (
 )
 from app.modules.appointments.application.appointment_query_service import AppointmentQueryService
 from app.modules.appointments.application.booking_service import BookingService
-from app.modules.appointments.application.schemas import AppointmentCreatedOut, AppointmentOut, AppointmentProviderRefOut, AppointmentServiceRefOut, AppointmentSummaryOut, CreateAppointmentRequest, PagedAppointmentsOut
+from app.modules.appointments.application.schemas import (
+    AppointmentCreatedOut,
+    AppointmentOut,
+    AppointmentProviderRefOut,
+    AppointmentServiceRefOut,
+    AppointmentSummaryOut,
+    CreateAppointmentRequest,
+    PagedAppointmentsOut,
+)
 from app.modules.appointments.domain.models import Appointment
 from app.modules.appointments.infrastructure.providers_adapter import ProvidersAdapter
+from app.modules.identity.domain.enums import PermissionCode
 
 router = APIRouter(prefix="/appointments", tags=["Appointments — Booking"], responses={401: {"model": ErrorEnvelope}})
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 import datetime
 import uuid
 
+from app.modules.appointments.application.reminder_service import ReminderService
 from app.modules.appointments.domain.enums import AppointmentStatus, is_transition_allowed
 from app.modules.appointments.domain.events import AppointmentEvent
 from app.modules.appointments.domain.exceptions import AppointmentError
@@ -28,7 +29,6 @@ from app.modules.appointments.domain.repositories import (
     ProcessedEventRepository,
     StatusHistoryRepository,
 )
-from app.modules.appointments.application.reminder_service import ReminderService
 
 
 class ConsultationEventService:

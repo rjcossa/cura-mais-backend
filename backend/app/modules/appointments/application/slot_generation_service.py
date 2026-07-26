@@ -14,8 +14,13 @@ from __future__ import annotations
 import datetime
 
 from app.modules.appointments.domain.enums import ACTIVE_APPOINTMENT_STATUSES
+from app.modules.appointments.domain.events import AppointmentEvent
 from app.modules.appointments.domain.exceptions import AppointmentError
-from app.modules.appointments.domain.models import AppointmentSlot, ProviderAvailabilityException, ProviderAvailabilityRule
+from app.modules.appointments.domain.models import (
+    AppointmentSlot,
+    ProviderAvailabilityException,
+    ProviderAvailabilityRule,
+)
 from app.modules.appointments.domain.repositories import (
     AppointmentRepository,
     AvailabilityExceptionRepository,
@@ -24,7 +29,6 @@ from app.modules.appointments.domain.repositories import (
     SlotRepository,
 )
 from app.modules.appointments.infrastructure.timezone_utils import local_to_utc, resolve_timezone
-from app.modules.appointments.domain.events import AppointmentEvent
 
 _WEEKDAY_NAMES = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]
 _BLOCKING_EXCEPTION_TYPES = frozenset(

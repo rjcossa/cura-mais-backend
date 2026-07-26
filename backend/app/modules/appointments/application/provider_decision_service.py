@@ -16,13 +16,18 @@ from __future__ import annotations
 import datetime
 import uuid
 
+from app.modules.appointments.application.reminder_service import ReminderService
 from app.modules.appointments.domain.enums import AppointmentStatus, PaymentStatus
 from app.modules.appointments.domain.events import AppointmentEvent
 from app.modules.appointments.domain.exceptions import AppointmentError
 from app.modules.appointments.domain.models import Appointment, AppointmentStatusHistory
-from app.modules.appointments.domain.repositories import AppointmentRepository, OutboxRepository, SlotRepository, StatusHistoryRepository
+from app.modules.appointments.domain.repositories import (
+    AppointmentRepository,
+    OutboxRepository,
+    SlotRepository,
+    StatusHistoryRepository,
+)
 from app.modules.appointments.domain.rules import compute_slot_status
-from app.modules.appointments.application.reminder_service import ReminderService
 
 
 class ProviderDecisionService:

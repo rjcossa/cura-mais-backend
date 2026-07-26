@@ -1,0 +1,835 @@
+### Providers module — VS Code REST Client test script
+###
+### Compatible with humao.rest-client. Run each numbered request ONCE from
+### top to bottom with "Send Request" (Cmd+Alt+R / Ctrl+Alt+R). Named request
+### responses automatically supply tokens, IDs, slugs, and versions below.
+###
+### REST Client does not execute response assertions. Every test therefore
+### states the exact PASS result to check in the response pane.
+###
+### One-time setup on a CLEAN local database (run from backend/):
+###
+###   python -m scripts.seed_roles_permissions
+###   python -m scripts.seed_medical_specialities
+###   python -m scripts.create_user --email provider.rest.test@example.com --password 'ProviderRest123!' --role DOCTOR_APPLICANT --first-name Paulo --last-name Mucavele --create-provider
+###   python -m scripts.assign_role --email provider.rest.test@example.com --role DOCTOR --reason 'Providers REST test setup'
+###   python -m scripts.create_user --email admin.rest.test@example.com --password 'SecureBoss123!' --role PLATFORM_ADMIN --first-name Rest --last-name Admin
+###   make run
+###
+### Preconditions:
+###   - Use a fresh provider/database for every complete run.
+###   - Keep DOCUMENT_PROVIDER=mock (the local default) for the media tests.
+###   - Seed at least one active DOCTOR speciality whose
+###     requiresVerifiedQualification field is false.
+###
+### Required run: T01-T61. T62 is optional cleanup.
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+@providerEmail = provider.rest.test@example.com
+@providerPassword = ProviderRest123!
+@adminEmail = admin.rest.test@example.com
+@adminPassword = SecureBoss123!
+@runId = 20260720-01
+@institutionOne = 0fe50380-31bb-4e76-8064-1495dd6889b4
+@institutionTwo = 1fe50380-31bb-4e76-8064-1495dd6889b5
+
+
+###############################################################################
+# A. Authentication and profile
+###############################################################################
+
+### T01 — Provider login
+# PASS: 200; success=true; data.accessToken is non-empty.
+# @name providerLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{providerEmail}}",
+  "password": "{{providerPassword}}"
+}
+
+###
+
+@providerToken = {{providerLogin.response.body.$.data.accessToken}}
+
+### T02 — Admin login
+# PASS: 200; success=true; data.accessToken is non-empty.
+# @name adminLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+###
+
+@adminToken = {{adminLogin.response.body.$.data.accessToken}}
+
+### T03 — Anonymous provider profile read is blocked
+# PASS: 401; success=false.
+GET {{apiPrefix}}/providers/me
+
+###
+
+### T04 — Read the fresh provider profile
+# PASS: 200; providerType=DOCTOR; verificationStatus=NOT_VERIFIED;
+# profileStatus=DRAFT; publicationStatus=UNPUBLISHED.
+# @name freshProfile
+GET {{apiPrefix}}/providers/me
+Authorization: Bearer {{providerToken}}
+
+###
+
+@providerId = {{freshProfile.response.body.$.data.id}}
+@providerSlug = {{freshProfile.response.body.$.data.slug}}
+@freshProfileVersion = {{freshProfile.response.body.$.data.version}}
+
+### T05 — Optimistic locking rejects a stale profile version
+# PASS: 409; error.code=PROVIDER_PROFILE_VERSION_CONFLICT.
+PATCH {{apiPrefix}}/providers/me
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "biography": "This update must not be accepted.",
+  "version": 999999
+}
+
+###
+
+### T06 — Complete the editable profile fields
+# PASS: 200; professionalTitle=Dr.; yearsOfExperience=12;
+# data.version is greater than {{freshProfileVersion}}.
+PATCH {{apiPrefix}}/providers/me
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "professionalTitle": "Dr.",
+  "displayName": "Dr. Paulo Mucavele",
+  "shortBiography": "General practitioner based in Maputo.",
+  "biography": "General practitioner with experience in primary healthcare and preventive medicine.",
+  "yearsOfExperience": 12,
+  "gender": "MALE",
+  "dateOfBirth": "1985-06-12",
+  "nationality": "MZ",
+  "version": {{freshProfileVersion}}
+}
+
+###
+
+### T07 — Initial completeness identifies missing relationships
+# PASS: 200; complete=false; missingRelationships contains
+# PROFESSIONAL_REGISTRATION, PRIMARY_SPECIALITY, CONSULTATION_LANGUAGE;
+# missingFields contains profilePhoto; missingRequirements contains ACTIVE_SERVICE.
+GET {{apiPrefix}}/providers/me/completeness
+Authorization: Bearer {{providerToken}}
+
+
+###############################################################################
+# B. Professional registrations and qualifications
+###############################################################################
+
+### T08 — Invalid registration date order
+# PASS: 422; error.code=PROVIDER_REGISTRATION_INVALID.
+POST {{apiPrefix}}/providers/me/registrations
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "registrationType": "MEDICAL_COUNCIL",
+  "registrationNumber": "OM-BAD-{{runId}}",
+  "registrationAuthority": "Ordem dos Medicos",
+  "registrationCountry": "MZ",
+  "issueDate": "2030-01-01",
+  "expiryDate": "2029-01-01",
+  "isPrimary": false
+}
+
+###
+
+### T09 — Create the first/primary registration
+# PASS: 200; verificationStatus=UNVERIFIED; isPrimary=true.
+# @name createRegistrationOne
+POST {{apiPrefix}}/providers/me/registrations
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "registrationType": "MEDICAL_COUNCIL",
+  "registrationNumber": "OM-PRIMARY-{{runId}}",
+  "registrationAuthority": "Ordem dos Medicos",
+  "registrationCountry": "MZ",
+  "issueDate": "2014-03-01",
+  "expiryDate": "2032-03-01",
+  "isPrimary": true
+}
+
+###
+
+@registrationOneId = {{createRegistrationOne.response.body.$.data.id}}
+
+### T10 — Duplicate registration is rejected
+# PASS: 409; error.code=PROVIDER_REGISTRATION_ALREADY_EXISTS.
+POST {{apiPrefix}}/providers/me/registrations
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "registrationType": "MEDICAL_COUNCIL",
+  "registrationNumber": "OM-PRIMARY-{{runId}}",
+  "registrationAuthority": "Ordem dos Medicos",
+  "registrationCountry": "MZ",
+  "isPrimary": false
+}
+
+###
+
+### T11 — Create a second registration
+# PASS: 200; isPrimary=false.
+# @name createRegistrationTwo
+POST {{apiPrefix}}/providers/me/registrations
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "registrationType": "MEDICAL_COUNCIL",
+  "registrationNumber": "OM-SECONDARY-{{runId}}",
+  "registrationAuthority": "Ordem dos Medicos",
+  "registrationCountry": "MZ",
+  "issueDate": "2016-01-01",
+  "expiryDate": "2031-01-01",
+  "isPrimary": false
+}
+
+###
+
+@registrationTwoId = {{createRegistrationTwo.response.body.$.data.id}}
+
+### T12 — Make the second registration primary
+# PASS: 200; data.id={{registrationTwoId}}; isPrimary=true.
+POST {{apiPrefix}}/providers/me/registrations/{{registrationTwoId}}/set-primary
+Authorization: Bearer {{providerToken}}
+
+###
+
+### T13 — Verify the primary-registration invariant
+# PASS: 200; exactly one row has isPrimary=true, and its id is
+# {{registrationTwoId}}.
+GET {{apiPrefix}}/providers/me/registrations
+Authorization: Bearer {{providerToken}}
+
+###
+
+### T14 — Invalid qualification date order
+# PASS: 422; error.code=PROVIDER_QUALIFICATION_INVALID.
+POST {{apiPrefix}}/providers/me/qualifications
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "qualificationType": "UNDERGRADUATE_DEGREE",
+  "qualificationName": "Invalid MD",
+  "institutionName": "UEM",
+  "startDate": "2015-01-01",
+  "completionDate": "2010-01-01"
+}
+
+###
+
+### T15 — Create a qualification
+# PASS: 200; verificationStatus=UNVERIFIED.
+# @name createQualification
+POST {{apiPrefix}}/providers/me/qualifications
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "qualificationType": "POSTGRADUATE_CERTIFICATE",
+  "qualificationName": "Primary Care Certificate {{runId}}",
+  "institutionName": "Universidade Eduardo Mondlane",
+  "institutionCountry": "MZ",
+  "startDate": "2018-01-01",
+  "completionDate": "2018-12-15"
+}
+
+###
+
+@qualificationId = {{createQualification.response.body.$.data.id}}
+
+### T16 — Update the qualification
+# PASS: 200; institutionCountry=MZ.
+PATCH {{apiPrefix}}/providers/me/qualifications/{{qualificationId}}
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "institutionCountry": "MZ"
+}
+
+
+###############################################################################
+# C. Specialities and languages
+###############################################################################
+
+### T17 — Public doctor speciality reference data
+# PASS: 200; non-empty data; every row has providerType=DOCTOR and active=true;
+# at least one row has requiresVerifiedQualification=false.
+# @name doctorSpecialities
+GET {{apiPrefix}}/reference-data/provider-specialities?providerType=DOCTOR&active=true
+
+###
+
+@publicationSafeSpecialityId = {{doctorSpecialities.response.body.$.data[?(@.requiresVerifiedQualification==false)][0].id}}
+
+### T18 — Add the publication-safe speciality as primary
+# PASS: 200; specialityId={{publicationSafeSpecialityId}}; isPrimary=true.
+# @name addPrimarySpeciality
+POST {{apiPrefix}}/providers/me/specialities
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "specialityId": "{{publicationSafeSpecialityId}}",
+  "isPrimary": true,
+  "yearsOfExperience": 10
+}
+
+###
+
+@providerSpecialityId = {{addPrimarySpeciality.response.body.$.data.id}}
+
+### T19 — Duplicate speciality assignment
+# PASS: 409; error.code=PROVIDER_SPECIALITY_ALREADY_ASSIGNED.
+POST {{apiPrefix}}/providers/me/specialities
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "specialityId": "{{publicationSafeSpecialityId}}"
+}
+
+###
+
+### T20 — Update speciality experience
+# PASS: 200; yearsOfExperience=11.
+PATCH {{apiPrefix}}/providers/me/specialities/{{providerSpecialityId}}
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "yearsOfExperience": 11
+}
+
+###
+
+### T21 — Add Portuguese as a consultation language
+# PASS: 200; languageCode=pt-MZ; proficiency=NATIVE; canConsult=true.
+POST {{apiPrefix}}/providers/me/languages
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "languageCode": "pt-MZ",
+  "proficiency": "NATIVE",
+  "canConsult": true
+}
+
+###
+
+### T22 — Duplicate language
+# PASS: 409; error.code=PROVIDER_LANGUAGE_ALREADY_EXISTS.
+POST {{apiPrefix}}/providers/me/languages
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "languageCode": "pt-MZ",
+  "proficiency": "NATIVE",
+  "canConsult": true
+}
+
+###
+
+### T23 — Invalid language code
+# PASS: 422; error.code=PROVIDER_LANGUAGE_INVALID.
+POST {{apiPrefix}}/providers/me/languages
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "languageCode": "!!invalid!!",
+  "proficiency": "BASIC",
+  "canConsult": true
+}
+
+###
+
+### T24 — Add a disposable second language
+# PASS: 200; languageCode=en; proficiency=FLUENT.
+POST {{apiPrefix}}/providers/me/languages
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "languageCode": "en",
+  "proficiency": "FLUENT",
+  "canConsult": true
+}
+
+###
+
+### T25 — Update the second language
+# PASS: 200; proficiency=NATIVE.
+PATCH {{apiPrefix}}/providers/me/languages/en
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "proficiency": "NATIVE"
+}
+
+###
+
+### T26 — Delete the disposable language
+# PASS: 200; data.deleted=true.
+DELETE {{apiPrefix}}/providers/me/languages/en
+Authorization: Bearer {{providerToken}}
+
+
+###############################################################################
+# D. Locations, services, and media
+###############################################################################
+
+### T27 — Invalid latitude
+# PASS: 422; error.code=PROVIDER_LOCATION_INVALID.
+POST {{apiPrefix}}/providers/me/locations
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "locationType": "PRIVATE_PRACTICE",
+  "name": "Invalid location",
+  "addressLine1": "Avenida Julius Nyerere",
+  "city": "Maputo",
+  "countryCode": "MZ",
+  "latitude": 999,
+  "longitude": 32.5732
+}
+
+###
+
+### T28 — Create a primary physical location
+# PASS: 200; active=true; isPrimary=true.
+# @name createLocation
+POST {{apiPrefix}}/providers/me/locations
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "locationType": "PRIVATE_PRACTICE",
+  "name": "Providers REST Practice {{runId}}",
+  "addressLine1": "Avenida Julius Nyerere",
+  "city": "Maputo",
+  "province": "Maputo Cidade",
+  "countryCode": "MZ",
+  "latitude": -25.9692,
+  "longitude": 32.5732,
+  "contactNumber": "+258842345678",
+  "isPrimary": true
+}
+
+###
+
+@locationId = {{createLocation.response.body.$.data.id}}
+
+### T29 — Update the physical location
+# PASS: 200; contactNumber=+258842345679.
+PATCH {{apiPrefix}}/providers/me/locations/{{locationId}}
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "contactNumber": "+258842345679"
+}
+
+###
+
+### T30 — Negative paid-service price
+# PASS: 422; error.code=PROVIDER_SERVICE_PRICE_INVALID.
+POST {{apiPrefix}}/providers/me/services
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "serviceCode": "NEGATIVE-{{runId}}",
+  "name": "Invalid negative-price service",
+  "durationMinutes": 30,
+  "price": -1,
+  "currency": "MZN",
+  "proBono": false,
+  "deliveryModes": ["VIDEO"]
+}
+
+###
+
+### T31 — Create a valid video service
+# PASS: 200; status=DRAFT; deliveryModes contains VIDEO.
+# @name createService
+POST {{apiPrefix}}/providers/me/services
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "serviceCode": "VIDEO-CONSULT-{{runId}}",
+  "name": "General Medical Video Consultation",
+  "description": "Non-emergency general medical consultation.",
+  "specialityId": "{{publicationSafeSpecialityId}}",
+  "durationMinutes": 30,
+  "price": 1500,
+  "currency": "MZN",
+  "proBono": false,
+  "requiresPreScreening": true,
+  "deliveryModes": ["VIDEO"],
+  "bookingNoticeMinutes": 120,
+  "cancellationNoticeMinutes": 360
+}
+
+###
+
+@serviceId = {{createService.response.body.$.data.id}}
+
+### T32 — Read the service
+# PASS: 200; id={{serviceId}}; status=DRAFT; price=1500.
+GET {{apiPrefix}}/providers/me/services/{{serviceId}}
+Authorization: Bearer {{providerToken}}
+
+###
+
+### T33 — Unverified provider cannot activate a service
+# PASS: 409; error.code=PROVIDER_NOT_VERIFIED.
+POST {{apiPrefix}}/providers/me/services/{{serviceId}}/activate
+Authorization: Bearer {{providerToken}}
+
+###
+
+### T34 — Invalid profile-photo MIME type
+# PASS: 422; error.code=PROVIDER_MEDIA_INVALID.
+POST {{apiPrefix}}/providers/me/media/profile-photo/upload-request
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "fileName": "profile.gif",
+  "mimeType": "image/gif",
+  "fileSize": 1024
+}
+
+###
+
+### T35 — Create a valid profile-photo upload request
+# PASS: 200; mediaId, documentId, uploadUrl and expiresAt are non-empty.
+# @name createPhotoUpload
+POST {{apiPrefix}}/providers/me/media/profile-photo/upload-request
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "fileName": "provider-{{runId}}.jpg",
+  "mimeType": "image/jpeg",
+  "fileSize": 10240
+}
+
+###
+
+@mediaId = {{createPhotoUpload.response.body.$.data.mediaId}}
+
+### T36 — Confirm the mock profile-photo upload
+# PASS: 200; processingStatus=AVAILABLE; moderationStatus=NOT_REQUIRED;
+# active=true.
+POST {{apiPrefix}}/providers/me/media/profile-photo/{{mediaId}}/confirm
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "checksum": "sha256:providers-rest-test-{{runId}}"
+}
+
+
+###############################################################################
+# E. Publication precondition and back-office operations
+###############################################################################
+
+### T37 — Publication before verification
+# PASS: 409; error.code=PROVIDER_NOT_VERIFIED.
+POST {{apiPrefix}}/providers/me/publication/publish
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "confirmPublicProfile": true
+}
+
+###
+
+### T38 — Provider token cannot search back-office providers
+# PASS: 403; error.code=PERMISSION_DENIED.
+GET {{apiPrefix}}/back-office/providers?page=0&size=20
+Authorization: Bearer {{providerToken}}
+
+###
+
+### T39 — Admin search finds the test provider
+# PASS: 200; data.content contains id={{providerId}} and displayName
+# containing Paulo Mucavele.
+GET {{apiPrefix}}/back-office/providers?name=Mucavele&page=0&size=20
+Authorization: Bearer {{adminToken}}
+
+###
+
+### T40 — Admin detail aggregates provider resources
+# PASS: 200; data.provider.id={{providerId}}; registrations,
+# qualifications, specialities, services, locations, affiliations,
+# statusHistory and publicationHistory are arrays.
+# @name providerDetailBeforeCorrection
+GET {{apiPrefix}}/back-office/providers/{{providerId}}
+Authorization: Bearer {{adminToken}}
+
+###
+
+@correctionVersion = {{providerDetailBeforeCorrection.response.body.$.data.provider.version}}
+
+### T41 — Admin correction with current optimistic-lock version
+# PASS: 200; yearsOfExperience=13; version>{{correctionVersion}}.
+PATCH {{apiPrefix}}/back-office/providers/{{providerId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "updates": {
+    "years_of_experience": 13
+  },
+  "reason": "Providers REST Client test correction.",
+  "version": {{correctionVersion}}
+}
+
+
+###############################################################################
+# F. Affiliations and verified/public lifecycle
+###############################################################################
+
+### T42 — Request the first affiliation
+# PASS: 200; status=PENDING; affiliationSource=SELF_DECLARED.
+# @name requestAffiliationOne
+POST {{apiPrefix}}/providers/me/affiliations
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "institutionId": "{{institutionOne}}",
+  "affiliationType": "EMPLOYED",
+  "professionalPosition": "General Practitioner",
+  "startDate": "2025-01-01"
+}
+
+###
+
+@affiliationOneId = {{requestAffiliationOne.response.body.$.data.id}}
+
+### T43 — Admin confirms the first affiliation
+# PASS: 200; status=ACTIVE; confirmedAt is non-null.
+POST {{apiPrefix}}/back-office/providers/{{providerId}}/affiliations/{{affiliationOneId}}/confirm
+Authorization: Bearer {{adminToken}}
+
+###
+
+### T44 — Request the second affiliation
+# PASS: 200; status=PENDING.
+# @name requestAffiliationTwo
+POST {{apiPrefix}}/providers/me/affiliations
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "institutionId": "{{institutionTwo}}",
+  "affiliationType": "CONTRACTED",
+  "professionalPosition": "Visiting Practitioner"
+}
+
+###
+
+@affiliationTwoId = {{requestAffiliationTwo.response.body.$.data.id}}
+
+### T45 — Rejecting an affiliation without a reason fails validation
+# PASS: 422; success=false.
+POST {{apiPrefix}}/back-office/providers/{{providerId}}/affiliations/{{affiliationTwoId}}/reject
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{}
+
+###
+
+### T46 — Admin rejects the second affiliation with a reason
+# PASS: 200; status=REJECTED; rejectionReason matches the request.
+POST {{apiPrefix}}/back-office/providers/{{providerId}}/affiliations/{{affiliationTwoId}}/reject
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reason": "Institution could not confirm this relationship."
+}
+
+###
+
+### T47 — Admin reinstatement verifies and activates the provider
+# This stands in for completed onboarding approval. The setup already
+# assigned the approved DOCTOR Identity role required for publication.
+# PASS: 200; verificationStatus=VERIFIED; profileStatus=ACTIVE;
+# approvalReference=REST-APPROVAL-{{runId}}.
+POST {{apiPrefix}}/back-office/providers/{{providerId}}/reinstate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "approvalReference": "REST-APPROVAL-{{runId}}",
+  "comments": "Provider lifecycle verification for REST test."
+}
+
+###
+
+### T48 — Verified provider activates the valid video service
+# PASS: 200; status=ACTIVE.
+POST {{apiPrefix}}/providers/me/services/{{serviceId}}/activate
+Authorization: Bearer {{providerToken}}
+
+###
+
+### T49 — Final completeness is publication-eligible
+# PASS: 200; complete=true; completionPercentage=100;
+# missingFields=[], missingRelationships=[], missingRequirements=[];
+# publicationEligible=true.
+GET {{apiPrefix}}/providers/me/completeness
+Authorization: Bearer {{providerToken}}
+
+###
+
+### T50 — Publish the complete provider
+# PASS: 200; publicationStatus=PUBLISHED.
+POST {{apiPrefix}}/providers/me/publication/publish
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "confirmPublicProfile": true
+}
+
+###
+
+### T51 — Public profile by ID is visible and redacted
+# PASS: 200; id={{providerId}}; verificationBadge=VERIFIED; response includes
+# specialities, languages, services, locations and affiliations; response DOES
+# NOT include dateOfBirth, userId, nationalIdNumber, mobileNumber, email, or
+# approvalReference.
+GET {{apiPrefix}}/public/providers/{{providerId}}
+
+###
+
+### T52 — Public profile by slug resolves to the same provider
+# PASS: 200; id={{providerId}}; slug={{providerSlug}}.
+GET {{apiPrefix}}/public/providers/slug/{{providerSlug}}
+
+###
+
+### T53 — Provider can unpublish
+# PASS: 200; publicationStatus=UNPUBLISHED.
+POST {{apiPrefix}}/providers/me/publication/unpublish
+Authorization: Bearer {{providerToken}}
+
+###
+
+### T54 — Unpublished provider is not publicly visible
+# PASS: 404; error.code=NOT_FOUND.
+GET {{apiPrefix}}/public/providers/{{providerId}}
+
+###
+
+### T55 — Eligible provider can publish again
+# PASS: 200; publicationStatus=PUBLISHED.
+POST {{apiPrefix}}/providers/me/publication/publish
+Authorization: Bearer {{providerToken}}
+Content-Type: application/json
+
+{
+  "confirmPublicProfile": true
+}
+
+###
+
+### T56 — Admin suspension cascades across provider lifecycle state
+# PASS: 200; verificationStatus=SUSPENDED; profileStatus=SUSPENDED;
+# publicationStatus=HIDDEN.
+POST {{apiPrefix}}/back-office/providers/{{providerId}}/suspend
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "PROFESSIONAL_LICENCE_EXPIRED",
+  "comments": "Lifecycle cascade check from Providers REST test.",
+  "sourceReference": "REST-SUSPEND-{{runId}}"
+}
+
+###
+
+### T57 — Hidden provider is not publicly visible
+# PASS: 404; error.code=NOT_FOUND.
+GET {{apiPrefix}}/public/providers/{{providerId}}
+
+###
+
+### T58 — Back office still sees the hidden provider and service cascade
+# PASS: 200; provider.publicationStatus=HIDDEN; the service with
+# id={{serviceId}} has status=SUSPENDED.
+GET {{apiPrefix}}/back-office/providers/{{providerId}}
+Authorization: Bearer {{adminToken}}
+
+###
+
+### T59 — Status history contains the suspension
+# PASS: 200; non-empty data; at least one row has newStatus=SUSPENDED and
+# reasonCode=PROFESSIONAL_LICENCE_EXPIRED.
+GET {{apiPrefix}}/back-office/providers/{{providerId}}/status-history
+Authorization: Bearer {{adminToken}}
+
+###
+
+### T60 — Publication history contains publish, unpublish, and hide actions
+# PASS: 200; data contains action=PUBLISHED, action=UNPUBLISHED, and
+# action=HIDDEN rows.
+GET {{apiPrefix}}/back-office/providers/{{providerId}}/publication-history
+Authorization: Bearer {{adminToken}}
+
+###
+
+### T61 — Reinstatement restores approval but does not auto-publish
+# PASS: 200; verificationStatus=VERIFIED; profileStatus=ACTIVE;
+# publicationStatus=HIDDEN.
+POST {{apiPrefix}}/back-office/providers/{{providerId}}/reinstate
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "approvalReference": "REST-REINSTATE-{{runId}}",
+  "comments": "Licence renewed for lifecycle test."
+}
+
+###
+
+### T62 — OPTIONAL cleanup: delete the disposable qualification
+# PASS: 200; data.deleted=true. Run only after T01-T61 are green.
+DELETE {{apiPrefix}}/providers/me/qualifications/{{qualificationId}}
+Authorization: Bearer {{providerToken}}

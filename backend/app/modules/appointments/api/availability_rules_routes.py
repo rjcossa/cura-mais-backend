@@ -8,9 +8,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
+from app.core.config import get_settings
 from app.core.envelope import ErrorEnvelope, success
 from app.core.exceptions import PermissionDeniedError
-from app.modules.identity.domain.enums import PermissionCode
 from app.modules.appointments.api.deps import (
     CurrentAuth,
     CurrentProviderId,
@@ -20,9 +20,13 @@ from app.modules.appointments.api.deps import (
     get_slot_generation_service,
 )
 from app.modules.appointments.application.availability_rule_service import AvailabilityRuleService
-from app.modules.appointments.application.schemas import AvailabilityRuleOut, CreateAvailabilityRuleRequest, UpdateAvailabilityRuleRequest
+from app.modules.appointments.application.schemas import (
+    AvailabilityRuleOut,
+    CreateAvailabilityRuleRequest,
+    UpdateAvailabilityRuleRequest,
+)
 from app.modules.appointments.application.slot_generation_service import SlotGenerationService
-from app.core.config import get_settings
+from app.modules.identity.domain.enums import PermissionCode
 
 router = APIRouter(
     prefix="/appointments/provider/availability-rules",

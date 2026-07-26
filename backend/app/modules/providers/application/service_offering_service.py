@@ -10,13 +10,19 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from decimal import Decimal
 
 from app.modules.providers.application.completeness_service import CompletenessService
 from app.modules.providers.domain.enums import DeliveryMode
 from app.modules.providers.domain.events import ProviderEvent
 from app.modules.providers.domain.exceptions import ProviderError
 from app.modules.providers.domain.models import Provider, ProviderService
-from app.modules.providers.domain.repositories import LocationRepository, OutboxRepository, ServiceRepository, SpecialityRepository
+from app.modules.providers.domain.repositories import (
+    LocationRepository,
+    OutboxRepository,
+    ServiceRepository,
+    SpecialityRepository,
+)
 
 _PHYSICAL_MODES = {DeliveryMode.IN_PERSON.value, DeliveryMode.HOME_VISIT.value}
 
@@ -90,7 +96,11 @@ class ServiceOfferingService:
             description=description,
             speciality_id=speciality_id,
             duration_minutes=duration_minutes,
-            price=None if pro_bono else price,
+            # `price` arrives as the request schema's `float` (JSON wire
+            # format); `Decimal(str(...))` recovers its exact decimal
+            # value rather than the float's binary approximation before
+            # it lands in this Numeric column.
+            price=None if pro_bono else (None if price is None else Decimal(str(price))),
             currency=currency,
             pro_bono=pro_bono,
             requires_pre_screening=requires_pre_screening,
@@ -115,6 +125,11 @@ class ServiceOfferingService:
         for field, value in updates.items():
             if hasattr(service, field):
                 setattr(service, field, value)
+        # `updates["price"]` is the request schema's raw `float`; see
+        # `create_service`'s identical conversion for why this can't be
+        # assigned straight into the Numeric column.
+        if "price" in updates and service.price is not None:
+            service.price = Decimal(str(service.price))
         self._validate_price(service.price, service.currency, service.pro_bono)
         if delivery_modes is not None:
             await self._services.replace_modes(service.id, delivery_modes)
@@ -198,7 +213,7 @@ class ServiceOfferingService:
         return suspended
 
     @staticmethod
-    def _validate_price(price: float | None, currency: str | None, pro_bono: bool) -> None:
+    def _validate_price(price: float | Decimal | None, currency: str | None, pro_bono: bool) -> None:
         if pro_bono:
             return
         if price is None or price < 0 or not currency:

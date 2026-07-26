@@ -10,10 +10,22 @@ from fastapi import APIRouter, Depends
 from app.core.envelope import ErrorEnvelope, success
 from app.core.exceptions import PermissionDeniedError
 from app.modules.identity.domain.enums import PermissionCode
-from app.modules.providers.api.deps import CurrentAuth, DbSession, flush_and_refresh, get_profile_service, get_registration_service
+from app.modules.providers.api.deps import (
+    CurrentAuth,
+    DbSession,
+    flush_and_refresh,
+    get_profile_service,
+    get_registration_service,
+)
+from app.modules.providers.application.professional_registration_service import (
+    ProfessionalRegistrationService,
+)
 from app.modules.providers.application.profile_service import ProfileService
-from app.modules.providers.application.professional_registration_service import ProfessionalRegistrationService
-from app.modules.providers.application.schemas import CreateRegistrationRequest, RegistrationOut, UpdateRegistrationRequest
+from app.modules.providers.application.schemas import (
+    CreateRegistrationRequest,
+    RegistrationOut,
+    UpdateRegistrationRequest,
+)
 
 router = APIRouter(
     prefix="/providers/me/registrations",

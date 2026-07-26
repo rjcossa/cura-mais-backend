@@ -1,0 +1,205 @@
+### Screening Evaluation — Back Office
+### Definition registration + response-submission simulation (Agent 1 /
+### Agent 2 stand-ins — see the module README section), search, detail,
+### retry, and administrative escalation.
+### See ../README (api-tests) for setup notes, including how to get an
+### admin/back-office account (there's no self-serve bootstrap).
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+# BACK_OFFICE_APPROVER (not just BACK_OFFICE_REVIEWER) so this account also
+# holds SCREENING_PRIORITY_OVERRIDE, needed for the clinical escalation
+# example near the bottom of this file.
+@adminEmail = admin@example.com
+@adminPassword = SuperSecret123!
+
+
+### Log in as a back-office approver / platform admin account
+# @name login
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+###
+
+@accessToken = {{login.response.body.$.data.accessToken}}
+
+
+###############################################################################
+# Definition registration (Agent 1 stand-in — Agent 1's own real authoring
+# module doesn't exist in this codebase yet; this is how Agent 3's tests
+# and this file seed a published definition to evaluate against)
+###############################################################################
+
+### Register a definition with one EMERGENCY rule (requires provider
+### review + emergency acknowledgement) and one STANDARD fallback rule
+# @name registerDefinition
+POST {{apiPrefix}}/back-office/screening-evaluations/definitions
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "versionId": "11111111-1111-1111-1111-111111111111",
+  "checksum": "checksum-v1",
+  "engineVersion": "1.0.0",
+  "scoringDimensions": [],
+  "rules": [
+    {
+      "code": "EMERGENCY_CHEST_PAIN",
+      "category": "EMERGENCY",
+      "priority": 1,
+      "condition": {
+        "operator": "AND",
+        "conditions": [
+          { "sourceType": "ANSWER", "reference": "severeChestPain", "operator": "IS_TRUE", "valueType": "boolean" }
+        ]
+      },
+      "actions": [
+        { "actionType": "SET_PRIORITY", "parameters": { "priority": "EMERGENCY" } },
+        { "actionType": "ADD_FLAG", "parameters": { "code": "POSSIBLE_EMERGENCY", "severity": "CRITICAL" } },
+        { "actionType": "ADD_RECOMMENDATION", "parameters": { "code": "SEEK_HELP", "audience": "PATIENT", "messageTemplateCode": "SEEK_EMERGENCY_HELP" } },
+        { "actionType": "REQUIRE_PROVIDER_REVIEW", "parameters": {} }
+      ],
+      "stopOnMatch": true
+    },
+    {
+      "code": "STANDARD_FALLBACK",
+      "category": "STANDARD",
+      "priority": 100,
+      "condition": { "operator": "AND", "conditions": [] },
+      "actions": [
+        { "actionType": "SET_PRIORITY", "parameters": { "priority": "STANDARD" } },
+        { "actionType": "SET_BOOKING_ELIGIBILITY", "parameters": { "bookingEligibility": "ALLOWED" } },
+        { "actionType": "ADD_RECOMMENDATION", "parameters": { "code": "STANDARD_OK", "audience": "PATIENT", "messageTemplateCode": "PROCEED_TO_STANDARD_CONSULTATION" } }
+      ]
+    }
+  ],
+  "defaultPriority": "STANDARD",
+  "defaultBookingEligibility": "ALLOWED"
+}
+
+###
+
+@versionId = 11111111-1111-1111-1111-111111111111
+
+# Copy a real patient user id from an existing account (e.g. the patient
+# section of screening-evaluation-self-service.http's "Get my own profile"
+# request), or from any registration response.
+@patientId = PASTE_PATIENT_USER_ID_HERE
+# Copy a real provider id (not a user id) from providers-self-service.http's
+# "Get own provider profile" request — only needed for the emergency
+# example below, which requests provider review.
+@providerId = PASTE_PROVIDER_ID_HERE
+
+
+###############################################################################
+# Response-submission simulation (Agent 2 stand-in — the real
+# ScreeningResponseSubmitted event publisher doesn't exist yet)
+###############################################################################
+
+### Simulate a standard (non-emergency) response submission
+# @name simulateStandard
+POST {{apiPrefix}}/back-office/screening-evaluations/simulate-response-submitted
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "eventId": "22222222-2222-2222-2222-222222222221",
+  "responseSnapshotId": "33333333-3333-3333-3333-333333333331",
+  "templateVersionId": "{{versionId}}",
+  "patientId": "{{patientId}}",
+  "answers": { "severeChestPain": false }
+}
+
+###
+
+### Simulate an emergency response submission (requires providerId to
+### also create a provider review row)
+# @name simulateEmergency
+POST {{apiPrefix}}/back-office/screening-evaluations/simulate-response-submitted
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "eventId": "22222222-2222-2222-2222-222222222222",
+  "responseSnapshotId": "33333333-3333-3333-3333-333333333332",
+  "templateVersionId": "{{versionId}}",
+  "patientId": "{{patientId}}",
+  "providerId": "{{providerId}}",
+  "answers": { "severeChestPain": true }
+}
+
+###
+
+@evaluationId = {{simulateEmergency.response.body.$.data.evaluationId}}
+
+### Simulate a submission whose definition checksum no longer matches
+### (fail-safe path — resolves to FAILED, never a low-risk default)
+POST {{apiPrefix}}/back-office/screening-evaluations/simulate-response-submitted
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "eventId": "22222222-2222-2222-2222-222222222223",
+  "responseSnapshotId": "33333333-3333-3333-3333-333333333333",
+  "templateVersionId": "{{versionId}}",
+  "patientId": "{{patientId}}",
+  "answers": { "severeChestPain": false },
+  "expectedDefinitionChecksum": "checksum-stale"
+}
+
+
+###############################################################################
+# Search and detail
+###############################################################################
+
+### Search screening evaluations
+GET {{apiPrefix}}/back-office/screening-evaluations?priority=EMERGENCY&status=COMPLETED&page=0&size=20
+Authorization: Bearer {{accessToken}}
+
+### Get full evaluation detail (scores, rule matches, flags, recommendations)
+GET {{apiPrefix}}/back-office/screening-evaluations/{{evaluationId}}
+Authorization: Bearer {{accessToken}}
+
+
+###############################################################################
+# Retry / administrative escalation
+###############################################################################
+
+### Retry a FAILED/REQUIRES_MANUAL_REVIEW evaluation — creates a brand new
+### evaluation record and marks the old one SUPERSEDED, never overwrites
+### it in place. Paste in the evaluationId from the checksum-mismatch
+### simulation above.
+POST {{apiPrefix}}/back-office/screening-evaluations/PASTE_FAILED_EVALUATION_ID_HERE/retry
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{}
+
+### Administrative escalation — audit-only entry, no clinical change
+### (any back-office role may do this)
+POST {{apiPrefix}}/back-office/screening-evaluations/{{evaluationId}}/escalate
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "comments": "Flagging for team awareness."
+}
+
+### Administrative escalation with a clinical override — requires
+### SCREENING_PRIORITY_OVERRIDE (only BACK_OFFICE_APPROVER/PLATFORM_ADMIN
+### hold this by default); a BACK_OFFICE_REVIEWER account gets
+### SCREENING_ESCALATION_NOT_CLINICAL here.
+POST {{apiPrefix}}/back-office/screening-evaluations/{{evaluationId}}/escalate
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "comments": "Clinical review confirms this should remain URGENT rather than EMERGENCY.",
+  "overridePriority": "URGENT"
+}

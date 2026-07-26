@@ -8,6 +8,22 @@ rather than importing Providers' repositories or ORM models directly.
 
 `get_provider_timezone` is the one method here without a direct backing
 column — see its own docstring.
+
+`speciality_repo`/`get_speciality`/`list_specialities` were added
+additively (optional constructor parameter, default `None`, so every
+existing call site keeps working unmodified) for the Screening
+Definitions module (agent-1 spec section 7.1's `applicableSpecialityIds`
+reference-data validation) — the same "small additive method on the
+Providers side" precedent Appointments itself established when this file
+was first created.
+
+`ProviderSummary.user_id` was added the same additive way for the
+Consultation module: `consultation_participants` needs the provider's
+Identity `user_id` (not just their `providers.id`) to authorise the
+assigned provider as a participant the same way it authorises a patient
+(`ParticipantRepository.get_for_user` matches on `identity_user_id` for
+both). Existing callers that only read the previously-defined fields are
+unaffected.
 """
 
 from __future__ import annotations
@@ -15,12 +31,18 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from app.modules.providers.domain.repositories import LocationRepository, ProviderRepository, ServiceRepository
+from app.modules.providers.domain.repositories import (
+    LocationRepository,
+    ProviderRepository,
+    ServiceRepository,
+    SpecialityRepository,
+)
 
 
 @dataclass(slots=True)
 class ProviderSummary:
     id: uuid.UUID
+    user_id: uuid.UUID
     provider_type: str
     display_name: str | None
     profile_status: str
@@ -55,6 +77,15 @@ class LocationSummary:
     active: bool
 
 
+@dataclass(slots=True)
+class SpecialitySummary:
+    id: uuid.UUID
+    code: str
+    name: str
+    provider_type: str
+    active: bool
+
+
 # Last-resort fallback only (spec section 7: "must not be hard-coded for
 # all providers") — see `get_provider_timezone`.
 _DEFAULT_TIMEZONE = "Africa/Maputo"
@@ -67,11 +98,16 @@ _COUNTRY_TIMEZONES: dict[str, str] = {
 
 class ProviderQueryService:
     def __init__(
-        self, provider_repo: ProviderRepository, service_repo: ServiceRepository, location_repo: LocationRepository
+        self,
+        provider_repo: ProviderRepository,
+        service_repo: ServiceRepository,
+        location_repo: LocationRepository,
+        speciality_repo: SpecialityRepository | None = None,
     ) -> None:
         self._providers = provider_repo
         self._services = service_repo
         self._locations = location_repo
+        self._specialities = speciality_repo
 
     async def get_provider_by_user_id(self, user_id: uuid.UUID) -> ProviderSummary | None:
         provider = await self._providers.get_by_user_id(user_id)
@@ -79,6 +115,7 @@ class ProviderQueryService:
             return None
         return ProviderSummary(
             id=provider.id,
+            user_id=provider.user_id,
             provider_type=provider.provider_type,
             display_name=provider.display_name,
             profile_status=provider.profile_status,
@@ -93,6 +130,7 @@ class ProviderQueryService:
             return None
         return ProviderSummary(
             id=provider.id,
+            user_id=provider.user_id,
             provider_type=provider.provider_type,
             display_name=provider.display_name,
             profile_status=provider.profile_status,
@@ -163,3 +201,29 @@ class ProviderQueryService:
         if primary is not None and primary.country_code:
             return _COUNTRY_TIMEZONES.get(primary.country_code, _DEFAULT_TIMEZONE)
         return _DEFAULT_TIMEZONE
+
+    async def get_speciality(self, speciality_id: uuid.UUID) -> SpecialitySummary | None:
+        if self._specialities is None:
+            return None
+        speciality = await self._specialities.get_reference_by_id(speciality_id)
+        if speciality is None:
+            return None
+        return SpecialitySummary(
+            id=speciality.id,
+            code=speciality.code,
+            name=speciality.name,
+            provider_type=speciality.provider_type,
+            active=speciality.active,
+        )
+
+    async def list_specialities(self, speciality_ids: list[uuid.UUID]) -> list[SpecialitySummary]:
+        """Resolves each id independently rather than requiring a bulk
+        repository method — callers pass small, author-curated lists
+        (a template's `applicableSpecialityIds`), not paginated results.
+        """
+        results: list[SpecialitySummary] = []
+        for speciality_id in speciality_ids:
+            summary = await self.get_speciality(speciality_id)
+            if summary is not None:
+                results.append(summary)
+        return results

@@ -3,7 +3,13 @@
 
 from __future__ import annotations
 
-from tests.conftest import PROVIDER_SELF_PERMISSIONS, auth_header, make_provider, make_user_with_role, token_for
+from tests.conftest import (
+    PROVIDER_SELF_PERMISSIONS,
+    auth_header,
+    make_provider,
+    make_user_with_role,
+    token_for,
+)
 
 
 async def _provider_headers(session_factory, **provider_kwargs):

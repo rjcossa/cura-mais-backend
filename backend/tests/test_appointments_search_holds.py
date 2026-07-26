@@ -94,7 +94,11 @@ async def test_concurrent_holds_on_last_capacity_only_one_succeeds(session_facto
     of capacity must not both succeed.
     """
     from app.modules.appointments.application.slot_hold_service import SlotHoldService
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyHoldRepository, SqlAlchemyOutboxRepository, SqlAlchemySlotRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyHoldRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemySlotRepository,
+    )
 
     provider = await make_bookable_provider(session_factory)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)
@@ -166,7 +170,11 @@ async def test_release_hold_by_non_owner_rejected(client, session_factory):
 
 async def test_expire_hold_releases_capacity(session_factory):
     from app.modules.appointments.application.slot_hold_service import SlotHoldService
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyHoldRepository, SqlAlchemyOutboxRepository, SqlAlchemySlotRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyHoldRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemySlotRepository,
+    )
 
     provider = await make_bookable_provider(session_factory)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)

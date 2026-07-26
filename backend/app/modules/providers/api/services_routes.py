@@ -10,7 +10,13 @@ from fastapi import APIRouter, Depends, Query
 from app.core.envelope import ErrorEnvelope, success
 from app.core.exceptions import PermissionDeniedError
 from app.modules.identity.domain.enums import PermissionCode
-from app.modules.providers.api.deps import CurrentAuth, DbSession, flush_and_refresh, get_profile_service, get_service_offering_service
+from app.modules.providers.api.deps import (
+    CurrentAuth,
+    DbSession,
+    flush_and_refresh,
+    get_profile_service,
+    get_service_offering_service,
+)
 from app.modules.providers.application.profile_service import ProfileService
 from app.modules.providers.application.schemas import CreateServiceRequest, ServiceOut, UpdateServiceRequest
 from app.modules.providers.application.service_offering_service import ServiceOfferingService

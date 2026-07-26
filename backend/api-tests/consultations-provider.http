@@ -1,0 +1,635 @@
+### Consultations — Provider
+### Encounter lifecycle, clinical notes (draft/sign/amend), diagnoses,
+### observations, provider-side attachments, prescription/referral/
+### emergency orchestration, participant invitation, and recording.
+### See ../README (api-tests) for setup notes and
+### consultations-self-service.http's own header for the provider
+### bootstrap caveat (create_user --create-provider, then
+### profile_status=ACTIVE/verification_status=VERIFIED).
+###
+### Several actions here require MFA (spec 29.1: note signing, recording
+### start, participant invitation) — Section 0 below enrols/confirms TOTP
+### and completes an MFA-verified login, same flow as auth.http's own MFA
+### section.
+###
+### `expectedVersion`/`expectedConsultationVersion` fields use SQLAlchemy's
+### `version_id_col` — it bumps on *any* change to the `consultations` row,
+### including ones this file makes indirectly (e.g. saving a note draft
+### also touches `documentation_status`). Re-fetch the consultation before
+### each version-checked call rather than assuming the version from a
+### previous step still matches — this file does that explicitly below.
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@doctorEmail = doctor.consult.test2@example.com
+@doctorPassword = SuperSecret123!
+@patientEmail = ana.consult.test2@example.com
+@patientPassword = SuperSecret123!
+
+### Log in as the provider
+# @name providerLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{doctorEmail}}",
+  "password": "{{doctorPassword}}"
+}
+
+###
+
+@providerToken = {{providerLogin.response.body.$.data.accessToken}}
+
+### Log in as the patient
+# @name patientLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+###
+
+@patientToken = {{patientLogin.response.body.$.data.accessToken}}
+
+### Patient user id
+# @name patientMe
+GET {{apiPrefix}}/users/me
+Authorization: Bearer {{patientToken}}
+
+###
+
+@patientId = {{patientMe.response.body.$.data.id}}
+
+### Provider id (providers.id)
+# @name providerMe
+GET {{apiPrefix}}/providers/me
+Authorization: Bearer {{providerToken}}
+
+###
+
+@providerId = {{providerMe.response.body.$.data.id}}
+
+
+###############################################################################
+# 0. MFA enrolment for the provider (spec 29.1)
+###############################################################################
+
+### Start authenticator-app (TOTP) enrolment
+# @name mfaEnrol
+POST {{apiPrefix}}/auth/mfa/authenticator/enrol
+Authorization: Bearer {{providerToken}}
+
+###
+
+@enrolmentId = {{mfaEnrol.response.body.$.data.enrolmentId}}
+@totpSecret = {{mfaEnrol.response.body.$.data.secret}}
+
+### Confirm enrolment — compute the code first:
+###   python3 -c "import pyotp; print(pyotp.TOTP('{{totpSecret}}').now())"
+POST {{apiPrefix}}/auth/mfa/authenticator/confirm
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "enrolmentId": "{{enrolmentId}}",
+  "code": "REPLACE_WITH_TOTP_CODE"
+}
+
+### Re-login — MFA-enabled accounts get a challengeId instead of a token
+# @name providerLoginChallenge
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{doctorEmail}}",
+  "password": "{{doctorPassword}}"
+}
+
+###
+
+@challengeId = {{providerLoginChallenge.response.body.$.data.challengeId}}
+
+### Verify the MFA challenge to get an mfaVerified=true token
+# @name mfaVerify
+POST {{apiPrefix}}/auth/mfa/verify
+Content-Type: application/json
+
+{
+  "challengeId": "{{challengeId}}",
+  "method": "AUTHENTICATOR",
+  "code": "REPLACE_WITH_TOTP_CODE"
+}
+
+###
+
+@providerMfaToken = {{mfaVerify.response.body.$.data.accessToken}}
+
+
+###############################################################################
+# 1. One-time setup: pro-bono service, availability, booking to CONFIRMED
+###############################################################################
+
+### Create a pro-bono VIDEO service
+# @name createService
+POST {{apiPrefix}}/providers/me/services
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "serviceCode": "CONSULT_PROVIDER_TEST",
+  "name": "Consultation Module Provider Test Service",
+  "durationMinutes": 30,
+  "proBono": true,
+  "deliveryModes": ["VIDEO"],
+  "status": "ACTIVE"
+}
+
+###
+
+@serviceId = {{createService.response.body.$.data.id}}
+
+### Create a weekly availability rule
+# @name createRule
+POST {{apiPrefix}}/appointments/provider/availability-rules
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "serviceId": "{{serviceId}}",
+  "deliveryMode": "VIDEO",
+  "timezone": "Africa/Maputo",
+  "daysOfWeek": ["MONDAY", "WEDNESDAY", "FRIDAY"],
+  "localStartTime": "08:00:00",
+  "localEndTime": "12:00:00",
+  "effectiveFrom": "2026-08-01",
+  "slotDurationMinutes": 30,
+  "bufferAfterMinutes": 10,
+  "minimumBookingNoticeMinutes": 60,
+  "capacity": 1
+}
+
+### Search availability — adjust dateFrom/dateTo to a Mon/Wed/Fri after effectiveFrom
+# @name search
+GET {{apiPrefix}}/public/providers/{{providerId}}/availability?serviceId={{serviceId}}&dateFrom=2026-08-03&dateTo=2026-08-14&deliveryMode=VIDEO&timezone=Africa/Maputo
+
+###
+
+@slotId = {{search.response.body.$.data.slots[0].slotId}}
+
+### Hold + book (pro-bono → CONFIRMED immediately)
+# @name createHold
+POST {{apiPrefix}}/appointments/holds
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+Idempotency-Key: consult-provider-hold-{{$guid}}
+
+{
+  "slotId": "{{slotId}}",
+  "patientId": "{{patientId}}"
+}
+
+###
+
+@holdId = {{createHold.response.body.$.data.holdId}}
+@holdToken = {{createHold.response.body.$.data.holdToken}}
+
+# @name book
+POST {{apiPrefix}}/appointments
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+Idempotency-Key: consult-provider-book-{{$guid}}
+
+{
+  "holdId": "{{holdId}}",
+  "holdToken": "{{holdToken}}",
+  "patientId": "{{patientId}}",
+  "acceptCancellationPolicy": true
+}
+
+###
+
+@appointmentId = {{book.response.body.$.data.appointmentId}}
+
+### Resolve the consultation — wait ~2-3s after `book` first
+# @name getConsultationByAppointment
+GET {{apiPrefix}}/appointments/{{appointmentId}}/consultation
+Authorization: Bearer {{patientToken}}
+
+###
+
+@consultationId = {{getConsultationByAppointment.response.body.$.data.id}}
+
+### Patient grants both mandatory consents (required before `start` works)
+POST {{apiPrefix}}/consultations/{{consultationId}}/consents
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "consentType": "TELECONSULTATION",
+  "policyCode": "TELECONSULTATION_V1",
+  "policyVersion": "1.0",
+  "decision": "GRANTED",
+  "captureMethod": "WEB_CHECKBOX"
+}
+
+###
+
+POST {{apiPrefix}}/consultations/{{consultationId}}/consents
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "consentType": "CLINICAL_DATA_PROCESSING",
+  "policyCode": "CLINICAL_DATA_V1",
+  "policyVersion": "1.0",
+  "decision": "GRANTED",
+  "captureMethod": "WEB_CHECKBOX"
+}
+
+### Force provisioning to READY now instead of waiting for the scan window
+### (back-office; needs a BACK_OFFICE_APPROVER account — see
+### consultations-back-office.http). Skip if you're happy to wait for the
+### scheduled start time to approach naturally.
+# POST {{apiPrefix}}/back-office/consultations/{{consultationId}}/provisioning/retry
+# Authorization: Bearer PASTE_APPROVER_TOKEN_HERE
+
+### `start` also requires the patient participant to be PRESENT/
+### IN_WAITING_ROOM. That's normally driven by the join-access + real-time-
+### gateway flow; the direct lever is the trusted presence callback, which
+### needs the patient's own `consultation_participants.id` (not exposed by
+### any endpoint — no self-serve "list my participant record" exists yet).
+### Look it up once via psql/DB browser:
+###   SELECT id FROM consultation_participants WHERE consultation_id = '{{consultationId}}' AND participant_type = 'PATIENT';
+# @name presenceJoined
+POST {{apiPrefix}}/consultations/{{consultationId}}/presence/joined
+Content-Type: application/json
+X-Internal-Service-Token: CHANGE_ME_dev_only_internal_service_token
+
+{
+  "participantId": "PASTE_PATIENT_PARTICIPANT_ID_HERE",
+  "occurredAt": "2026-08-03T08:00:00Z",
+  "connection": { "deviceClass": "WEB", "quality": "GOOD" }
+}
+
+
+###############################################################################
+# 2. Encounter lifecycle (spec 14)
+###############################################################################
+
+### Re-fetch the current version before starting
+# @name beforeStart
+GET {{apiPrefix}}/consultations/{{consultationId}}
+Authorization: Bearer {{providerToken}}
+
+###
+
+@versionBeforeStart = {{beforeStart.response.body.$.data.version}}
+
+### Start the encounter
+# @name startEncounter
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/start
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+Idempotency-Key: consult-start-{{$guid}}
+
+{
+  "expectedVersion": {{versionBeforeStart}}
+}
+
+### Pause (re-fetch version first)
+# @name beforePause
+GET {{apiPrefix}}/consultations/{{consultationId}}
+Authorization: Bearer {{providerToken}}
+
+###
+
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/pause
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "reasonCode": "TECHNICAL_DIFFICULTY",
+  "comments": "Brief connection issue.",
+  "expectedVersion": {{beforePause.response.body.$.data.version}}
+}
+
+### Resume (re-fetch version first)
+# @name beforeResume
+GET {{apiPrefix}}/consultations/{{consultationId}}
+Authorization: Bearer {{providerToken}}
+
+###
+
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/resume
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "expectedVersion": {{beforeResume.response.body.$.data.version}}
+}
+
+
+###############################################################################
+# 3. Clinical notes (spec 16) — MFA required for sign/amend
+###############################################################################
+
+### Save a draft (first save: expectedNoteVersion is 0)
+# @name saveNoteDraft
+PUT {{apiPrefix}}/provider/consultations/{{consultationId}}/note
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "expectedNoteVersion": 0,
+  "content": {
+    "chiefComplaint": "Persistent cough",
+    "historyOfPresentIllness": "Cough for five days, no fever.",
+    "assessment": "Likely uncomplicated upper respiratory infection.",
+    "plan": "Supportive care and safety-net advice.",
+    "followUp": "Review if symptoms persist beyond seven days.",
+    "patientInstructions": "Seek urgent care for difficulty breathing."
+  }
+}
+
+### List note versions
+GET {{apiPrefix}}/provider/consultations/{{consultationId}}/note/versions
+Authorization: Bearer {{providerToken}}
+
+### Sign the current version (needs the MFA-verified token + current consultation version)
+# @name beforeSign
+GET {{apiPrefix}}/consultations/{{consultationId}}
+Authorization: Bearer {{providerToken}}
+
+###
+
+# @name signNote
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/note/sign
+Content-Type: application/json
+Authorization: Bearer {{providerMfaToken}}
+
+{
+  "noteVersion": 1,
+  "attestation": "I confirm this note accurately represents the consultation.",
+  "recentAuthenticationReference": "reauth-{{$guid}}",
+  "expectedConsultationVersion": {{beforeSign.response.body.$.data.version}}
+}
+
+### Read the patient-visible summary now that a signed note exists
+GET {{apiPrefix}}/consultations/{{consultationId}}/summary
+Authorization: Bearer {{patientToken}}
+
+### Amend the signed note (also MFA)
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/note/amendments
+Content-Type: application/json
+Authorization: Bearer {{providerMfaToken}}
+
+{
+  "baseSignedVersion": 1,
+  "amendmentReasonCode": "CLARIFICATION",
+  "amendmentReason": "Added a missing detail after re-review.",
+  "content": {
+    "chiefComplaint": "Persistent cough",
+    "historyOfPresentIllness": "Cough for five days, no fever.",
+    "assessment": "Likely uncomplicated upper respiratory infection.",
+    "plan": "Supportive care, safety-net advice, and antibiotics considered if worsening.",
+    "followUp": "Review if symptoms persist beyond seven days.",
+    "patientInstructions": "Seek urgent care for difficulty breathing."
+  },
+  "recentAuthenticationReference": "reauth-{{$guid}}"
+}
+
+
+###############################################################################
+# 4. Diagnoses and observations (spec 17)
+###############################################################################
+
+### Add a diagnosis
+# @name addDiagnosis
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/diagnoses
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "diagnosisType": "WORKING",
+  "codingSystem": "ICD-10",
+  "code": "J06.9",
+  "display": "Acute upper respiratory infection, unspecified",
+  "rank": 1,
+  "patientVisible": true
+}
+
+###
+
+@diagnosisId = {{addDiagnosis.response.body.$.data.id}}
+
+### List diagnoses
+GET {{apiPrefix}}/provider/consultations/{{consultationId}}/diagnoses
+Authorization: Bearer {{providerToken}}
+
+### Update the diagnosis. Its own `version` is 1 right after creation (this
+### module's SQLAlchemy `version_id_col`s start at 1 post-insert, not 0) —
+### read it from the add response rather than assuming.
+PATCH {{apiPrefix}}/provider/consultations/{{consultationId}}/diagnoses/{{diagnosisId}}
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "expectedVersion": {{addDiagnosis.response.body.$.data.version}},
+  "display": "Acute upper respiratory infection, unspecified — improving"
+}
+
+### Add an observation
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/observations
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "display": "Body temperature",
+  "valueType": "NUMERIC",
+  "numericValue": 36.8,
+  "unitCode": "Cel",
+  "source": "PROVIDER_OBSERVED",
+  "measuredAt": "2026-08-03T08:10:00Z"
+}
+
+### List observations
+GET {{apiPrefix}}/provider/consultations/{{consultationId}}/observations
+Authorization: Bearer {{providerToken}}
+
+
+###############################################################################
+# 5. Provider-side attachments (spec 18)
+###############################################################################
+
+### Upload a provider-only document
+# @name providerAttachmentUpload
+POST {{apiPrefix}}/consultations/{{consultationId}}/attachments/upload-request
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "attachmentType": "PROVIDER_SHARED_DOCUMENT",
+  "fileName": "visit-summary.pdf",
+  "mimeType": "application/pdf",
+  "fileSize": 102400,
+  "intendedVisibility": "PROVIDER_ONLY"
+}
+
+###
+
+@providerAttachmentId = {{providerAttachmentUpload.response.body.$.data.attachmentId}}
+
+### Confirm it
+POST {{apiPrefix}}/consultations/{{consultationId}}/attachments/{{providerAttachmentId}}/confirm
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "checksum": "sha256:1234567890abcdef",
+  "includeInMedicalRecord": false
+}
+
+
+###############################################################################
+# 6. Prescription, referral, follow-up, emergency escalation (spec 19)
+###############################################################################
+
+### Request a prescription (DOCTOR only — NUTRITIONIST providers get
+### CONSULTATION_PROVIDER_NOT_AUTHORISED here, spec 19.1)
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/prescription-requests
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+Idempotency-Key: presc-{{$guid}}
+
+{
+  "medicationLines": [
+    { "medicationName": "Ibuprofen", "dosage": "400mg", "frequency": "Every 8 hours", "duration": "5 days" }
+  ],
+  "clinicalJustification": "Symptomatic relief."
+}
+
+### Request a referral
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/referral-requests
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+Idempotency-Key: ref-{{$guid}}
+
+{
+  "targetSpeciality": "PULMONOLOGY",
+  "urgency": "ROUTINE",
+  "reason": "Persistent cough beyond expected recovery window."
+}
+
+### Declare an emergency escalation
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/emergency-escalations
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+Idempotency-Key: emerg-{{$guid}}
+
+{
+  "reasonCode": "RESPIRATORY_DISTRESS",
+  "severity": "CRITICAL",
+  "patientAdvisedToContactEmergencyServices": true,
+  "comments": "Patient advised to seek immediate in-person emergency care."
+}
+
+
+###############################################################################
+# 7. Participant invitation (spec 10.3 — MFA required)
+###############################################################################
+
+### Invite an interpreter — identityUserId/subjectReferenceId must be a
+### real, already-registered user's id (register one via auth.http first)
+# @name inviteInterpreter
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/participants/invitations
+Content-Type: application/json
+Authorization: Bearer {{providerMfaToken}}
+
+{
+  "participantType": "INTERPRETER",
+  "identityUserId": "PASTE_A_REGISTERED_USER_ID_HERE",
+  "subjectReferenceId": "PASTE_A_REGISTERED_USER_ID_HERE",
+  "allowedCapabilities": ["AUDIO", "CHAT"],
+  "reason": "Patient requested Portuguese interpretation."
+}
+
+###
+
+@interpreterParticipantId = {{inviteInterpreter.response.body.$.data.id}}
+
+### Revoke the invitation
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/participants/{{interpreterParticipantId}}/revoke
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+
+{
+  "reason": "No longer needed."
+}
+
+
+###############################################################################
+# 8. Recording (spec 20 — MFA required to start)
+###############################################################################
+
+### Recording is disabled by default (`recording_permitted` starts `false`
+### and nothing in this codebase sets it `true` yet — no jurisdiction/
+### organisation policy source exists for any module). Flip it directly in
+### the DB to exercise this locally:
+###   UPDATE consultations SET recording_permitted = true WHERE id = '{{consultationId}}';
+### The patient must also grant CONSULTATION_RECORDING consent first:
+POST {{apiPrefix}}/consultations/{{consultationId}}/consents
+Content-Type: application/json
+Authorization: Bearer {{patientToken}}
+
+{
+  "consentType": "CONSULTATION_RECORDING",
+  "policyCode": "RECORDING_V1",
+  "policyVersion": "1.0",
+  "decision": "GRANTED",
+  "captureMethod": "WEB_CHECKBOX"
+}
+
+### Start recording
+# @name startRecording
+POST {{apiPrefix}}/consultations/{{consultationId}}/recording/start
+Authorization: Bearer {{providerMfaToken}}
+
+###
+
+@recordingId = {{startRecording.response.body.$.data.id}}
+
+### Stop recording
+POST {{apiPrefix}}/consultations/{{consultationId}}/recording/stop
+Authorization: Bearer {{providerToken}}
+
+
+###############################################################################
+# 9. Complete the encounter (spec 14.4)
+###############################################################################
+
+### Re-fetch version, then complete with the operational outcome
+# @name beforeComplete
+GET {{apiPrefix}}/consultations/{{consultationId}}
+Authorization: Bearer {{providerToken}}
+
+###
+
+POST {{apiPrefix}}/provider/consultations/{{consultationId}}/complete
+Content-Type: application/json
+Authorization: Bearer {{providerToken}}
+Idempotency-Key: complete-{{$guid}}
+
+{
+  "expectedVersion": {{beforeComplete.response.body.$.data.version}},
+  "disposition": "SELF_CARE",
+  "followUp": { "recommended": true, "targetDate": "2026-08-10" },
+  "patientInstructions": "Rest, fluids, and seek care if symptoms worsen.",
+  "prescriptionRequested": true,
+  "referralRequested": true,
+  "testsRequested": false,
+  "emergencyEscalation": false
+}

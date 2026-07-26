@@ -30,6 +30,8 @@ os.environ.setdefault(
 )
 os.environ.setdefault("TOKEN_HASH_PEPPER", "test-only-token-hash-pepper-not-for-production")
 os.environ.setdefault("MFA_ENCRYPTION_KEY", "5XrovQS2SxdhwLPOrPktJLWiq1UTCSxrhDmUof5aj4Q=")
+os.environ.setdefault("CONSULTATION_CONTENT_ENCRYPTION_KEY", "5XrovQS2SxdhwLPOrPktJLWiq1UTCSxrhDmUof5aj4Q=")
+os.environ.setdefault("INTERNAL_SERVICE_TOKEN", "test-only-internal-service-token-not-for-production")
 os.environ.setdefault("ENVIRONMENT", "test")
 os.environ.setdefault("FRONTEND_BASE_URL", "http://localhost:3000")
 
@@ -181,7 +183,7 @@ async def make_user_with_role(session_factory, role_code: str, *, email: str | N
         return user.id
 
 
-async def token_for(user_id, roles: list[str], permissions: list[str]) -> str:
+async def token_for(user_id, roles: list[str], permissions: list[str], *, mfa_verified: bool = False) -> str:
     from app.core.config import get_settings
     from app.modules.identity.application.tokens import AccessTokenCodec
 
@@ -193,7 +195,7 @@ async def token_for(user_id, roles: list[str], permissions: list[str]) -> str:
         permissions=permissions,
         email_verified=True,
         mobile_verified=True,
-        mfa_verified=False,
+        mfa_verified=mfa_verified,
         token_version=1,
     )
     return token
@@ -331,6 +333,57 @@ APPOINTMENT_BACKOFFICE_PERMISSIONS = [
     "PROVIDER_TIME_BLOCK",
     "APPOINTMENT_AUDIT_READ",
 ]
+
+# --- Screening evaluation test helpers ---------------------------------------
+
+SCREENING_PATIENT_PERMISSIONS = [
+    "SCREENING_RESULT_READ_SELF",
+    "SCREENING_EMERGENCY_ACKNOWLEDGE_SELF",
+]
+SCREENING_PROVIDER_PERMISSIONS = [
+    "SCREENING_REVIEW_QUEUE_READ_SELF",
+    "SCREENING_REVIEW_READ_SELF",
+    "SCREENING_REVIEW_START_SELF",
+    "SCREENING_REVIEW_COMPLETE_SELF",
+]
+SCREENING_PROVIDER_ELEVATED_PERMISSIONS = SCREENING_PROVIDER_PERMISSIONS + ["SCREENING_PRIORITY_OVERRIDE"]
+SCREENING_BACKOFFICE_PERMISSIONS = [
+    "SCREENING_EVALUATION_SEARCH",
+    "SCREENING_EVALUATION_RETRY",
+    "SCREENING_EVALUATION_AUDIT_READ",
+    "SCREENING_REVIEW_REASSIGN",
+]
+SCREENING_BACKOFFICE_ELEVATED_PERMISSIONS = SCREENING_BACKOFFICE_PERMISSIONS + ["SCREENING_PRIORITY_OVERRIDE"]
+
+
+def make_simple_screening_definition(
+    *,
+    version_id=None,
+    checksum: str = "checksum-v1",
+    engine_version: str = "1.0.0",
+    rules=None,
+    scoring_dimensions=None,
+    default_priority: str = "STANDARD",
+    default_booking_eligibility: str = "ALLOWED",
+):
+    """Test helper: builds an `EvaluationDefinition` (the Agent 1 mock's
+    data contract) directly as domain dataclasses rather than round-
+    tripping through the `POST .../definitions` HTTP endpoint — quicker
+    for unit/service-level tests that don't need to exercise the API layer.
+    """
+    import uuid as _uuid
+
+    from app.modules.screening.domain.definitions import EvaluationDefinition
+
+    return EvaluationDefinition(
+        version_id=version_id or _uuid.uuid4(),
+        checksum=checksum,
+        engine_version=engine_version,
+        scoring_dimensions=tuple(scoring_dimensions or ()),
+        rules=tuple(rules or ()),
+        default_priority=default_priority,
+        default_booking_eligibility=default_booking_eligibility,
+    )
 
 
 class BookableProvider:
@@ -473,8 +526,12 @@ async def create_hold_via_service(session_factory, slot_id, booking_user_id, pat
     import datetime as _dt
 
     from app.core.config import get_settings
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyHoldRepository, SqlAlchemyOutboxRepository, SqlAlchemySlotRepository
     from app.modules.appointments.application.slot_hold_service import SlotHoldService
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyHoldRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemySlotRepository,
+    )
 
     async with session_factory() as session:
         service = SlotHoldService(SqlAlchemyHoldRepository(session), SqlAlchemySlotRepository(session), SqlAlchemyOutboxRepository(session), get_settings())
@@ -556,3 +613,485 @@ async def create_complete_doctor_application(client, applicant_token: str) -> di
     await fill_doctor_application_sections(client, headers)
     await upload_doctor_documents(client, headers)
     return r.json()["data"]
+
+
+# --- Screening Runtime (agent-2) test helpers -------------------------------
+
+SCREENING_RUNTIME_PATIENT_PERMISSIONS = [
+    "SCREENING_ASSIGNMENT_READ_SELF",
+    "SCREENING_SESSION_START_SELF",
+    "SCREENING_SESSION_READ_SELF",
+    "SCREENING_ANSWER_WRITE_SELF",
+    "SCREENING_FILE_UPLOAD_SELF",
+    "SCREENING_SESSION_SUBMIT_SELF",
+]
+SCREENING_RUNTIME_INTERNAL_PERMISSIONS = [
+    "SCREENING_ASSIGNMENT_CREATE",
+    "SCREENING_ASSIGNMENT_CANCEL",
+    "SCREENING_RESPONSE_SNAPSHOT_READ_CLINICAL",
+]
+
+
+def register_test_screening_definition(
+    *,
+    version_id=None,
+    template_code: str = "TEST_SCREENING",
+    questions=None,
+    visibility_rules=None,
+    checksum: str = "test-checksum-v1",
+    default_language: str = "en",
+    emergency_disclaimer=None,
+):
+    """Registers a `PublishedDefinition` into the in-memory Agent 1 mock
+    (`app.shared.screening_definitions.port`) for a test — same "build
+    fixtures directly against the mock's own dataclasses" shortcut this
+    file's own `make_simple_screening_definition` already uses for Agent
+    3's separate mock. Returns the `PublishedDefinition`.
+
+    Default shape (unless `questions`/`visibility_rules` are overridden):
+    one section ("MAIN") with a required YES_NO ("HAS_SYMPTOM"), a
+    required SINGLE_CHOICE ("SEVERITY", options MILD/SEVERE), and a
+    required SHORT_TEXT follow-up ("DETAILS") only visible once
+    HAS_SYMPTOM is answered `true`.
+    """
+    import uuid as _uuid
+
+    from app.shared.screening_definitions.port import (
+        PublishedDefinition,
+        PublishedOption,
+        PublishedQuestion,
+        PublishedSection,
+        VisibilityCondition,
+        VisibilityRule,
+        get_screening_definition_adapter,
+    )
+
+    version_id = version_id or _uuid.uuid4()
+
+    if questions is None:
+        questions = [
+            PublishedQuestion(
+                id=_uuid.uuid4(), code="HAS_SYMPTOM", question_type="YES_NO", section_code="MAIN",
+                prompt={"en": "Do you have the symptom?"}, required=True, display_order=1,
+            ),
+            PublishedQuestion(
+                id=_uuid.uuid4(), code="SEVERITY", question_type="SINGLE_CHOICE", section_code="MAIN",
+                prompt={"en": "How severe?"}, required=True, display_order=2,
+                options=[
+                    PublishedOption(value_code="MILD", label={"en": "Mild"}, display_order=1),
+                    PublishedOption(value_code="SEVERE", label={"en": "Severe"}, display_order=2),
+                ],
+            ),
+            PublishedQuestion(
+                id=_uuid.uuid4(), code="DETAILS", question_type="SHORT_TEXT", section_code="MAIN",
+                prompt={"en": "Provide details"}, required=True, display_order=3,
+            ),
+        ]
+    if visibility_rules is None:
+        visibility_rules = [
+            VisibilityRule(
+                target_type="QUESTION", target_code="DETAILS", operator="AND",
+                conditions=[VisibilityCondition(source_question_code="HAS_SYMPTOM", comparison="EQUALS", value=True)],
+            ),
+        ]
+
+    definition = PublishedDefinition(
+        template_id=_uuid.uuid4(), version_id=version_id, version_number=1, template_code=template_code,
+        name="Test Screening", default_language=default_language, checksum=checksum,
+        sections=[PublishedSection(code="MAIN", title={"en": "Main"}, display_order=1)],
+        questions=questions, visibility_rules=visibility_rules, emergency_disclaimer=emergency_disclaimer,
+    )
+    get_screening_definition_adapter().register_definition(definition)
+    return definition
+
+
+async def make_screening_assignment(
+    session_factory,
+    *,
+    patient_id,
+    template_version_id,
+    source_type: str = "PATIENT_SELF_SERVICE",
+    source_reference_id=None,
+    required: bool = True,
+    due_at=None,
+    maximum_attempts: int = 1,
+    completion_policy: str = "OPTIONAL",
+    created_by=None,
+):
+    """Test helper: creates a `screening_assignments` row directly,
+    mirroring `make_availability_rule`'s shortcut for Appointments — for
+    tests that need an assignment to already exist without driving the
+    internal HTTP endpoint.
+    """
+    from app.modules.screening_runtime.domain.models import ScreeningAssignment
+
+    async with session_factory() as session:
+        assignment = ScreeningAssignment(
+            template_version_id=template_version_id, patient_id=patient_id, source_type=source_type,
+            source_reference_id=source_reference_id, required=required, completion_policy=completion_policy,
+            due_at=due_at, maximum_attempts=maximum_attempts, created_by=created_by or patient_id,
+        )
+        session.add(assignment)
+        await session.commit()
+        return assignment.id
+
+
+async def start_test_screening_session(client, headers: dict, assignment_id, *, locale: str = "en") -> tuple[str, int]:
+    """Test helper: starts a session via the real HTTP endpoint and
+    returns `(sessionId, version)` — `version` already reflects the
+    internal visibility/progress sync `start_session` performs on the
+    freshly-created row (spec 24.2's "initialise section runtime state"),
+    so callers must not assume a fresh session always starts at version 0.
+    """
+    r = await client.post(
+        f"/api/v1/screenings/assignments/{assignment_id}/sessions",
+        json={"respondentType": "PATIENT", "locale": locale, "acceptEmergencyDisclaimer": True},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    data = r.json()["data"]
+    return data["sessionId"], data["version"]
+
+
+# --- Screening Definitions (agent-1) test helpers ---------------------------
+
+SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS = [
+    "SCREENING_TEMPLATE_CREATE_SELF",
+    "SCREENING_TEMPLATE_READ_SELF",
+    "SCREENING_TEMPLATE_UPDATE_SELF",
+    "SCREENING_TEMPLATE_SUBMIT_SELF",
+]
+SCREENING_DEFINITIONS_REVIEWER_PERMISSIONS = [
+    "SCREENING_TEMPLATE_CREATE_PLATFORM",
+    "SCREENING_TEMPLATE_UPDATE_PLATFORM",
+    "SCREENING_TEMPLATE_REVIEW",
+]
+SCREENING_DEFINITIONS_APPROVER_PERMISSIONS = SCREENING_DEFINITIONS_REVIEWER_PERMISSIONS + [
+    "SCREENING_TEMPLATE_APPROVE",
+    "SCREENING_TEMPLATE_PUBLISH",
+    "SCREENING_TEMPLATE_RETIRE",
+]
+
+
+async def make_screening_template(
+    session_factory,
+    *,
+    actor_id,
+    code: str | None = None,
+    owner_type: str = "PLATFORM",
+    owner_provider_id=None,
+    requires_clinical_approval: bool = True,
+    template_type: str = "PRE_CONSULTATION",
+):
+    """Test helper: creates a `screening_templates` row plus its version 1
+    (DRAFT) directly, mirroring `make_provider`'s shortcut — for tests
+    that need a template/draft version to already exist without a
+    `POST /screening-definitions/templates` round trip every time. Returns
+    `(template_id, version_id)`.
+    """
+    import uuid as _uuid
+
+    from app.modules.screening_definitions.domain.models import ScreeningTemplate, ScreeningTemplateVersion
+
+    async with session_factory() as session:
+        template = ScreeningTemplate(
+            code=code or f"TEST_TEMPLATE_{_uuid.uuid4().hex[:8]}",
+            name="Test Screening Template",
+            template_type=template_type,
+            owner_type=owner_type,
+            owner_provider_id=owner_provider_id,
+            default_language="en",
+            supported_languages=["en"],
+            requires_clinical_approval=requires_clinical_approval,
+            created_by=actor_id,
+        )
+        session.add(template)
+        await session.flush()
+        version = ScreeningTemplateVersion(template_id=template.id, version_number=1, status="DRAFT", created_by=actor_id)
+        session.add(version)
+        await session.commit()
+        return template.id, version.id
+
+
+async def add_minimal_valid_content(session_factory, version_id, *, emergency: bool = False):
+    """Test helper: inserts the smallest content tree that passes
+    `domain.rule.full_validate_version` — one section with one required
+    YES_NO question — so lifecycle tests (submit/approve/publish) don't
+    each have to re-derive a full definition just to get past validation.
+    When `emergency=True`, also adds a well-formed EMERGENCY evaluation
+    rule (with the required acknowledgement action) and an emergency
+    disclaimer, so publish-time validation passes for that case too.
+    """
+    from app.modules.screening_definitions.domain.models import (
+        ScreeningEvaluationRule,
+        ScreeningQuestion,
+        ScreeningRuleAction,
+        ScreeningRuleCondition,
+        ScreeningSection,
+        ScreeningTemplateVersion,
+    )
+
+    async with session_factory() as session:
+        section = ScreeningSection(version_id=version_id, code="MAIN", title={"en": "Main"}, display_order=1)
+        session.add(section)
+        await session.flush()
+        question = ScreeningQuestion(
+            version_id=version_id, section_id=section.id, code="HAS_SYMPTOM", question_type="YES_NO",
+            prompt={"en": "Do you have the symptom?"}, required=True, display_order=1,
+        )
+        session.add(question)
+
+        if emergency:
+            version = await session.get(ScreeningTemplateVersion, version_id)
+            version.emergency_disclaimer_content = {"en": "This platform is not an emergency service."}
+            rule = ScreeningEvaluationRule(
+                version_id=version_id, code="EMERGENCY_RULE", name="Emergency rule", priority=1000,
+                rule_category="EMERGENCY", stop_processing_on_match=True,
+            )
+            session.add(rule)
+            await session.flush()
+            session.add(
+                ScreeningRuleCondition(
+                    rule_id=rule.id,
+                    condition_expression={
+                        "operator": "AND",
+                        "conditions": [{"source_type": "ANSWER", "source_code": "HAS_SYMPTOM", "comparison": "EQUALS", "value": True}],
+                    },
+                )
+            )
+            session.add(ScreeningRuleAction(rule_id=rule.id, action_type="REQUIRE_EMERGENCY_ACKNOWLEDGEMENT", configuration={}, display_order=0))
+
+        await session.commit()
+        return section.id, question.id
+
+
+# --- Consultations test helpers -----------------------------------------
+
+CONSULTATION_PATIENT_PERMISSIONS = [
+    "CONSULTATION_READ_SELF",
+    "CONSULTATION_CONSENT_MANAGE_SELF",
+    "CONSULTATION_JOIN_SELF",
+    "CONSULTATION_MESSAGE_SELF",
+    "CONSULTATION_ATTACHMENT_MANAGE_SELF",
+    "CONSULTATION_SUMMARY_READ_SELF",
+    "CONSULTATION_PARTICIPANT_ACCEPT_SELF",
+]
+CONSULTATION_PROVIDER_PERMISSIONS = [
+    "CONSULTATION_READ_ASSIGNED",
+    "CONSULTATION_JOIN_ASSIGNED",
+    "CONSULTATION_START_ASSIGNED",
+    "CONSULTATION_COMPLETE_ASSIGNED",
+    "CONSULTATION_MESSAGE_ASSIGNED",
+    "CONSULTATION_NOTE_READ_ASSIGNED",
+    "CONSULTATION_NOTE_WRITE_ASSIGNED",
+    "CONSULTATION_NOTE_SIGN_ASSIGNED",
+    "CONSULTATION_DIAGNOSIS_MANAGE_ASSIGNED",
+    "CONSULTATION_OBSERVATION_MANAGE_ASSIGNED",
+    "CONSULTATION_ATTACHMENT_MANAGE_ASSIGNED",
+    "CONSULTATION_PARTICIPANT_INVITE_ASSIGNED",
+    "CONSULTATION_RECORDING_MANAGE_ASSIGNED",
+    "CONSULTATION_PRESCRIPTION_REQUEST",
+    "CONSULTATION_REFERRAL_REQUEST",
+    "CONSULTATION_EMERGENCY_ESCALATE",
+]
+CONSULTATION_BACKOFFICE_PERMISSIONS = [
+    "CONSULTATION_SEARCH",
+    "CONSULTATION_OPERATIONAL_READ",
+]
+CONSULTATION_BACKOFFICE_APPROVER_PERMISSIONS = CONSULTATION_BACKOFFICE_PERMISSIONS + [
+    "CONSULTATION_PROVISIONING_RETRY",
+    "CONSULTATION_FORCE_TERMINATE",
+    "CONSULTATION_INCIDENT_MANAGE",
+]
+
+INTERNAL_SERVICE_HEADERS = {"X-Internal-Service-Token": "test-only-internal-service-token-not-for-production"}
+
+
+class ConfirmedAppointment:
+    __slots__ = ("appointment_id", "provider_id", "provider_user_id", "patient_user_id", "service_id", "start_at", "end_at", "delivery_mode")
+
+    def __init__(self, appointment_id, provider_id, provider_user_id, patient_user_id, service_id, start_at, end_at, delivery_mode):
+        self.appointment_id = appointment_id
+        self.provider_id = provider_id
+        self.provider_user_id = provider_user_id
+        self.patient_user_id = patient_user_id
+        self.service_id = service_id
+        self.start_at = start_at
+        self.end_at = end_at
+        self.delivery_mode = delivery_mode
+
+
+async def make_confirmed_appointment(
+    session_factory,
+    *,
+    delivery_mode: str = "VIDEO",
+    provider_type: str = "DOCTOR",
+    start_at=None,
+    end_at=None,
+    status: str = "CONFIRMED",
+    patient_user_id=None,
+) -> ConfirmedAppointment:
+    """Test helper: creates a bookable provider plus a confirmed
+    `appointments` row directly, mirroring `make_bookable_provider`'s own
+    shortcut — Consultation-module tests aren't testing Appointments' own
+    booking/payment flow, so this skips straight to "a confirmed
+    appointment exists" the same way `make_slot`/`make_availability_rule`
+    skip straight to their own target state.
+    """
+    import datetime as _dt
+    import uuid as _uuid
+
+    from app.modules.appointments.domain.models import Appointment, AppointmentParticipant
+
+    bookable = await make_bookable_provider(session_factory, provider_type=provider_type, delivery_modes=[delivery_mode])
+    patient_user_id = patient_user_id or await make_user_with_role(session_factory, "PATIENT")
+
+    start_at = start_at or (_dt.datetime.now(_dt.UTC) + _dt.timedelta(days=1))
+    end_at = end_at or (start_at + _dt.timedelta(minutes=30))
+
+    async with session_factory() as session:
+        appointment = Appointment(
+            appointment_number=f"APT-TEST-{_uuid.uuid4().hex[:10]}",
+            provider_id=bookable.provider_id,
+            service_id=bookable.service_id,
+            location_id=bookable.location_id,
+            booked_by_user_id=patient_user_id,
+            delivery_mode=delivery_mode,
+            start_at=start_at,
+            end_at=end_at,
+            provider_timezone="Africa/Maputo",
+            status=status,
+            payment_status="NOT_REQUIRED",
+            pro_bono=True,
+            cancellation_policy_snapshot={},
+            service_snapshot={"id": str(bookable.service_id), "name": "Test Consultation Service"},
+            provider_snapshot={"id": str(bookable.provider_id), "displayName": "Dr. Test Provider"},
+        )
+        session.add(appointment)
+        await session.flush()
+        session.add(
+            AppointmentParticipant(
+                appointment_id=appointment.id, participant_type="PATIENT", user_id=patient_user_id, patient_id=patient_user_id
+            )
+        )
+        session.add(AppointmentParticipant(appointment_id=appointment.id, participant_type="PROVIDER", user_id=bookable.user_id))
+        await session.commit()
+        return ConfirmedAppointment(
+            appointment_id=appointment.id,
+            provider_id=bookable.provider_id,
+            provider_user_id=bookable.user_id,
+            patient_user_id=patient_user_id,
+            service_id=bookable.service_id,
+            start_at=start_at,
+            end_at=end_at,
+            delivery_mode=delivery_mode,
+        )
+
+
+async def create_consultation_via_adapter(session_factory, appointment_id):
+    """Drives real consultation creation the same way Appointments' own
+    outbox dispatcher does — via `app.shared.consultation.port
+    .get_consultation_adapter(session).request_consultation_session(...)`
+    — without needing a full `AppointmentConfirmed` outbox round trip for
+    tests that aren't specifically about that wiring. Also stamps
+    `appointment.consultation_session_id` the same way
+    `_deliver_consultation_session_request` does, so a consultation created
+    through this shortcut behaves identically to one created through the
+    real dispatch path for anything keyed off that column (e.g. reschedule/
+    cancel delivery, which no-ops when it's unset).
+    """
+    from app.modules.appointments.domain.models import Appointment
+    from app.shared.consultation.port import get_consultation_adapter
+
+    async with session_factory() as session:
+        appointment = await session.get(Appointment, appointment_id)
+        result = await get_consultation_adapter(session).request_consultation_session(
+            appointment_id=appointment_id, delivery_mode=appointment.delivery_mode, scheduled_start_at=appointment.start_at
+        )
+        appointment.consultation_session_id = result.session_id
+        await session.commit()
+        return result.session_id
+
+
+async def provision_consultation(session_factory, consultation_id, *, now=None):
+    """Test helper: runs the real `ProvisioningService.provision(...)`
+    directly (not via the scheduled scan), for tests that need a
+    consultation already sitting at `READY`/`provisioningStatus=READY`
+    without waiting for or invoking the scan job.
+    """
+    import datetime as _dt
+
+    from app.core.config import get_settings
+    from app.modules.consultations.application.provisioning_service import ProvisioningService
+    from app.modules.consultations.infrastructure.realtime_adapter import get_realtime_adapter
+    from app.modules.consultations.infrastructure.repositories import (
+        SqlAlchemyCommunicationSessionRepository,
+        SqlAlchemyConsultationRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyStatusHistoryRepository,
+    )
+
+    now = now or _dt.datetime.now(_dt.UTC)
+    async with session_factory() as session:
+        service = ProvisioningService(
+            SqlAlchemyConsultationRepository(session),
+            SqlAlchemyCommunicationSessionRepository(session),
+            SqlAlchemyStatusHistoryRepository(session),
+            SqlAlchemyOutboxRepository(session),
+            get_realtime_adapter(),
+            get_settings(),
+        )
+        consultation = await service.provision(consultation_id, now=now)
+        await session.commit()
+        return consultation.id
+
+
+async def make_startable_consultation(session_factory, *, delivery_mode: str = "VIDEO"):
+    """Test helper: creates a confirmed appointment starting soon, its
+    consultation, provisions the communication session, satisfies mandatory
+    consent, and records the patient as present in the waiting room —
+    i.e. everything `LifecycleService.start` requires. Returns
+    `(ConfirmedAppointment, consultation_id)`.
+    """
+    import datetime as _dt
+
+    from sqlalchemy import select
+
+    from app.modules.consultations.domain.models import Consultation, ConsultationParticipant
+
+    now = _dt.datetime.now(_dt.UTC)
+    appt = await make_confirmed_appointment(session_factory, delivery_mode=delivery_mode, start_at=now + _dt.timedelta(minutes=5))
+    consultation_id = await create_consultation_via_adapter(session_factory, appt.appointment_id)
+    if delivery_mode != "IN_PERSON":
+        await provision_consultation(session_factory, consultation_id, now=now)
+
+    async with session_factory() as session:
+        consultation = await session.get(Consultation, consultation_id)
+        consultation.consent_state = "SATISFIED"
+        if delivery_mode not in {"IN_PERSON", "HOME_VISIT"}:
+            participant = (
+                await session.execute(
+                    select(ConsultationParticipant).where(
+                        ConsultationParticipant.consultation_id == consultation_id,
+                        ConsultationParticipant.participant_type == "PATIENT",
+                    )
+                )
+            ).scalar_one()
+            participant.attendance_status = "IN_WAITING_ROOM"
+        await session.commit()
+
+    return appt, consultation_id
+
+
+async def get_consultation_version(session_factory, consultation_id) -> int:
+    """Test helper: reads the current optimistic-lock `version` directly —
+    every direct-DB-mutation test helper in this file (provisioning,
+    satisfying consent, etc.) bumps it via `version_id_col`, so tests
+    exercising `expectedVersion` should read the real value rather than
+    guess it.
+    """
+    from app.modules.consultations.domain.models import Consultation
+
+    async with session_factory() as session:
+        consultation = await session.get(Consultation, consultation_id)
+        return consultation.version

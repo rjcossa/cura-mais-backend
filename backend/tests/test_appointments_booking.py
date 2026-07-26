@@ -41,7 +41,11 @@ async def test_book_free_appointment(client, session_factory):
     assert body["status"] == "CONFIRMED"
     assert body["paymentStatus"] == "NOT_REQUIRED"
 
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyParticipantRepository, SqlAlchemyReminderRepository, SqlAlchemySlotRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyParticipantRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemySlotRepository,
+    )
 
     async with session_factory() as session:
         slot = await SqlAlchemySlotRepository(session).get_by_id(slot_id)
@@ -74,7 +78,11 @@ async def test_book_paid_appointment(client, session_factory):
 async def test_book_with_expired_hold_fails(client, session_factory):
     from app.core.config import get_settings
     from app.modules.appointments.application.slot_hold_service import SlotHoldService
-    from app.modules.appointments.infrastructure.repositories import SqlAlchemyHoldRepository, SqlAlchemyOutboxRepository, SqlAlchemySlotRepository
+    from app.modules.appointments.infrastructure.repositories import (
+        SqlAlchemyHoldRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemySlotRepository,
+    )
 
     provider = await make_bookable_provider(session_factory)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)

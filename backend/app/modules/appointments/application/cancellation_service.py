@@ -16,10 +16,15 @@ from __future__ import annotations
 import datetime
 import uuid
 
+from app.modules.appointments.application.reminder_service import ReminderService
 from app.modules.appointments.domain.enums import AppointmentStatus, PaymentStatus, is_transition_allowed
 from app.modules.appointments.domain.events import AppointmentEvent, AppointmentNotification
 from app.modules.appointments.domain.exceptions import AppointmentError
-from app.modules.appointments.domain.models import Appointment, AppointmentCancellation, AppointmentStatusHistory
+from app.modules.appointments.domain.models import (
+    Appointment,
+    AppointmentCancellation,
+    AppointmentStatusHistory,
+)
 from app.modules.appointments.domain.repositories import (
     AppointmentRepository,
     CancellationRepository,
@@ -28,7 +33,6 @@ from app.modules.appointments.domain.repositories import (
     StatusHistoryRepository,
 )
 from app.modules.appointments.domain.rules import compute_slot_status, evaluate_cancellation
-from app.modules.appointments.application.reminder_service import ReminderService
 
 _CANCELLER_TARGET_STATUS = {
     "PATIENT": AppointmentStatus.CANCELLED_BY_PATIENT.value,
@@ -83,7 +87,7 @@ class CancellationService:
         outcome = evaluate_cancellation(
             now=now,
             appointment_start_at=appointment.start_at,
-            price_amount=float(appointment.price_amount) if appointment.price_amount is not None else None,
+            price_amount=appointment.price_amount,
             policy_snapshot=appointment.cancellation_policy_snapshot,
             canceller_type=canceller_type,
         )
@@ -116,7 +120,10 @@ class CancellationService:
             cancellation_fee=outcome.fee,
             refund_amount=outcome.refund_amount,
             currency=appointment.price_currency,
-            policy_result={"fee": outcome.fee, "refundAmount": outcome.refund_amount},
+            # JSONB, not a Numeric column — Decimal isn't JSON-serializable,
+            # so this crosses back to float here same as the outbox
+            # payloads below.
+            policy_result={"fee": float(outcome.fee), "refundAmount": float(outcome.refund_amount)},
         )
         await self._cancellations.add(cancellation)
 
@@ -143,8 +150,8 @@ class CancellationService:
             {
                 "appointmentId": str(appointment.id),
                 "reasonCode": reason_code,
-                "cancellationFee": outcome.fee,
-                "refundAmount": outcome.refund_amount,
+                "cancellationFee": float(outcome.fee),
+                "refundAmount": float(outcome.refund_amount),
                 "notificationCommand": AppointmentNotification.CANCELLED,
                 "channel": "EMAIL",
             },
@@ -156,7 +163,7 @@ class CancellationService:
                 {
                     "appointmentId": str(appointment.id),
                     "paymentReference": appointment.payment_reference,
-                    "amount": outcome.refund_amount,
+                    "amount": float(outcome.refund_amount),
                     "notificationCommand": AppointmentNotification.REFUND_INITIATED,
                     "channel": "EMAIL",
                 },

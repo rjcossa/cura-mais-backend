@@ -1,0 +1,342 @@
+### Screening Definitions — Authoring, Review & Publication (Agent 1)
+### Full lifecycle narrative: create a platform template, author sections/
+### questions/options, add a conditional visibility rule, a scoring
+### dimension/rule, and an emergency evaluation rule, then submit -> approve
+### (as a different user, per maker-checker) -> publish -> clone -> retire.
+### See ../README (api-tests) for setup notes.
+###
+### This flow needs TWO back-office accounts (author + a different
+### approver) since the author may not approve their own template:
+###   python -m scripts.create_user --email screening-author@example.com --role BACK_OFFICE_REVIEWER
+###   python -m scripts.create_user --email screening-approver@example.com --role BACK_OFFICE_APPROVER
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@authorEmail = screening-author@example.com
+@authorPassword = SuperSecret123!
+@approverEmail = screening-approver@example.com
+@approverPassword = SuperSecret123!
+
+### Log in as the author (reviewer role)
+# @name authorLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{authorEmail}}",
+  "password": "{{authorPassword}}"
+}
+
+###
+
+@authorToken = {{authorLogin.response.body.$.data.accessToken}}
+
+### Log in as the approver
+# @name approverLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{approverEmail}}",
+  "password": "{{approverPassword}}"
+}
+
+###
+
+@approverToken = {{approverLogin.response.body.$.data.accessToken}}
+
+### Create a platform screening template (spec 7.1) — starts as version 1 DRAFT
+# @name createTemplate
+POST {{apiPrefix}}/screening-definitions/templates
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "code": "GENERAL_PRE_CONSULTATION",
+  "name": "General Pre-Consultation Screening",
+  "description": "Collects symptoms and relevant history before a general consultation.",
+  "templateType": "PRE_CONSULTATION",
+  "ownerType": "PLATFORM",
+  "applicableProviderTypes": ["DOCTOR"],
+  "defaultLanguage": "pt-MZ",
+  "supportedLanguages": ["pt-MZ", "en"],
+  "requiresClinicalApproval": true
+}
+
+###
+
+@templateId = {{createTemplate.response.body.$.data.templateId}}
+@versionId = {{createTemplate.response.body.$.data.versionId}}
+
+### Add a section (spec 9.1)
+# @name addSection
+POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/sections
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "code": "CURRENT_SYMPTOMS",
+  "title": { "pt-MZ": "Sintomas actuais", "en": "Current symptoms" },
+  "displayOrder": 10
+}
+
+###
+
+@sectionId = {{addSection.response.body.$.data.id}}
+
+### Add a YES_NO question (spec 10.1)
+# @name addChestPainQuestion
+POST {{apiPrefix}}/screening-definitions/sections/{{sectionId}}/questions
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "code": "CHEST_PAIN",
+  "questionType": "YES_NO",
+  "prompt": { "pt-MZ": "Está a sentir dor no peito?", "en": "Are you experiencing chest pain?" },
+  "required": true,
+  "displayOrder": 10
+}
+
+###
+
+@chestPainQuestionId = {{addChestPainQuestion.response.body.$.data.id}}
+
+### Add a second question — shortness of breath
+# @name addBreathQuestion
+POST {{apiPrefix}}/screening-definitions/sections/{{sectionId}}/questions
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "code": "SHORTNESS_OF_BREATH",
+  "questionType": "YES_NO",
+  "prompt": { "pt-MZ": "Falta de ar?", "en": "Shortness of breath?" },
+  "required": true,
+  "displayOrder": 20
+}
+
+### Add a SINGLE_CHOICE severity question (spec 10.1)
+# @name addSeverityQuestion
+POST {{apiPrefix}}/screening-definitions/sections/{{sectionId}}/questions
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "code": "SYMPTOM_SEVERITY",
+  "questionType": "SINGLE_CHOICE",
+  "prompt": { "pt-MZ": "Qual a gravidade?", "en": "How severe?" },
+  "required": true,
+  "displayOrder": 30
+}
+
+###
+
+@severityQuestionId = {{addSeverityQuestion.response.body.$.data.id}}
+
+### Add options to the severity question (spec 10.5) — a choice question
+### needs >= 2 active options before the version can pass validation
+POST {{apiPrefix}}/screening-definitions/questions/{{severityQuestionId}}/options
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "valueCode": "MILD",
+  "label": { "pt-MZ": "Ligeira", "en": "Mild" },
+  "displayOrder": 10,
+  "scoreValue": 1
+}
+
+###
+
+POST {{apiPrefix}}/screening-definitions/questions/{{severityQuestionId}}/options
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "valueCode": "SEVERE",
+  "label": { "pt-MZ": "Severa", "en": "Severe" },
+  "displayOrder": 20,
+  "scoreValue": 3
+}
+
+### Add a visibility rule (spec 11.1) — a follow-up detail question only
+### shown once chest pain is confirmed. Add the target question first.
+# @name addDetailsQuestion
+POST {{apiPrefix}}/screening-definitions/sections/{{sectionId}}/questions
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "code": "CHEST_PAIN_DETAILS",
+  "questionType": "SHORT_TEXT",
+  "prompt": { "pt-MZ": "Descreva a dor", "en": "Describe the pain" },
+  "required": true,
+  "displayOrder": 40
+}
+
+###
+
+@detailsQuestionId = {{addDetailsQuestion.response.body.$.data.id}}
+
+###
+
+POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/visibility-rules
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "targetType": "QUESTION",
+  "targetId": "{{detailsQuestionId}}",
+  "expression": {
+    "operator": "AND",
+    "conditions": [
+      { "sourceQuestionCode": "CHEST_PAIN", "comparison": "EQUALS", "value": true }
+    ]
+  }
+}
+
+### Add a scoring dimension (spec 12.1)
+# @name addDimension
+POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/scoring-dimensions
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "code": "URGENCY_SCORE",
+  "name": "Urgency score",
+  "description": "Internal prioritisation score. Not a diagnosis.",
+  "minimumScore": 0,
+  "maximumScore": 20
+}
+
+###
+
+@dimensionId = {{addDimension.response.body.$.data.id}}
+
+### Add a scoring rule (spec 12.2)
+POST {{apiPrefix}}/screening-definitions/scoring-dimensions/{{dimensionId}}/rules
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "questionCode": "SYMPTOM_SEVERITY",
+  "answerMatcher": { "operator": "EQUALS", "value": "SEVERE" },
+  "score": 3
+}
+
+### Add the emergency evaluation rule (spec 13.1) — must include a
+### REQUIRE_EMERGENCY_ACKNOWLEDGEMENT action or the version will fail
+### validation at submit/publish time
+POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/evaluation-rules
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "code": "CHEST_PAIN_EMERGENCY",
+  "name": "Chest pain emergency rule",
+  "priority": 1000,
+  "ruleCategory": "EMERGENCY",
+  "stopProcessingOnMatch": true,
+  "conditions": {
+    "operator": "AND",
+    "conditions": [
+      { "sourceType": "ANSWER", "sourceCode": "CHEST_PAIN", "comparison": "EQUALS", "value": true },
+      { "sourceType": "ANSWER", "sourceCode": "SHORTNESS_OF_BREATH", "comparison": "EQUALS", "value": true }
+    ]
+  },
+  "actions": [
+    { "actionType": "SET_PRIORITY", "configuration": { "priority": "EMERGENCY" } },
+    { "actionType": "ADD_FLAG", "configuration": { "flagCode": "POSSIBLE_EMERGENCY" } },
+    { "actionType": "BLOCK_BOOKING", "configuration": { "reasonCode": "EMERGENCY_GUIDANCE_REQUIRED" } },
+    { "actionType": "REQUIRE_EMERGENCY_ACKNOWLEDGEMENT", "configuration": {} }
+  ]
+}
+
+### Get the complete definition (spec 8.2) — sections/questions/options/
+### rules/scoring, plus live validation status. Note the current
+### "version" (optimistic-lock) number returned for the next request.
+# @name getVersion
+GET {{apiPrefix}}/screening-definitions/versions/{{versionId}}
+Authorization: Bearer {{authorToken}}
+
+###
+
+@versionLockNumber = {{getVersion.response.body.$.data.version}}
+
+### Set the emergency disclaimer (not a dedicated endpoint in spec section
+### 8 — see UpdateVersionContentRequest's docstring). Required whenever
+### the version defines an EMERGENCY evaluation rule, or validation will
+### report SCREENING_EMERGENCY_RULE_REQUIRED.
+PATCH {{apiPrefix}}/screening-definitions/versions/{{versionId}}
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "emergencyDisclaimerContent": {
+    "pt-MZ": "Esta plataforma não é um serviço de emergência. Em caso de emergência, contacte os serviços de emergência locais.",
+    "en": "This platform is not an emergency service. In an emergency, contact local emergency services."
+  },
+  "version": {{versionLockNumber}}
+}
+
+### Validate without submitting (spec 8.4) — should now report valid: true
+POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/validate
+Authorization: Bearer {{authorToken}}
+
+### Submit for review (spec 8.5)
+# @name submitReview
+POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/submit-review
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "changeSummary": "Initial general screening definition.",
+  "clinicalRationale": "Supports structured pre-consultation intake."
+}
+
+### Approve — must be a DIFFERENT user than the author (maker-checker, spec 5.4)
+POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/approve
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "comments": "Reviewed and approved for general consultation use."
+}
+
+### Publish (spec 8.8)
+POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/publish
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{}
+
+### Confirm the template now points at the published version
+GET {{apiPrefix}}/screening-definitions/templates/{{templateId}}
+Authorization: Bearer {{authorToken}}
+
+### Clone the published version into a fresh draft (spec 8.3)
+# @name cloneVersion
+POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/clone
+Authorization: Bearer {{authorToken}}
+Content-Type: application/json
+
+{
+  "changeSummary": "Add a respiratory red-flag question."
+}
+
+###
+
+@cloneVersionId = {{cloneVersion.response.body.$.data.id}}
+
+### The clone is a new DRAFT — confirm question codes were preserved
+GET {{apiPrefix}}/screening-definitions/versions/{{cloneVersionId}}
+Authorization: Bearer {{authorToken}}
+
+### Retire the original published version (spec 8.9)
+POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/retire
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{}

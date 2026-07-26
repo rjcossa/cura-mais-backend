@@ -8,11 +8,19 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.appointments.domain.enums import VIRTUAL_DELIVERY_MODES, ACTIVE_APPOINTMENT_STATUSES, AvailabilityExceptionType
+from app.modules.appointments.domain.enums import (
+    ACTIVE_APPOINTMENT_STATUSES,
+    VIRTUAL_DELIVERY_MODES,
+    AvailabilityExceptionType,
+)
 from app.modules.appointments.domain.events import AppointmentEvent
 from app.modules.appointments.domain.exceptions import AppointmentError
 from app.modules.appointments.domain.models import Appointment, ProviderAvailabilityException
-from app.modules.appointments.domain.repositories import AvailabilityExceptionRepository, OutboxRepository, SlotRepository
+from app.modules.appointments.domain.repositories import (
+    AvailabilityExceptionRepository,
+    OutboxRepository,
+    SlotRepository,
+)
 from app.modules.appointments.infrastructure.providers_adapter import ProvidersAdapter
 from app.modules.appointments.infrastructure.timezone_utils import resolve_timezone
 

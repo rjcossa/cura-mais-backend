@@ -173,7 +173,7 @@ Authorization: Bearer {{accessToken}}
 
 ###
 
-@checklistItemId = {{getReview.response.body.$.data.checklistItems[2].id}}
+@checklistItemId = {{getReview.response.body.$.data.checklistItems[3].id}}
 
 ### Update a checklist item
 PATCH {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/reviews/{{reviewId}}/checklist-items/{{checklistItemId}}
@@ -182,8 +182,8 @@ Authorization: Bearer {{accessToken}}
 
 {
   "result": "PASS",
-  "comments": "National ID is valid and matches the doctor's name",
-  "evidenceReference": "NATIONAL_ID"
+  "comments": "All Mandatory Documents have been shared",
+  "evidenceReference": "MANDATORY_DOCUMENTS_ACCEPTED"
 }
 
 ### Review an application document

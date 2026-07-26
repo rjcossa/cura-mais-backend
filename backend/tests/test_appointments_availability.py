@@ -7,7 +7,6 @@ import datetime
 import pytest
 
 from tests.conftest import (
-    APPOINTMENT_BACKOFFICE_PERMISSIONS,
     PROVIDER_APPOINTMENT_PERMISSIONS,
     auth_header,
     make_availability_rule,
@@ -216,11 +215,19 @@ async def test_create_leave_exception_reports_affected_appointments_without_canc
     from app.modules.appointments.infrastructure.identity_adapter import IdentityAdapter
     from app.modules.appointments.infrastructure.providers_adapter import ProvidersAdapter
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyHoldRepository, SqlAlchemyOutboxRepository, SqlAlchemyParticipantRepository,
-        SqlAlchemyReminderRepository, SqlAlchemySlotRepository, SqlAlchemyStatusHistoryRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyHoldRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemyParticipantRepository,
+        SqlAlchemyReminderRepository,
+        SqlAlchemySlotRepository,
+        SqlAlchemyStatusHistoryRepository,
     )
     from app.modules.identity.application.identity_ports import IdentityQueryService
-    from app.modules.identity.infrastructure.repositories import SqlAlchemyRoleRepository, SqlAlchemyUserRepository
+    from app.modules.identity.infrastructure.repositories import (
+        SqlAlchemyRoleRepository,
+        SqlAlchemyUserRepository,
+    )
     from app.shared.screening.port import get_screening_adapter
     from tests.conftest import create_hold_via_service, make_slot
 
@@ -314,8 +321,11 @@ async def test_delete_exception_deactivates_it(client, session_factory):
 async def test_slot_generation_respects_buffers_and_duration(session_factory):
     from app.modules.appointments.application.slot_generation_service import SlotGenerationService
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyAvailabilityExceptionRepository, SqlAlchemyAvailabilityRuleRepository,
-        SqlAlchemyOutboxRepository, SqlAlchemySlotRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyAvailabilityExceptionRepository,
+        SqlAlchemyAvailabilityRuleRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemySlotRepository,
     )
 
     provider = await make_bookable_provider(session_factory)
@@ -349,8 +359,11 @@ async def test_slot_generation_respects_buffers_and_duration(session_factory):
 async def test_slot_generation_is_idempotent(session_factory):
     from app.modules.appointments.application.slot_generation_service import SlotGenerationService
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyAvailabilityExceptionRepository, SqlAlchemyAvailabilityRuleRepository,
-        SqlAlchemyOutboxRepository, SqlAlchemySlotRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyAvailabilityExceptionRepository,
+        SqlAlchemyAvailabilityRuleRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemySlotRepository,
     )
 
     provider = await make_bookable_provider(session_factory)
@@ -384,8 +397,11 @@ async def test_slot_generation_is_idempotent(session_factory):
 async def test_slot_generation_applies_minimum_booking_notice(session_factory):
     from app.modules.appointments.application.slot_generation_service import SlotGenerationService
     from app.modules.appointments.infrastructure.repositories import (
-        SqlAlchemyAppointmentRepository, SqlAlchemyAvailabilityExceptionRepository, SqlAlchemyAvailabilityRuleRepository,
-        SqlAlchemyOutboxRepository, SqlAlchemySlotRepository,
+        SqlAlchemyAppointmentRepository,
+        SqlAlchemyAvailabilityExceptionRepository,
+        SqlAlchemyAvailabilityRuleRepository,
+        SqlAlchemyOutboxRepository,
+        SqlAlchemySlotRepository,
     )
 
     provider = await make_bookable_provider(session_factory)
@@ -404,8 +420,8 @@ async def test_slot_generation_applies_minimum_booking_notice(session_factory):
 
 
 async def test_timezone_conversion_handles_dst_transition():
-    from app.modules.appointments.infrastructure.timezone_utils import local_to_utc
     from app.modules.appointments.domain.exceptions import AppointmentError
+    from app.modules.appointments.infrastructure.timezone_utils import local_to_utc
 
     # Europe/Lisbon observes DST; 2026-03-29 springs forward at 01:00 -> 02:00.
     with pytest.raises(AppointmentError) as exc_info:
