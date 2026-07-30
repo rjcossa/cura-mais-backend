@@ -1,0 +1,67 @@
+### Nutrition — Patient Self-Service
+### List/get own engagements, read own goals, submit a self-reported
+### measurement, list own measurements.
+### Run nutrition-provider.http first (up to goal creation) so the patient
+### has an engagement and a goal to read here.
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@patientEmail = patient.nutrition.test@example.com
+@patientPassword = SuperSecret123!
+
+### Log in as the patient
+# @name patientLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+###
+
+@patientToken = {{patientLogin.response.body.$.data.accessToken}}
+
+### List my nutrition engagements
+# @name listMyEngagements
+GET {{apiPrefix}}/nutrition/me/engagements?page=0&size=20
+Authorization: Bearer {{patientToken}}
+
+###
+
+@engagementId = {{listMyEngagements.response.body.$.data.items[0].id}}
+
+### Get one of my engagements
+GET {{apiPrefix}}/nutrition/me/engagements/{{engagementId}}
+Authorization: Bearer {{patientToken}}
+
+###
+
+### Read my goals for that engagement (read-only — NUTRITION_GOAL_READ_SELF,
+### distinct from the nutritionist's NUTRITION_GOAL_MANAGE_SELF)
+GET {{apiPrefix}}/nutrition/me/engagements/{{engagementId}}/goals
+Authorization: Bearer {{patientToken}}
+
+###
+
+### Submit a self-reported measurement (no unit conversion note here since
+### this is already the canonical unit; kg/lb/... are all accepted, see
+### domain/units.py)
+POST {{apiPrefix}}/nutrition/me/engagements/{{engagementId}}/measurements
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "measurementType": "WEIGHT",
+  "value": 91.4,
+  "unit": "kg",
+  "measuredAt": "2026-07-30T07:30:00Z"
+}
+
+###
+
+### List my own measurements for that engagement
+GET {{apiPrefix}}/nutrition/me/engagements/{{engagementId}}/measurements?type=WEIGHT
+Authorization: Bearer {{patientToken}}

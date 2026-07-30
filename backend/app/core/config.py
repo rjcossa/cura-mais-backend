@@ -232,6 +232,23 @@ class Settings(BaseSettings):
     # policy source yet" gap as `screening_default_country_code`.
     prescription_default_jurisdiction_country_code: str = "MZ"
 
+    # --- Orders ------------------------------------------------------------
+    # Operationally-tunable defaults (spec sections 8.4's checkout TTL,
+    # 7.6's payment deadline, 24.1's scheduled-job cadence). Same "no
+    # per-seller/per-jurisdiction policy source yet" rationale as the
+    # settings above: the spec expects these to come from a seller or
+    # marketplace policy record, and no such record exists in this build.
+    order_checkout_ttl_minutes: int = 15
+    order_payment_deadline_minutes: int = 30
+    # How long a pharmacist has to accept or reject a placed prescription
+    # order before the reserved stock is released and the order expires
+    # (spec 7.6's action deadline). Generous next to the payment deadline
+    # on purpose: this clock runs against a dispensary's working day, not
+    # against a customer sitting at a checkout page.
+    order_seller_response_deadline_minutes: int = 1440
+    order_scheduled_task_interval_seconds: float = 60.0
+    order_scheduled_task_batch_size: int = 100
+
     @property
     def is_production(self) -> bool:
         return self.environment.lower() in {"production", "prod"}

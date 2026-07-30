@@ -1,0 +1,318 @@
+### Nutrition — Recipes
+### Recipe authoring, versioning, nutrient aggregation, publication, and
+### back-office moderation (spec 15, 23.9).
+###
+### Setup: the author must be an ACTIVE, VERIFIED provider with
+### providerType NUTRITIONIST (the same `ProvidersAdapter` gate engagement
+### creation uses) holding NUTRITION_RECIPE_MANAGE_SELF. An unverified or
+### suspended provider gets 403 NUTRITION_PROVIDER_NOT_AUTHORISED.
+###
+###   python -m scripts.create_user --email nutritionist.recipes.test@example.com --role NUTRITIONIST
+###   (then create the provider profile and set it VERIFIED/ACTIVE — see
+###    tests/conftest.py::make_provider for the exact fields)
+###
+### Foods come from the shared Food Catalogue **mock**
+### (`app/shared/food_catalogue/port.py`) — no real Food Catalogue module
+### exists. Four foods are pre-seeded with fixed ids, used below:
+###
+###   ...0000f1  White rice, cooked      130 kcal / 100 g, measure CUP = 158 g
+###   ...0000f2  Chicken breast, cooked  165 kcal / 100 g, measure BREAST = 174 g
+###   ...0000f3  Sunflower oil           884 kcal / 100 g, measure TABLESPOON = 13.6 g
+###   ...0000f4  Peanuts, roasted        587 kcal / 100 g, allergen PEANUT
+###
+### Moderation needs a separate BACK_OFFICE_APPROVER account holding
+### NUTRITION_PLAN_TEMPLATE_MODERATE:
+###
+###   python -m scripts.create_user --email approver.recipes.test@example.com --role BACK_OFFICE_APPROVER
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@nutritionistEmail = nutritionist.recipes.test@example.com
+@nutritionistPassword = SuperSecret123!
+
+@approverEmail = approver.recipes.test@example.com
+@approverPassword = SuperSecret123!
+
+@riceId = 00000000-0000-0000-0000-0000000000f1
+@chickenId = 00000000-0000-0000-0000-0000000000f2
+@oilId = 00000000-0000-0000-0000-0000000000f3
+
+### Log in as the nutritionist
+# @name nutritionistLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{nutritionistEmail}}",
+  "password": "{{nutritionistPassword}}"
+}
+
+###
+
+@nutritionistToken = {{nutritionistLogin.response.body.$.data.accessToken}}
+
+### ---------------------------------------------------------------------
+### Authoring (spec 15)
+### ---------------------------------------------------------------------
+
+### Create a recipe (creates its version 1 DRAFT in the same call)
+### A template with no version would be an unusable shell, so the two are
+### never created separately. `visibilityScope` PRIVATE publishes directly;
+### PLATFORM must go through moderation (bottom of this file).
+# @name createRecipe
+POST {{apiPrefix}}/nutrition/recipes
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "title": "Chicken and rice bowl",
+  "summary": "A simple high-protein bowl.",
+  "cuisineCode": "MZ",
+  "tags": ["HIGH_PROTEIN"],
+  "visibilityScope": "PRIVATE",
+  "servings": "2",
+  "servingSizeValue": "350",
+  "servingSizeUnitCode": "G",
+  "preparationTimeMinutes": 25,
+  "methodSteps": ["Cook the rice.", "Grill the chicken.", "Combine."]
+}
+
+###
+
+@recipeId = {{createRecipe.response.body.$.data.id}}
+@versionId = {{createRecipe.response.body.$.data.versions[0].id}}
+
+### List my recipes
+GET {{apiPrefix}}/nutrition/recipes?page=0&size=20
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### Get a recipe and every version of it
+### Another nutritionist's PRIVATE recipe returns 404, not 403 — confirming
+### it exists would leak that somebody else holds it (spec 26).
+GET {{apiPrefix}}/nutrition/recipes/{{recipeId}}
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### ---------------------------------------------------------------------
+### Ingredients and nutrient aggregation (spec 15, 19.6)
+### ---------------------------------------------------------------------
+
+### Add an ingredient — 200 g cooked rice
+### The Food Catalogue is consulted now and snapshotted onto the row, so a
+### later catalogue revision never silently restates a published recipe.
+### Every add recomputes the version's nutrientSummary.
+POST {{apiPrefix}}/nutrition/recipes/{{recipeId}}/versions/{{versionId}}/ingredients
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "foodCatalogueItemId": "{{riceId}}",
+  "quantity": "200",
+  "quantityUnitCode": "G",
+  "preparationNote": "Rinsed before cooking"
+}
+
+###
+
+### Add 300 g chicken breast
+### After this the totals are 755 kcal / 98.4 g protein, and perServing is
+### exactly half (servings = 2) — divided from the unrounded totals, then
+### rounded once, so a long ingredient list can't accumulate rounding error.
+# @name addChicken
+POST {{apiPrefix}}/nutrition/recipes/{{recipeId}}/versions/{{versionId}}/ingredients
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "foodCatalogueItemId": "{{chickenId}}",
+  "quantity": "300",
+  "quantityUnitCode": "G"
+}
+
+###
+
+@ingredientId = {{addChicken.response.body.$.data.ingredients[0].id}}
+@versionVersion = {{addChicken.response.body.$.data.version}}
+
+### Add a household measure — 1 tablespoon of oil
+### The catalogue converts it (13.6 g); Nutrition never guesses a density
+### itself. A measure the food doesn't declare is 422
+### NUTRITION_FOOD_UNIT_NOT_CONVERTIBLE, with the known measures listed in
+### `details.knownMeasures` — never a silent zero contribution.
+POST {{apiPrefix}}/nutrition/recipes/{{recipeId}}/versions/{{versionId}}/ingredients
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "foodCatalogueItemId": "{{oilId}}",
+  "quantity": "1",
+  "quantityUnitCode": "TABLESPOON"
+}
+
+###
+
+### Get one version with its ingredients and per-ingredient contributions
+GET {{apiPrefix}}/nutrition/recipes/{{recipeId}}/versions/{{versionId}}
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### Change servings (recomputes per-serving values)
+### `If-Match` is optional; supply the *version row's* `version` to be told
+### about a concurrent change instead of overwriting it. A malformed value
+### is rejected rather than ignored.
+PATCH {{apiPrefix}}/nutrition/recipes/{{recipeId}}/versions/{{versionId}}
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+If-Match: "{{versionVersion}}"
+
+{
+  "servings": "4",
+  "methodSteps": ["Cook the rice.", "Grill the chicken.", "Dress with the oil.", "Combine."]
+}
+
+###
+
+### Remove an ingredient (recomputes, and drops its allergens)
+DELETE {{apiPrefix}}/nutrition/recipes/{{recipeId}}/versions/{{versionId}}/ingredients/{{ingredientId}}
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### ---------------------------------------------------------------------
+### Publication and versioning (spec 15)
+### ---------------------------------------------------------------------
+
+### Publish the draft (PRIVATE / ORGANISATION recipes only)
+### Refused with 422 NUTRITION_RECIPE_NOT_CALCULABLE if any ingredient is
+### unresolved or the version has none at all — a published recipe always
+### carries the numbers it published with (enforced by
+### `nutrition_recipe_version_published_check`).
+POST {{apiPrefix}}/nutrition/recipes/{{recipeId}}/versions/{{versionId}}/publish
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### Start a new draft to edit a published recipe
+### Copies the current version's ingredients forward. At most one open
+### draft per recipe (409 NUTRITION_RECIPE_DRAFT_EXISTS). Publishing it
+### supersedes the previous version rather than rewriting it, so a recipe
+### already given to a patient keeps saying what it said.
+# @name startDraft
+POST {{apiPrefix}}/nutrition/recipes/{{recipeId}}/versions
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+@draftVersionId = {{startDraft.response.body.$.data.id}}
+
+### Editing a published version is refused
+### 409 NUTRITION_RECIPE_IMMUTABLE — only a DRAFT is mutable.
+POST {{apiPrefix}}/nutrition/recipes/{{recipeId}}/versions/{{versionId}}/ingredients
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "foodCatalogueItemId": "{{oilId}}",
+  "quantity": "10",
+  "quantityUnitCode": "G"
+}
+
+###
+
+### Archive a recipe
+POST {{apiPrefix}}/nutrition/recipes/{{recipeId}}/archive
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### ---------------------------------------------------------------------
+### Platform visibility and moderation (spec 15, 24.2)
+### ---------------------------------------------------------------------
+
+### Create a PLATFORM-visible recipe
+# @name createPlatformRecipe
+POST {{apiPrefix}}/nutrition/recipes
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "title": "Weeknight chicken bowl",
+  "visibilityScope": "PLATFORM",
+  "servings": "2",
+  "methodSteps": ["Grill the chicken."]
+}
+
+###
+
+@platformRecipeId = {{createPlatformRecipe.response.body.$.data.id}}
+@platformVersionId = {{createPlatformRecipe.response.body.$.data.versions[0].id}}
+
+### Give it an ingredient (a version with none can't be submitted either)
+POST {{apiPrefix}}/nutrition/recipes/{{platformRecipeId}}/versions/{{platformVersionId}}/ingredients
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "foodCatalogueItemId": "{{chickenId}}",
+  "quantity": "200",
+  "quantityUnitCode": "G"
+}
+
+###
+
+### Submit for moderation
+### Direct publication of a PLATFORM recipe is refused (409
+### NUTRITION_RECIPE_STATE_INVALID) — otherwise the queue would be
+### optional, which is the same as not having one.
+POST {{apiPrefix}}/nutrition/recipes/{{platformRecipeId}}/versions/{{platformVersionId}}/submit
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### Log in as the back-office approver
+# @name approverLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{approverEmail}}",
+  "password": "{{approverPassword}}"
+}
+
+###
+
+@approverToken = {{approverLogin.response.body.$.data.accessToken}}
+
+### The moderation queue
+GET {{apiPrefix}}/back-office/nutrition/recipes/pending-moderation?page=0&size=20
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Approve (publishes it, superseding whatever was published before)
+POST {{apiPrefix}}/back-office/nutrition/recipes/{{platformRecipeId}}/versions/{{platformVersionId}}/moderate
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "decision": "APPROVE",
+  "comments": "Portions and claims check out."
+}
+
+###
+
+### Or reject — a reason code is required, enforced by the service
+POST {{apiPrefix}}/back-office/nutrition/recipes/{{platformRecipeId}}/versions/{{platformVersionId}}/moderate
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "decision": "REJECT",
+  "reasonCode": "UNSUPPORTED_CLAIM",
+  "comments": "Remove the health claim in the summary and resubmit."
+}

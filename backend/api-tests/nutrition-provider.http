@@ -1,0 +1,546 @@
+### Nutrition — Nutritionist
+### Engagement creation, care-team membership, assessment/facts,
+### completion, goals, measurements, engagement metadata, pause/resume, and
+### advisory-target calculations with review/override/reproduction.
+###
+### Bootstrap (same caveat as prescriptions-provider.http/consultations-
+### provider.http): NUTRITIONIST permissions in this module
+### (NUTRITION_ENGAGEMENT_CREATE etc.) are granted only to the NUTRITIONIST
+### role, not NUTRITIONIST_APPLICANT — scripts/create_user.py can only
+### create a NUTRITIONIST_APPLICANT (+ provider row) directly, and that
+### provider row starts out neither ACTIVE nor VERIFIED. After running the
+### command below you must (dev-only) flip the row directly and swap the
+### role:
+###
+###   python -m scripts.create_user --email nutri.test@example.com --role NUTRITIONIST_APPLICANT --create-provider
+###
+###   UPDATE providers SET profile_status='ACTIVE', verification_status='VERIFIED' WHERE user_id = '<id>';
+###   -- then swap the role:
+###   python -m scripts.assign_role --email nutri.test@example.com --role NUTRITIONIST
+###
+### A second nutritionist (for the care-team-member request below) needs
+### the same treatment — see the "Second nutritionist" section.
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@nutritionistEmail = nutri.test@example.com
+@nutritionistPassword = SuperSecret123!
+@patientEmail = patient.nutrition.test@example.com
+@patientPassword = SuperSecret123!
+
+### Register a new patient (self-service, one-shot — see auth.http)
+# @name registerPatient
+POST {{apiPrefix}}/auth/register/patient
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}",
+  "mobileNumber": "+258849901001",
+  "firstName": "Paula",
+  "lastName": "Patient",
+  "termsAccepted": true,
+  "privacyPolicyAccepted": true,
+  "healthDataConsentAccepted": true
+}
+
+###
+
+### Log in as the nutritionist
+# @name nutritionistLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{nutritionistEmail}}",
+  "password": "{{nutritionistPassword}}"
+}
+
+###
+
+@nutritionistToken = {{nutritionistLogin.response.body.$.data.accessToken}}
+
+### Log in as the patient
+# @name patientLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+###
+
+@patientToken = {{patientLogin.response.body.$.data.accessToken}}
+
+### Patient user id
+# @name patientMe
+GET {{apiPrefix}}/users/me
+Authorization: Bearer {{patientToken}}
+
+###
+
+@patientId = {{patientMe.response.body.$.data.id}}
+
+### Nutritionist's own provider id (providers-self-service.http's own
+### "Get my provider profile" request returns the same shape)
+# @name nutritionistProvider
+GET {{apiPrefix}}/providers/me
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+@nutritionistProviderId = {{nutritionistProvider.response.body.$.data.id}}
+
+### Create a nutrition engagement
+# @name createEngagement
+POST {{apiPrefix}}/nutrition/engagements
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "patientId": "{{patientId}}",
+  "primaryNutritionistId": "{{nutritionistProviderId}}",
+  "engagementType": "WEIGHT_MANAGEMENT",
+  "purpose": "Weight management support programme",
+  "consentReference": "{{$guid}}"
+}
+
+###
+
+@engagementId = {{createEngagement.response.body.$.data.id}}
+@engagementVersion = {{createEngagement.response.body.$.data.version}}
+
+### Update engagement metadata
+# @name updateEngagement
+PATCH {{apiPrefix}}/nutrition/engagements/{{engagementId}}
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "programmeCode": "WM-12WEEK",
+  "expectedEndDate": "2026-10-30"
+}
+
+###
+
+### Create an assessment (screeningResponseId is optional — omitted here
+### to keep this file self-contained; if supplied, it's now validated for
+### existence and patient ownership against a real Screening Runtime
+### response snapshot, see infrastructure/screening_adapter.py and
+### test_assessment_screening_response_validated_against_screening_runtime.
+### Building that full chain by hand needs screening-definitions.http +
+### screening-runtime-back-office.http + screening-runtime-self-service.http
+### first, to get a real submitted screeningResponseId to paste in here.)
+# @name createAssessment
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/assessments
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "assessmentType": "INITIAL_INTAKE"
+}
+
+###
+
+@assessmentId = {{createAssessment.response.body.$.data.id}}
+
+### Add a draft fact (first write moves the assessment DRAFT -> IN_PROGRESS)
+# @name upsertFact
+PUT {{apiPrefix}}/nutrition/assessments/{{assessmentId}}/facts/SHELLFISH
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "category": "FOOD_ALLERGY",
+  "value": { "allergenCode": "SHELLFISH", "severity": "SEVERE" },
+  "sourceType": "NUTRITIONIST_OBSERVED",
+  "verificationStatus": "PROFESSIONALLY_REVIEWED",
+  "safetyCritical": true
+}
+
+###
+
+### Get the assessment (confirm IN_PROGRESS + the fact)
+# @name getAssessment
+GET {{apiPrefix}}/nutrition/assessments/{{assessmentId}}
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+@assessmentVersion = {{getAssessment.response.body.$.data.version}}
+
+### List assessment facts
+GET {{apiPrefix}}/nutrition/assessments/{{assessmentId}}/facts
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### Complete the assessment (facts become immutable after this — both at
+### the application layer and, defence in depth, a DB trigger)
+POST {{apiPrefix}}/nutrition/assessments/{{assessmentId}}/complete
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+If-Match: "{{assessmentVersion}}"
+
+{
+  "professionalSummary": "Shellfish allergy confirmed; otherwise no dietary restrictions reported.",
+  "attestationAccepted": true
+}
+
+###
+
+### Create a goal (starts DRAFT)
+# @name createGoal
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/goals
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "goalType": "WEIGHT_CHANGE",
+  "title": "Reduce body weight by 5kg",
+  "description": "Gradual weight reduction over the programme's 12 weeks.",
+  "baseline": { "value": 92.0, "unit": "kg" },
+  "target": { "preferred": 87.0, "unit": "kg", "direction": "DECREASE" },
+  "targetDate": "2026-10-30",
+  "priority": 1,
+  "patientAgreed": true
+}
+
+###
+
+@goalId = {{createGoal.response.body.$.data.id}}
+@goalVersion = {{createGoal.response.body.$.data.version}}
+
+### Activate the goal (DRAFT -> ACTIVE)
+# @name activateGoal
+POST {{apiPrefix}}/nutrition/goals/{{goalId}}/status
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+If-Match: "{{goalVersion}}"
+
+{
+  "targetStatus": "ACTIVE"
+}
+
+###
+
+@goalVersionActive = {{activateGoal.response.body.$.data.version}}
+
+### Record a professional measurement (reported in lb, converted to the
+### kg-canonical unit — see domain/units.py)
+# @name recordMeasurement
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/measurements
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "measurementType": "WEIGHT",
+  "value": 202.8,
+  "unit": "lb",
+  "measuredAt": "2026-07-30T09:00:00Z",
+  "sourceType": "NUTRITIONIST_MEASURED",
+  "verificationStatus": "VERIFIED",
+  "goalId": "{{goalId}}"
+}
+
+###
+
+### List measurements for the engagement
+GET {{apiPrefix}}/nutrition/engagements/{{engagementId}}/measurements?type=WEIGHT
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### Mark the goal achieved (ACTIVE -> ACHIEVED, a later checkpoint in the
+### programme — see goal_service.py's _ALLOWED_TRANSITIONS for the full
+### legal-transition table)
+POST {{apiPrefix}}/nutrition/goals/{{goalId}}/status
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+If-Match: "{{goalVersionActive}}"
+
+{
+  "targetStatus": "ACHIEVED",
+  "reason": "Patient reached the target weight ahead of schedule."
+}
+
+###
+
+### --- Second nutritionist (for the care-team-member request) -------------
+### python -m scripts.create_user --email nutri2.test@example.com --role NUTRITIONIST_APPLICANT --create-provider
+### UPDATE providers SET profile_status='ACTIVE', verification_status='VERIFIED' WHERE user_id = '<id>';
+### python -m scripts.assign_role --email nutri2.test@example.com --role NUTRITIONIST
+
+@nutritionist2Email = nutri2.test@example.com
+@nutritionist2Password = SuperSecret123!
+
+### Log in as the second nutritionist
+# @name nutritionist2Login
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{nutritionist2Email}}",
+  "password": "{{nutritionist2Password}}"
+}
+
+###
+
+@nutritionist2Token = {{nutritionist2Login.response.body.$.data.accessToken}}
+
+### Second nutritionist's own provider id
+# @name nutritionist2Provider
+GET {{apiPrefix}}/providers/me
+Authorization: Bearer {{nutritionist2Token}}
+
+###
+
+@nutritionist2ProviderId = {{nutritionist2Provider.response.body.$.data.id}}
+
+### Add the second nutritionist as a supervising care-team member (spec
+### 11.5's accessScope — stored but not yet read back for an authorisation
+### decision, see NUTRITION_MODULE_HANDOFF.md architecture decision 10)
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/members
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "providerId": "{{nutritionist2ProviderId}}",
+  "role": "SUPERVISING_NUTRITIONIST",
+  "accessScope": ["PLAN_READ", "PROGRESS_READ"]
+}
+
+###
+
+### Re-fetch the engagement for its current version (the metadata update
+### above already bumped it past engagementVersion — adding a care-team
+### member doesn't touch the engagement row's own version, only update/
+### pause/complete/terminate do)
+# @name getEngagementForPause
+GET {{apiPrefix}}/nutrition/engagements/{{engagementId}}
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### Pause the engagement
+# @name pauseEngagement
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/pause
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+If-Match: "{{getEngagementForPause.response.body.$.data.version}}"
+
+{
+  "reason": "Patient travelling for four weeks."
+}
+
+###
+
+### Resume the paused engagement (PAUSED -> ACTIVE)
+### Not in the spec's own 11.1-11.8 API list, but without it a paused
+### engagement could only ever be closed — see
+### NutritionEngagementService.resume_engagement's docstring.
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/resume
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+If-Match: "{{pauseEngagement.response.body.$.data.version}}"
+
+{
+  "reason": "Patient returned; care continuing."
+}
+
+###
+
+### ---------------------------------------------------------------------
+### Calculations (spec 13.7-13.8)
+###
+### Run these after the WEIGHT/HEIGHT measurements above exist — inputs are
+### resolved from this engagement's own measurements (canonical kg/cm), and
+### a missing one yields a stored NOT_CALCULABLE record rather than zero.
+### The chain order matters: BMR feeds TDEE feeds ENERGY_TARGET feeds
+### FAT_TARGET, each reading the previous *stored record*, which is what
+### makes a professional override take effect downstream.
+### ---------------------------------------------------------------------
+
+### Record a height too, if you haven't (BMI/BMR need it)
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/measurements
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "measurementType": "HEIGHT",
+  "value": "180",
+  "unit": "cm",
+  "measuredAt": "2026-07-30T09:00:00Z"
+}
+
+###
+
+### BMI — a derived indicator, explicitly not a diagnosis (spec 7.7)
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "calculationType": "BMI"
+}
+
+###
+
+### BMR — `method` is required: choosing between Mifflin-St Jeor,
+### Harris-Benedict, and Katch-McArdle is a clinical decision with
+### different input requirements, so there is deliberately no default.
+### Accepts either the short form below or the full BMR_MIFFLIN_ST_JEOR.
+### `ageYears`/`biologicalSex` are supplied here because Identity has no
+### date-of-birth or sex field; they are captured in the input snapshot so
+### the result stays reproducible. Omit `biologicalSex` and this returns
+### NOT_CALCULABLE naming Katch-McArdle as the sex-independent alternative.
+# @name calculateBmr
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "calculationType": "BMR",
+  "method": "MIFFLIN_ST_JEOR",
+  "ageYears": "30",
+  "biologicalSex": "MALE"
+}
+
+###
+
+@bmrCalculationId = {{calculateBmr.response.body.$.data.id}}
+
+### TDEE — chains off the latest usable BMR record
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "calculationType": "TDEE",
+  "activityFactor": "1.65"
+}
+
+###
+
+### Energy target — the goal adjustment is applied exactly once, here.
+### A deficit large enough to fall below the safe floor is clamped, and the
+### record keeps both the raw and final values plus a warning.
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "calculationType": "ENERGY_TARGET",
+  "goalEnergyAdjustmentKcal": "-500"
+}
+
+###
+
+### Protein target (g/kg body weight)
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "calculationType": "PROTEIN_TARGET",
+  "gramsPerKg": "1.8"
+}
+
+###
+
+### Carbohydrate target (g/kg body weight)
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "calculationType": "CARBOHYDRATE_TARGET",
+  "gramsPerKg": "4"
+}
+
+###
+
+### Fat target — derived from the energy remaining after protein and
+### carbohydrate, so the three macros reconcile exactly to the energy target
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "calculationType": "FAT_TARGET"
+}
+
+###
+
+### Hydration target (ml/kg body weight)
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "calculationType": "HYDRATION_TARGET",
+  "millilitresPerKg": "35"
+}
+
+###
+
+### Macro-energy reconciliation report (spec 21.6)
+### `withinTolerance` goes false only when the fat clamp fired — worth
+### checking before building a plan on these targets.
+GET {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations/macro-reconciliation
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### List every calculation for the engagement
+GET {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### Filter by type (camelCase alias)
+GET {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations?calculationType=TDEE
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### Get one calculation record
+GET {{apiPrefix}}/nutrition/calculations/{{bmrCalculationId}}
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+### Review with an override (spec 13.8)
+### The override becomes the operative value — re-run TDEE afterwards and it
+### will use 1900, not the formula's own number, which stays in
+### `rawResultValue`. An override outside the formula's safe range is
+### refused with NUTRITION_CALCULATION_OVERRIDE_UNSAFE rather than clamped.
+POST {{apiPrefix}}/nutrition/calculations/{{bmrCalculationId}}/review
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "decision": "ACCEPT_WITH_OVERRIDE",
+  "overrideResult": {
+    "value": "1900",
+    "unit": "kcal/d"
+  },
+  "reasonCode": "OBSERVED_RESPONSE",
+  "reason": "Adjusted for current training block and observed response."
+}
+
+###
+
+### Reproduce a calculation from its stored input snapshot (spec 19.6)
+### Verifies the recorded result is still explainable. Reads the snapshot,
+### not live measurements, so it keeps working after a newer weight is
+### recorded. A mismatch is a 409 and means a formula body changed without
+### its version being bumped.
+POST {{apiPrefix}}/nutrition/calculations/{{bmrCalculationId}}/reproduce
+Authorization: Bearer {{nutritionistToken}}
+
+###

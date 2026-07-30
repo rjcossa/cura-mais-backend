@@ -32,6 +32,8 @@ from app.modules.screening_definitions.domain import models as screening_definit
 from app.modules.consultations.domain import models as consultations_models  # noqa: E402,F401
 from app.modules.prescriptions.domain import models as prescriptions_models  # noqa: E402,F401
 from app.modules.pharmacies.domain import models as pharmacies_models  # noqa: E402,F401
+from app.modules.orders.domain import models as orders_models  # noqa: E402,F401
+from app.modules.nutrition.domain import models as nutrition_models  # noqa: E402,F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

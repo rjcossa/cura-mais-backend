@@ -1,0 +1,175 @@
+### Orders — Back Office
+### Order search/detail, the support timeline, operational cancellation,
+### and the payment-webhook stand-in.
+###
+### Setup: two accounts, because the reviewer/approver split is real —
+### search/detail/timeline are reviewer-level, while operational
+### cancellation needs ORDER_CANCEL_OVERRIDE and the payment stand-in needs
+### ORDER_CORRECT (both approver-level).
+###
+###   python -m scripts.create_user --email reviewer.orders.test@example.com --role BACK_OFFICE_REVIEWER
+###   python -m scripts.create_user --email approver.orders.test@example.com --role BACK_OFFICE_APPROVER
+###
+### Run orders-customer.http first so an order exists.
+###
+### Not available in this build: saga detail/retry (spec 13.3, 13.4),
+### standalone refunds (13.6), corrections (13.7), on-demand reconciliation
+### reports (13.8), and export (13.9). There is no saga machinery, no refund
+### aggregate independent of a cancellation, and no reconciliation report
+### table. The *scheduled* half of 13.8 does run — see
+### `app/modules/orders/application/scheduled_tasks.py`.
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@reviewerEmail = reviewer.orders.test@example.com
+@reviewerPassword = SuperSecret123!
+@approverEmail = approver.orders.test@example.com
+@approverPassword = SuperSecret123!
+
+@orderId = REPLACE_WITH_ORDER_ID
+@sellerOrderId = REPLACE_WITH_SELLER_ORDER_ID
+
+### Log in as the reviewer
+# @name reviewerLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{reviewerEmail}}",
+  "password": "{{reviewerPassword}}"
+}
+
+###
+
+@reviewerToken = {{reviewerLogin.response.body.$.data.accessToken}}
+
+### Log in as the approver
+# @name approverLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{approverEmail}}",
+  "password": "{{approverPassword}}"
+}
+
+###
+
+@approverToken = {{approverLogin.response.body.$.data.accessToken}}
+
+### ---------------------------------------------------------------------
+### Read (spec 13.1, 13.2)
+### ---------------------------------------------------------------------
+
+### Search orders across every customer
+GET {{apiPrefix}}/back-office/orders?page=0&size=20
+Authorization: Bearer {{reviewerToken}}
+
+###
+
+### Filter by status / order number
+GET {{apiPrefix}}/back-office/orders?status=ACTION_REQUIRED
+Authorization: Bearer {{reviewerToken}}
+
+###
+
+### Operational order detail (includes customerUserId and captured/refunded)
+GET {{apiPrefix}}/back-office/orders/{{orderId}}
+Authorization: Bearer {{reviewerToken}}
+
+###
+
+### Support timeline
+### What this order is waiting on, what has been cancelled, and every
+### external record it touches — inventory reservations, payment intents,
+### captures, and refunds, in one place. This is what
+### `order_external_references` (spec 19.11) exists for.
+GET {{apiPrefix}}/back-office/orders/{{orderId}}/timeline
+Authorization: Bearer {{reviewerToken}}
+
+###
+
+### ---------------------------------------------------------------------
+### Payment webhook stand-in
+### ---------------------------------------------------------------------
+
+### Simulate a completed payment
+### Stands in for the missing Payments webhook, exactly as Appointments'
+### own simulate-payment endpoint does. `amount` must equal the seller
+### order's total and `currency` its currency, or the call is rejected.
+### Commits the reservation (on-hand and reserved both drop), sets the
+### seller order CONFIRMED/PAID, resolves the PAYMENT_REQUIRED action, and
+### re-derives the parent status. A repeat call is a safe no-op.
+POST {{apiPrefix}}/back-office/orders/{{orderId}}/seller-orders/{{sellerOrderId}}/simulate-payment
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "outcome": "COMPLETED",
+  "paymentReference": "PAY-{{sellerOrderId}}",
+  "amount": "100.00",
+  "currency": "MZN"
+}
+
+###
+
+### Simulate a failed payment
+### Releases the reservation and cancels the seller order — but only if it
+### is still AWAITING_PAYMENT; a failure arriving after some other
+### transition is a no-op.
+POST {{apiPrefix}}/back-office/orders/{{orderId}}/seller-orders/{{sellerOrderId}}/simulate-payment
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "outcome": "FAILED",
+  "paymentReference": "PAY-{{sellerOrderId}}",
+  "reason": "card_declined"
+}
+
+###
+
+### ---------------------------------------------------------------------
+### Operational cancellation (spec 13.5)
+### ---------------------------------------------------------------------
+
+### Cancel one seller order as an override
+### The widest eligibility of the three requester types: back office can
+### also cancel from PROCESSING, READY, and ON_HOLD, which is the point of
+### an override. Committed stock is returned and any capture refunded.
+POST {{apiPrefix}}/back-office/orders/{{orderId}}/cancel?sellerOrderId={{sellerOrderId}}
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "REGULATORY_RECALL",
+  "comments": "Escalated by support after a batch recall notice."
+}
+
+###
+
+### Cancel every eligible seller order on the parent
+### Omit `sellerOrderId` for parent scope. Returns per-seller outcomes.
+POST {{apiPrefix}}/back-office/orders/{{orderId}}/cancel
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "PLATFORM_INCIDENT",
+  "comments": "Cancelled during incident remediation."
+}
+
+###
+
+### The reviewer cannot override-cancel (403) — the reviewer/approver split
+### is enforced by permission, not just by role name.
+POST {{apiPrefix}}/back-office/orders/{{orderId}}/cancel
+Authorization: Bearer {{reviewerToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "PLATFORM_INCIDENT"
+}
+
+###

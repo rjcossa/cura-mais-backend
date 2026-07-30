@@ -44,6 +44,8 @@ from app.modules.consultations.application.scheduled_tasks import (
 )
 from app.modules.identity.api.router import identity_router
 from app.modules.identity.application.outbox_dispatcher import run_polling_loop as run_identity_outbox_loop
+from app.modules.nutrition.api.router import nutrition_router
+from app.modules.nutrition.application.outbox_dispatcher import run_polling_loop as run_nutrition_outbox_loop
 from app.modules.onboarding.api.router import onboarding_router
 from app.modules.onboarding.application.outbox_dispatcher import (
     run_polling_loop as run_onboarding_outbox_loop,
@@ -51,6 +53,9 @@ from app.modules.onboarding.application.outbox_dispatcher import (
 from app.modules.onboarding.application.scheduled_tasks import (
     run_polling_loop as run_onboarding_scheduled_tasks,
 )
+from app.modules.orders.api.router import orders_router
+from app.modules.orders.application.outbox_dispatcher import run_polling_loop as run_orders_outbox_loop
+from app.modules.orders.application.scheduled_tasks import run_polling_loop as run_orders_scheduled_tasks
 from app.modules.pharmacies.api.router import pharmacies_router
 from app.modules.pharmacies.application.outbox_dispatcher import run_polling_loop as run_pharmacies_outbox_loop
 from app.modules.prescriptions.api.router import prescriptions_router
@@ -118,6 +123,9 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(run_prescriptions_outbox_loop(stop_event=stop_event)),
         asyncio.create_task(run_prescriptions_scheduled_tasks(stop_event=stop_event)),
         asyncio.create_task(run_pharmacies_outbox_loop(stop_event=stop_event)),
+        asyncio.create_task(run_orders_outbox_loop(stop_event=stop_event)),
+        asyncio.create_task(run_orders_scheduled_tasks(stop_event=stop_event)),
+        asyncio.create_task(run_nutrition_outbox_loop(stop_event=stop_event)),
     ]
 
     yield
@@ -168,7 +176,30 @@ def create_app() -> FastAPI:
             "signing, issuance, amendment/renewal/cancellation/expiry, patient access and "
             "pharmacy access grants, pharmacy verification/review/clarification/"
             "substitution, dispense claims, dispensation and reversal, and back-office "
-            "operational controls."
+            "operational controls. "
+            "**Orders**: the commercial system of record for marketplace purchases — "
+            "checkout session creation and submission, parent/seller order placement with "
+            "real stock reservation, OTC payment to confirmation, prescription orders "
+            "end-to-end (prescription attachment at checkout, pharmacist review, claiming "
+            "the prescribed quantities at picking, and dispensation at collection, all "
+            "against the real Prescriptions module), resolvable required actions, "
+            "collection fulfilment through to completion, and cancellation with stock, "
+            "prescription-claim, and refund compensation, for customers, sellers, and the "
+            "back office. Scoped to single-currency, collection-only orders in this build; "
+            "see the module's handoff document for what's deferred (returns/disputes, "
+            "sagas, delivery). "
+            "**Nutrition**: structured nutrition-care engagements between a verified "
+            "nutritionist and a patient — engagement lifecycle and care-team membership, "
+            "nutrition assessments and structured facts, goals, measurement recording "
+            "with unit conversion, and versioned advisory-target calculations "
+            "(BMI/BMR/TDEE/energy/macronutrients/hydration) with safety clamping, "
+            "professional review and override, and reproduction from stored inputs, "
+            "plus recipe authoring with versioning, nutrient aggregation against the "
+            "Food Catalogue, allergen propagation, and back-office moderation of "
+            "platform-visible recipes. "
+            "See the module's handoff document for what's deferred (plan "
+            "authoring/publication/assignment, meal logging, adherence, progress "
+            "reviews, safety flags, referrals)."
         ),
         version="0.9.0",
         lifespan=lifespan,
@@ -222,6 +253,45 @@ def create_app() -> FastAPI:
             {"name": "Prescriptions — Patient", "description": "List/get, document status, pharmacy access grants, substitution decisions"},
             {"name": "Prescriptions — Pharmacy", "description": "Verification, review, clarification, substitution, dispense claims, dispensation, reversal"},
             {"name": "Prescriptions — Back Office", "description": "Search, restricted detail, dispensing block/unblock, void, integrity verification"},
+            {
+                "name": "Orders — Checkout",
+                "description": "Checkout session creation, retrieval, prescription attachment, and submission (placement)",
+            },
+            {
+                "name": "Orders — Customer",
+                "description": (
+                    "Current user's orders, seller-order detail, payment initiation, required actions, "
+                    "prescription allocations, cancellation"
+                ),
+            },
+            {
+                "name": "Orders — Seller",
+                "description": (
+                    "Seller-order search/detail, prescription review (accept/reject), rejection, "
+                    "collection fulfilment lifecycle, seller cancellation"
+                ),
+            },
+            {
+                "name": "Orders — Back Office",
+                "description": "Order search/detail, support timeline, payment-webhook stand-in, operational cancellation",
+            },
+            {"name": "Nutrition — Engagements", "description": "Engagement lifecycle and care-team membership (nutritionist)"},
+            {"name": "Nutrition — Assessments", "description": "Nutrition assessments and structured facts"},
+            {"name": "Nutrition — Goals", "description": "Nutrition goal creation, update, and status changes"},
+            {"name": "Nutrition — Measurements", "description": "Professional measurement recording and history"},
+            {
+                "name": "Nutrition — Recipes",
+                "description": (
+                    "Recipe authoring and versioning, ingredients with catalogue-backed nutrient "
+                    "aggregation and allergen propagation, publication, and moderation submission"
+                ),
+            },
+            {
+                "name": "Nutrition — Calculations",
+                "description": "Advisory BMI/BMR/TDEE/energy/macro/hydration targets, review and override, reproduction",
+            },
+            {"name": "Nutrition — Patient", "description": "Patient self-service reads and measurement submission"},
+            {"name": "Nutrition — Back Office", "description": "Engagement search and detail"},
             {"name": "System", "description": "Health checks"},
         ],
     )
@@ -247,6 +317,8 @@ def create_app() -> FastAPI:
     app.include_router(consultations_router, prefix=settings.api_v1_prefix)
     app.include_router(prescriptions_router, prefix=settings.api_v1_prefix)
     app.include_router(pharmacies_router, prefix=settings.api_v1_prefix)
+    app.include_router(orders_router, prefix=settings.api_v1_prefix)
+    app.include_router(nutrition_router, prefix=settings.api_v1_prefix)
 
     @app.get("/health", tags=["System"], summary="Liveness check")
     async def health() -> dict:

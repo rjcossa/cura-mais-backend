@@ -1,0 +1,295 @@
+### Orders — Customer
+### Checkout creation/retrieval/submission, order read, payment
+### initiation, required actions, and cancellation.
+###
+### Setup required before any request below will work: Orders resolves every
+### `listingId` against the real Pharmacies module — there is no mock offer
+### source, and no self-service "create a listing" API is wired up. A
+### sellable listing needs, at minimum:
+###
+###   - a `Pharmacy` row with operationalStatus ACTIVE, verificationStatus
+###     VERIFIED, marketplaceStatus PUBLISHED
+###   - a `PharmacyBranch` row under it with status ACTIVE,
+###     marketplaceStatus PUBLISHED, collectionEnabled true
+###   - a `PharmacyListing` row with status ACTIVE, publiclyVisible true,
+###     prescriptionClassification 'OTC' (a prescription-required listing is
+###     accepted into a checkout flagged ACTION_REQUIRED and only becomes
+###     placeable once a prescription is attached — see the
+###     "Prescription orders" section at the bottom of this file)
+###   - a current `PharmacyListingPrice` row in the checkout's currency
+###   - a `PharmacyInventoryBalance` row with enough onHandQuantity, or
+###     placement will reject the seller order with inventoryStatus FAILED
+###
+### `tests/test_orders_module.py::_bootstrap_pharmacy_with_listing` creates
+### exactly that set of rows and is the fastest reference for the required
+### fields. Copy the resulting listing id into `@listingId` below.
+###
+### Bootstrap the customer account:
+###   python -m scripts.create_user --email buyer.orders.test@example.com --role PATIENT
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@customerEmail = buyer.orders.test@example.com
+@customerPassword = SuperSecret123!
+
+@listingId = REPLACE_WITH_ACTIVE_OTC_LISTING_ID
+
+### Log in as the customer
+# @name customerLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{customerEmail}}",
+  "password": "{{customerPassword}}"
+}
+
+###
+
+@customerToken = {{customerLogin.response.body.$.data.accessToken}}
+
+### ---------------------------------------------------------------------
+### Checkout (spec 10.1, 10.2, 10.8)
+### ---------------------------------------------------------------------
+
+### Create a checkout session
+### `checkoutMode` must be BEST_EFFORT and `fulfilmentMode` COLLECTION —
+### ALL_OR_NOTHING and DELIVERY are both rejected in this build.
+### Send the same body twice with the same Idempotency-Key to get the same
+### checkout back; change the body and it's a 409 IDEMPOTENCY_KEY_REUSED.
+# @name createCheckout
+POST {{apiPrefix}}/order-checkouts
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+Idempotency-Key: 8f2b1c44-0000-4000-8000-000000000001
+
+{
+  "countryCode": "MZ",
+  "currency": "MZN",
+  "checkoutMode": "BEST_EFFORT",
+  "items": [
+    {
+      "listingId": "{{listingId}}",
+      "quantity": "2",
+      "fulfilmentMode": "COLLECTION"
+    }
+  ]
+}
+
+###
+
+@checkoutId = {{createCheckout.response.body.$.data.id}}
+@checkoutVersion = {{createCheckout.response.body.$.data.version}}
+
+### Get the checkout
+GET {{apiPrefix}}/order-checkouts/{{checkoutId}}
+Authorization: Bearer {{customerToken}}
+
+###
+
+### Submit the checkout (place the order)
+### Reserves stock against Pharmacies' real inventory balance per branch
+### group. A group whose offer went unsellable, or that can't reserve, is
+### created REJECTED rather than aborting the whole request.
+# @name submitCheckout
+POST {{apiPrefix}}/order-checkouts/{{checkoutId}}/submit
+Authorization: Bearer {{customerToken}}
+If-Match: "{{checkoutVersion}}"
+
+###
+
+@orderId = {{submitCheckout.response.body.$.data.orderId}}
+@sellerOrderId = {{submitCheckout.response.body.$.data.sellerOrders.0.id}}
+
+### ---------------------------------------------------------------------
+### Order read (spec 11.1-11.3)
+### ---------------------------------------------------------------------
+
+### List my orders
+GET {{apiPrefix}}/orders/me?page=0&size=20
+Authorization: Bearer {{customerToken}}
+
+###
+
+### Get one order (totals + every seller order and its items)
+GET {{apiPrefix}}/orders/{{orderId}}
+Authorization: Bearer {{customerToken}}
+
+###
+
+### Get one seller order under that parent
+### A seller order id requested under the wrong parent returns the same
+### 404 as a nonexistent one (BOLA resistance).
+GET {{apiPrefix}}/orders/{{orderId}}/seller-orders/{{sellerOrderId}}
+Authorization: Bearer {{customerToken}}
+
+###
+
+### ---------------------------------------------------------------------
+### Required actions (spec 11.4, 6.7)
+### ---------------------------------------------------------------------
+
+### List everything this order is waiting on
+### Placement opens one PAYMENT_REQUIRED action per successfully-reserved
+### seller order, addressed to CUSTOMER, with `requiredBy` set to the
+### payment deadline. Paying resolves it; cancelling or expiry cancels it.
+GET {{apiPrefix}}/orders/{{orderId}}/required-actions
+Authorization: Bearer {{customerToken}}
+
+###
+
+### Only the still-open ones
+GET {{apiPrefix}}/orders/{{orderId}}/required-actions?unresolvedOnly=true
+Authorization: Bearer {{customerToken}}
+
+###
+
+### ---------------------------------------------------------------------
+### Payment (spec 11.5)
+### ---------------------------------------------------------------------
+
+### Initiate payment for one or more seller orders
+### Requires the seller order to be AWAITING_PAYMENT with inventory
+### RESERVED. The token is passed straight to the Payments mock and is not
+### stored. Completing the payment needs the back-office
+### simulate-payment endpoint — see orders-back-office.http.
+POST {{apiPrefix}}/orders/{{orderId}}/payments
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "paymentMethodToken": "pm_token_from_provider",
+  "sellerOrderIds": ["{{sellerOrderId}}"]
+}
+
+###
+
+### ---------------------------------------------------------------------
+### Cancellation (spec 11.6-11.8)
+### ---------------------------------------------------------------------
+
+### Cancel one seller order
+### A customer may cancel while AWAITING_PAYMENT or CONFIRMED. Once the
+### pharmacy starts picking (PROCESSING/READY) this returns 409
+### ORDER_CANCELLATION_NOT_ALLOWED and cancellation has to come from the
+### seller (orders-seller.http) or back office (orders-back-office.http).
+### Unpaid -> the reservation is released. Paid -> the sold units are
+### returned to stock and the capture is refunded.
+# @name cancelSellerOrder
+POST {{apiPrefix}}/orders/{{orderId}}/seller-orders/{{sellerOrderId}}/cancel
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "CUSTOMER_CHANGED_MIND",
+  "comments": "No longer required."
+}
+
+###
+
+@cancellationId = {{cancelSellerOrder.response.body.$.data.cancellation.id}}
+
+### Cancel the whole order
+### Cancels every *eligible* seller order and reports per-seller outcomes;
+### ineligible siblings are skipped, not fatal. 409
+### ORDER_CANCELLATION_NOTHING_ELIGIBLE if nothing can be cancelled.
+POST {{apiPrefix}}/orders/{{orderId}}/cancel
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "CUSTOMER_CHANGED_MIND",
+  "comments": "Ordered by mistake."
+}
+
+###
+
+### Get cancellation status
+### `compensationPlan` is the record of what was actually unwound —
+### reservation release, stock return, refund reference.
+GET {{apiPrefix}}/orders/{{orderId}}/cancellations/{{cancellationId}}
+Authorization: Bearer {{customerToken}}
+
+###
+
+### ---------------------------------------------------------------------
+### Prescription orders (spec 10.5, 11.3) — Iteration 4
+### ---------------------------------------------------------------------
+###
+### Extra setup on top of the header's list: a second `PharmacyListing` with
+### prescriptionClassification 'PRESCRIPTION_ONLY', plus an ISSUED
+### `Prescription` for this customer with an ACTIVE `PrescriptionItem` whose
+### `medicationCatalogueItemId` matches that listing's, a
+### `PrescriptionItemBalance`, and a `PrescriptionSignature`. See
+### `tests/test_orders_module.py::_issue_prescription` for the exact rows.
+###
+### The unit codes must agree: the listing's `saleUnitCode` and the
+### prescription item's `quantityUnitCode` are compared literally, and a
+### mismatch is ORDER_PRESCRIPTION_UNIT_MISMATCH (Orders has no clinical
+### unit-conversion table).
+
+@rxListingId = REPLACE_WITH_ACTIVE_PRESCRIPTION_ONLY_LISTING_ID
+@prescriptionId = REPLACE_WITH_ISSUED_PRESCRIPTION_ID
+
+### Create a checkout holding the prescription-required listing
+### The item comes back status ACTION_REQUIRED and contributes 0 to the
+### subtotal; submitting now is ORDER_CHECKOUT_EMPTY.
+# @name createRxCheckout
+POST {{apiPrefix}}/order-checkouts
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "countryCode": "MZ",
+  "currency": "MZN",
+  "checkoutMode": "BEST_EFFORT",
+  "items": [
+    { "listingId": "{{rxListingId}}", "quantity": "2", "fulfilmentMode": "COLLECTION" }
+  ]
+}
+
+###
+
+@rxCheckoutId = {{createRxCheckout.response.body.$.data.id}}
+@rxCheckoutItemId = {{createRxCheckout.response.body.$.data.items[0].id}}
+
+### Attach the prescription to that line
+### Only the prescription id is sent — *which line of it* authorises this
+### item is resolved server-side by matching the listing's catalogue item, so
+### a client can't point a cheap listing at an expensive line's
+### authorisation. Validated against the Prescriptions module for real:
+### ownership (404 ORDER_PRESCRIPTION_NOT_FOUND for somebody else's),
+### dispensability (422 ORDER_PRESCRIPTION_NOT_DISPENSABLE if cancelled or
+### expired), a matching active line (422
+### ORDER_PRESCRIPTION_ITEM_NOT_FOUND), and remaining quantity (422
+### ORDER_PRESCRIPTION_QUANTITY_EXCEEDED).
+### On success the item flips to VALID and the checkout to READY.
+POST {{apiPrefix}}/order-checkouts/{{rxCheckoutId}}/items/{{rxCheckoutItemId}}/prescription
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "prescriptionId": "{{prescriptionId}}"
+}
+
+### Submit it — the seller order lands in AWAITING_SELLER, not AWAITING_PAYMENT
+### Stock is still reserved (the pharmacy is being asked whether it will
+### dispense, and asking without holding the stock would make an acceptance
+### meaningless), but nothing is payable until a pharmacist accepts. The
+### required action is SELLER_RESPONSE_REQUIRED, audience PHARMACIST — see
+### orders-seller.http's `accept`.
+# @name submitRxCheckout
+POST {{apiPrefix}}/order-checkouts/{{rxCheckoutId}}/submit
+Authorization: Bearer {{customerToken}}
+
+###
+
+@rxOrderId = {{submitRxCheckout.response.body.$.data.orderId}}
+
+### List this order's prescription allocations
+### One row per prescribed line: PENDING_REVIEW while the pharmacist
+### decides, APPROVED after accept, CLAIMED at picking, DISPENSED after
+### collection, RELEASED if it's cancelled in between.
+GET {{apiPrefix}}/orders/{{rxOrderId}}/prescription-allocations
+Authorization: Bearer {{customerToken}}

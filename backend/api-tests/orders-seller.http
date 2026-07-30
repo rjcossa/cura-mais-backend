@@ -1,0 +1,214 @@
+### Orders — Seller (pharmacy)
+### Seller-order search/detail, rejection, the collection fulfilment
+### lifecycle, and seller-initiated cancellation.
+###
+### Setup: every request here is scoped to the caller's own pharmacy,
+### resolved from an ACTIVE `PharmacyStaffAssignment` row (the same
+### `CurrentPharmacyId` dependency Pharmacies' own self-service routes use).
+### So the staff user below needs an assignment row on the pharmacy that
+### owns the listing used in orders-customer.http — see that file's header
+### for the full row set, and
+### `tests/test_orders_module.py::_assign_pharmacy_staff` for the
+### assignment's exact fields.
+###
+### Bootstrap the staff account:
+###   python -m scripts.create_user --email seller.orders.test@example.com --role PHARMACY_ADMIN
+###
+### Run orders-customer.http first so a seller order exists, and
+### orders-back-office.http's simulate-payment so it reaches CONFIRMED —
+### the fulfilment requests below all start from CONFIRMED.
+###
+### `accept` (spec 12.3) is available since Iteration 4 and is at the bottom
+### of this file — it is a pharmacist's prescription-review decision, not a
+### generic acknowledgement, and only prescription orders ever reach the
+### AWAITING_SELLER status it transitions out of.
+###
+### Not available in this build: `changes` (12.5) needs a requote path, and
+### return decisions (12.10) need the returns aggregate. Neither exists yet.
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@sellerEmail = seller.orders.test@example.com
+@sellerPassword = SuperSecret123!
+
+@sellerOrderId = REPLACE_WITH_SELLER_ORDER_ID
+
+### Log in as pharmacy staff
+# @name sellerLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{sellerEmail}}",
+  "password": "{{sellerPassword}}"
+}
+
+###
+
+@sellerToken = {{sellerLogin.response.body.$.data.accessToken}}
+
+### ---------------------------------------------------------------------
+### Read (spec 12.1, 12.2)
+### ---------------------------------------------------------------------
+
+### Search this pharmacy's seller orders
+### Covers every branch of the pharmacy, not just one. Another pharmacy's
+### seller orders are never returned.
+GET {{apiPrefix}}/seller-orders?page=0&size=50
+Authorization: Bearer {{sellerToken}}
+
+###
+
+### Filter by commercial status
+GET {{apiPrefix}}/seller-orders?commercial_status=CONFIRMED
+Authorization: Bearer {{sellerToken}}
+
+###
+
+### Get one seller order
+### Another pharmacy's seller order returns 403 SELLER_ORDER_SCOPE_DENIED.
+# @name getSellerOrder
+GET {{apiPrefix}}/seller-orders/{{sellerOrderId}}
+Authorization: Bearer {{sellerToken}}
+
+###
+
+@sellerOrderVersion = {{getSellerOrder.response.body.$.data.version}}
+
+### ---------------------------------------------------------------------
+### Rejection (spec 12.4)
+### ---------------------------------------------------------------------
+
+### Reject an unpaid seller order
+### Valid only from AWAITING_PAYMENT — a paid order has to be *cancelled*
+### (which refunds), not rejected, and attempting it returns 409
+### SELLER_ORDER_ACTION_NOT_ALLOWED. Releases the reservation.
+### `customerMessage` is customer-visible; `internalComments` never is.
+POST {{apiPrefix}}/seller-orders/{{sellerOrderId}}/reject
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+If-Match: "{{sellerOrderVersion}}"
+
+{
+  "reasonCode": "ITEM_NOT_AVAILABLE",
+  "customerMessage": "One item is no longer available.",
+  "internalComments": "Batch failed final quality inspection."
+}
+
+###
+
+### ---------------------------------------------------------------------
+### Collection fulfilment (spec 12.6, 12.8, and the collection half of 12.7)
+### ---------------------------------------------------------------------
+
+### Start fulfilment — CONFIRMED -> PROCESSING (fulfilment PICKING)
+### `If-Match` is optional; supply the seller order's version to be told
+### about a concurrent change instead of overwriting it. A malformed value
+### is rejected rather than ignored.
+# @name startFulfilment
+POST {{apiPrefix}}/seller-orders/{{sellerOrderId}}/fulfilment/start
+Authorization: Bearer {{sellerToken}}
+If-Match: "{{sellerOrderVersion}}"
+
+###
+
+### Mark ready — PROCESSING -> READY (fulfilment READY_FOR_COLLECTION)
+# @name markReady
+POST {{apiPrefix}}/seller-orders/{{sellerOrderId}}/ready
+Authorization: Bearer {{sellerToken}}
+
+###
+
+### Record collection — READY -> COMPLETED (fulfilment COLLECTED)
+### The edge that lets the parent order finally derive FULFILLED. Sets
+### fulfilledQuantity on every approved item and settlement ELIGIBLE.
+POST {{apiPrefix}}/seller-orders/{{sellerOrderId}}/collected
+Authorization: Bearer {{sellerToken}}
+
+###
+
+### ---------------------------------------------------------------------
+### Seller cancellation (spec 12.9)
+### ---------------------------------------------------------------------
+
+### Request seller cancellation
+### Wider eligibility than the customer's own cancel: a seller may also
+### cancel from PROCESSING and READY, because they're the ones who can
+### actually stop the work. Committed stock is returned to on-hand and any
+### capture is refunded.
+POST {{apiPrefix}}/seller-orders/{{sellerOrderId}}/cancel
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "STOCK_DAMAGED",
+  "customerMessage": "We're very sorry — this item was damaged in storage.",
+  "internalComments": "Batch failed inspection after picking."
+}
+
+###
+
+### ---------------------------------------------------------------------
+### Prescription orders (spec 12.3) — Iteration 4
+### ---------------------------------------------------------------------
+###
+### Extra setup: the requests below need a seller order in AWAITING_SELLER,
+### which only a prescription order reaches — run the "Prescription orders"
+### section of orders-customer.http first.
+###
+### **These two requests need a PHARMACIST, not just any branch staff.**
+### `accept` writes a real PrescriptionPharmacyReview into the Prescriptions
+### module, which requires an ACTIVE `PharmacyStaffAssignment` with
+### assignmentRole 'PHARMACIST' — a warehouse clerk or cashier with the
+### SELLER_ORDER_ACCEPT permission still gets 403
+### ORDER_PRESCRIPTION_PHARMACIST_REQUIRED. The same applies to
+### `fulfilment/start` and `collected` on a prescription order, which claim
+### and then consume the prescribed quantities.
+###
+###   python -m scripts.create_user --email pharmacist.orders.test@example.com --role PHARMACY_ADMIN
+###   (then insert a PharmacyStaffAssignment with assignmentRole PHARMACIST)
+
+@rxSellerOrderId = REPLACE_WITH_AWAITING_SELLER_SELLER_ORDER_ID
+
+### List a seller order's prescription allocations (the dispensing queue view)
+GET {{apiPrefix}}/seller-orders/{{rxSellerOrderId}}/prescription-allocations
+Authorization: Bearer {{sellerToken}}
+
+###
+
+### Accept — the pharmacist's prescription review
+### AWAITING_SELLER -> AWAITING_PAYMENT. All three booleans must be true;
+### anything else is 422 ORDER_PRESCRIPTION_ATTESTATION_REQUIRED. They are
+### exactly what PrescriptionPharmacyReview records, which is why Orders
+### will not default them on a pharmacist's behalf.
+### Resolves the SELLER_RESPONSE_REQUIRED action, opens the customer's
+### PAYMENT_REQUIRED one, and only then starts the payment clock.
+POST {{apiPrefix}}/seller-orders/{{rxSellerOrderId}}/accept
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+If-Match: "0"
+
+{
+  "patientIdentityConfirmed": true,
+  "signatureConfirmed": true,
+  "pharmacistAttestation": true,
+  "comments": "Verified against the signed original."
+}
+
+###
+
+### Decline to dispense
+### `reject` also accepts AWAITING_SELLER since Iteration 4. Releases the
+### reserved stock and, where a review already exists, records the refusal
+### in Prescriptions — the prescription itself is left untouched and fully
+### available, so the patient can take it elsewhere.
+POST {{apiPrefix}}/seller-orders/{{rxSellerOrderId}}/reject
+Authorization: Bearer {{sellerToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "PRESCRIPTION_ILLEGIBLE",
+  "customerMessage": "Please ask your prescriber to reissue this prescription.",
+  "internalComments": "Signature block unreadable on the scanned copy."
+}

@@ -1,0 +1,55 @@
+### Nutrition — Back Office
+### Search and restricted detail (spec 18.1-18.2). Only iteration built so
+### far — see NUTRITION_MODULE_HANDOFF.md for what back office still lacks
+### (safety-case search/assign, administrative correction, export).
+###
+### Bootstrap: python -m scripts.create_user --email nutrition.backoffice.test@example.com --role BACK_OFFICE_REVIEWER
+### (REVIEWER is enough — search/read are the only two back-office routes
+### this module has wired up to a permission check so far; approver-only
+### extras like NUTRITION_ADMIN_CORRECT/NUTRITION_EXPORT are declared but
+### unreachable until their features exist)
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@reviewerEmail = nutrition.backoffice.test@example.com
+@reviewerPassword = SuperSecret123!
+
+@engagementId = REPLACE_WITH_AN_ENGAGEMENT_ID
+@patientId = REPLACE_WITH_A_PATIENT_ID
+
+### Log in as back-office reviewer
+# @name reviewerLogin
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{reviewerEmail}}",
+  "password": "{{reviewerPassword}}"
+}
+
+###
+
+@reviewerToken = {{reviewerLogin.response.body.$.data.accessToken}}
+
+### Search engagements (note: unlike the nutritionist-facing
+### GET /nutrition/engagements, which takes engagementType camelCase,
+### this route's engagement_type/patient_id filters are plain,
+### un-aliased Pydantic parameter names — snake_case on the wire. A minor
+### existing inconsistency, not a typo.)
+GET {{apiPrefix}}/back-office/nutrition/engagements?status=ACTIVE&engagement_type=WEIGHT_MANAGEMENT&page=0&size=20
+Authorization: Bearer {{reviewerToken}}
+
+###
+
+### Search by patient
+GET {{apiPrefix}}/back-office/nutrition/engagements?patient_id={{patientId}}
+Authorization: Bearer {{reviewerToken}}
+
+###
+
+### Get engagement detail (unrestricted — no primary-nutritionist/patient/
+### care-team ownership check, unlike the professional- and patient-facing
+### GET routes; that is exactly what distinguishes back-office access)
+GET {{apiPrefix}}/back-office/nutrition/engagements/{{engagementId}}
+Authorization: Bearer {{reviewerToken}}

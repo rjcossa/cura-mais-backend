@@ -28,7 +28,54 @@ codebase-wide precedent:
   is a genuine circular reference (spec 22.19's closing `ALTER TABLE`).
   The `ForeignKey(..., use_alter=True)` below keeps SQLAlchemy's DDL
   sorter happy; the migration adds it as a separate `op.create_foreign_key`
-  after both tables exist.
+  **which was never actually written** — so this FK exists in the model and
+  not in the database. That drift is why every autogenerate run in this
+  repo proposes creating `fk_pharmacy_order_inventory_reservation` and every
+  recent migration has had to strip the proposal by hand. Fixing it means
+  either adding the constraint in a migration of its own or dropping the
+  `use_alter=True` declaration; it has not been done because the tables
+  involved are dormant (see below).
+
+## Dormant, Orders-superseded tables — do not build on these
+
+`MarketplaceCart`, `MarketplaceCartItem`, `PharmacyOrder`,
+`PharmacyOrderItem`, `PharmacyOrderPrescription`,
+`PharmacyOrderItemPrescriptionAllocation`, `PharmacyInventoryReservation`,
+`PharmacyInventoryReservationItem`,
+`PharmacyInventoryReservationAllocation`, `PharmacyOrderPaymentReference`,
+`PharmacyOrderStatusHistory`, `PharmacyOrderCancellation`,
+`PharmacyFulfilment`, `PharmacyFulfilmentItem`, and
+`PharmacyFulfilmentBatchAllocation` are **migrated but dead**: no
+repository, service, or route was ever built on any of them, and no code
+anywhere has ever written a row to one. They are transcribed schema, not a
+system.
+
+The marketplace ordering they describe is implemented by the **Orders**
+module (`app.modules.orders`) against its own fresh tables (`orders`,
+`seller_orders`, `order_items`, `order_cancellations`, ...), which is what
+the Orders spec's own section 2.8 prescribes for exactly this situation:
+keep Pharmacies authoritative for listing, inventory, picking, packing,
+dispensing, and branch fulfilment; give the order lifecycle to Orders;
+prevent dual writers. Because nothing ever wrote to these tables there was
+nothing to migrate or backfill.
+
+What Orders *does* use from this module is real and live:
+`pharmacy_listings`, `pharmacy_listing_prices`, `pharmacy_branches`,
+`pharmacies`, `pharmacy_inventory_balances`, and
+`pharmacy_inventory_movements` — read and written through Pharmacies' own
+repositories by `app.modules.orders.infrastructure.pharmacies_adapter`.
+Notably, stock reservation lives on `pharmacy_inventory_balances`'
+`reserved_quantity`/`available_quantity`, **not** on
+`PharmacyInventoryReservation`.
+
+They are left in place rather than deleted: dropping fifteen tables from
+another module's schema is a bigger unilateral change than documenting
+them, and this repo has concurrent work in flight. But treat them as
+deleted — if you find yourself reaching for one, you want the Orders
+module. One name collision is already load-bearing:
+`pharmacy_order_cancellations` owns the index name
+`ix_order_cancellations_order`, so Orders' own equivalent had to be called
+`ix_orders_cancellations_order`.
 
 No ORM `relationship()` graph, same reasoning as every other module's
 `models.py`: repositories query with explicit `select().join(...)` where

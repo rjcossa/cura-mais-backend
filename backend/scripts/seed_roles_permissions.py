@@ -269,6 +269,80 @@ PERMISSION_DESCRIPTIONS: dict[PermissionCode, str] = {
     PermissionCode.PHARMACY_SUSPEND: "Suspend a pharmacy or branch (back office)",
     PermissionCode.PHARMACY_REINSTATE: "Reinstate a suspended pharmacy or branch (back office)",
     PermissionCode.PHARMACY_LISTING_MODERATE: "Approve or reject a pharmacy listing (back office)",
+    # Orders: customer self-service
+    PermissionCode.ORDER_CHECKOUT_CREATE_SELF: "Create a checkout session for own purchase",
+    PermissionCode.ORDER_CHECKOUT_READ_SELF: "Read own checkout session",
+    PermissionCode.ORDER_CHECKOUT_UPDATE_SELF: "Modify own checkout session before submission",
+    PermissionCode.ORDER_CREATE_SELF: "Submit a checkout to place an order",
+    PermissionCode.ORDER_READ_SELF: "Read own orders",
+    PermissionCode.ORDER_ACTION_RESOLVE_SELF: "Resolve a required action on own order",
+    PermissionCode.ORDER_PAYMENT_INITIATE_SELF: "Initiate payment for own order",
+    PermissionCode.ORDER_CANCEL_SELF: "Cancel own order or seller order",
+    PermissionCode.ORDER_RETURN_REQUEST_SELF: "Request a return on own order",
+    PermissionCode.ORDER_DISPUTE_CREATE_SELF: "Open a dispute on own order",
+    # Orders: seller/pharmacy operations
+    PermissionCode.SELLER_ORDER_SEARCH: "Search own pharmacy's seller orders",
+    PermissionCode.SELLER_ORDER_READ: "Read own pharmacy's seller order detail",
+    PermissionCode.SELLER_ORDER_ACCEPT: "Accept a seller order",
+    PermissionCode.SELLER_ORDER_REJECT: "Reject a seller order",
+    PermissionCode.SELLER_ORDER_CHANGE_PROPOSE: "Propose a change to a seller order",
+    PermissionCode.SELLER_ORDER_CANCELLATION_REQUEST: "Request cancellation of a seller order",
+    PermissionCode.SELLER_ORDER_RETURN_REVIEW: "Review a return request on a seller order",
+    PermissionCode.SELLER_ORDER_TIMELINE_READ: "Read a seller order's timeline",
+    # Orders: back office
+    PermissionCode.ORDER_SEARCH: "Search orders (back office)",
+    PermissionCode.ORDER_READ: "Read any order's detail (back office)",
+    PermissionCode.ORDER_SENSITIVE_READ: "Read sensitive order fields (back office)",
+    PermissionCode.ORDER_TIMELINE_READ: "Read any order's timeline (back office)",
+    PermissionCode.ORDER_SAGA_READ: "Read order saga/workflow state (back office)",
+    PermissionCode.ORDER_OPERATION_RETRY: "Retry a failed order operation (back office)",
+    PermissionCode.ORDER_CANCEL_OVERRIDE: "Cancel an order operationally (back office)",
+    PermissionCode.ORDER_REFUND_REQUEST: "Request a refund on an order (back office)",
+    PermissionCode.ORDER_RETURN_OVERRIDE: "Override a return decision (back office)",
+    PermissionCode.ORDER_DISPUTE_MANAGE: "Manage an order dispute (back office)",
+    PermissionCode.ORDER_CORRECT: "Apply an administrative correction to an order (back office)",
+    PermissionCode.ORDER_RECONCILE: "Reconcile an order against authoritative modules (back office)",
+    PermissionCode.ORDER_EXPORT: "Export order data (back office)",
+    PermissionCode.ORDER_AUDIT_READ: "Read order audit history (back office)",
+    # Nutrition: professional self-service
+    PermissionCode.NUTRITION_ENGAGEMENT_CREATE: "Create a nutrition engagement as primary nutritionist",
+    PermissionCode.NUTRITION_ENGAGEMENT_READ_SELF: "Read a nutrition engagement one is party to",
+    PermissionCode.NUTRITION_ENGAGEMENT_UPDATE_SELF: "Update/pause/complete/terminate own nutrition engagement",
+    PermissionCode.NUTRITION_ASSESSMENT_MANAGE_SELF: "Create, record facts on, and complete a nutrition assessment",
+    PermissionCode.NUTRITION_GOAL_MANAGE_SELF: "Create, update, and change status of a nutrition goal",
+    PermissionCode.NUTRITION_MEASUREMENT_RECORD_SELF: "Record a professional nutrition measurement",
+    PermissionCode.NUTRITION_CALCULATION_REVIEW_SELF: "Review or override a nutrition calculation result",
+    PermissionCode.NUTRITION_PLAN_CREATE_SELF: "Create a nutrition plan",
+    PermissionCode.NUTRITION_PLAN_UPDATE_DRAFT_SELF: "Update a draft nutrition plan version",
+    PermissionCode.NUTRITION_PLAN_REVIEW_SELF: "Submit a nutrition plan version for review",
+    PermissionCode.NUTRITION_PLAN_PUBLISH_SELF: "Publish a nutrition plan version",
+    PermissionCode.NUTRITION_PLAN_ASSIGN_SELF: "Assign a published nutrition plan version",
+    PermissionCode.NUTRITION_PLAN_WITHDRAW_SELF: "Withdraw a nutrition plan version",
+    PermissionCode.NUTRITION_RECIPE_MANAGE_SELF: "Create and publish nutrition recipe templates",
+    PermissionCode.NUTRITION_PROGRESS_REVIEW_SELF: "Create and finalise a nutrition progress review",
+    PermissionCode.NUTRITION_SAFETY_FLAG_MANAGE_SELF: "Raise/acknowledge/resolve a nutrition safety flag",
+    PermissionCode.NUTRITION_REFERRAL_CREATE_SELF: "Issue a nutrition clinical referral",
+    PermissionCode.NUTRITION_NOTE_MANAGE_SELF: "Manage private nutrition professional notes",
+    # Nutrition: patient self-service
+    PermissionCode.NUTRITION_PLAN_READ_SELF: "Read own assigned nutrition plan",
+    PermissionCode.NUTRITION_PLAN_ACKNOWLEDGE_SELF: "Acknowledge own assigned nutrition plan",
+    PermissionCode.NUTRITION_GOAL_READ_SELF: "Read own nutrition goals",
+    PermissionCode.NUTRITION_MEAL_LOG_MANAGE_SELF: "Submit and correct own meal logs",
+    PermissionCode.NUTRITION_ADHERENCE_MANAGE_SELF: "Record own adherence entries",
+    PermissionCode.NUTRITION_MEASUREMENT_SUBMIT_SELF: "Submit own self-reported nutrition measurement",
+    PermissionCode.NUTRITION_PROGRESS_READ_SELF: "Read own nutrition progress",
+    PermissionCode.NUTRITION_SHOPPING_LIST_READ_SELF: "Read own generated shopping lists",
+    PermissionCode.NUTRITION_SHARING_MANAGE_SELF: "Manage own nutrition sharing grants",
+    # Nutrition: back office
+    PermissionCode.NUTRITION_ENGAGEMENT_SEARCH: "Search nutrition engagements (back office)",
+    PermissionCode.NUTRITION_ENGAGEMENT_READ: "Read any nutrition engagement's detail (back office)",
+    PermissionCode.NUTRITION_PROVIDER_ACTIVITY_READ: "Read a nutritionist's activity summary (back office)",
+    PermissionCode.NUTRITION_PLAN_TEMPLATE_MODERATE: "Moderate a nutrition plan/recipe template (back office)",
+    PermissionCode.NUTRITION_SAFETY_CASE_READ: "Read nutrition safety cases (back office)",
+    PermissionCode.NUTRITION_SAFETY_CASE_ASSIGN: "Assign a nutrition safety case (back office)",
+    PermissionCode.NUTRITION_ADMIN_CORRECT: "Apply an administrative correction to nutrition data (back office)",
+    PermissionCode.NUTRITION_AUDIT_READ: "Read nutrition audit history (back office)",
+    PermissionCode.NUTRITION_EXPORT: "Export nutrition data (back office)",
 }
 
 # Every authenticated user gets these regardless of role — anyone might
@@ -634,8 +708,123 @@ PHARMACY_BACKOFFICE_APPROVER_PERMISSIONS = PHARMACY_BACKOFFICE_PERMISSIONS | {
     PermissionCode.PHARMACY_LISTING_MODERATE,
 }
 
+# Orders: customer self-service (Orders spec 20.1) — granted only to
+# PATIENT, not folded into BASE_PERMISSIONS, matching how pharmacy
+# self-service permissions are scoped to PHARMACY_ADMIN rather than
+# everyone: buying medicine is a patient/consumer action, not a universal
+# platform action every role needs.
+ORDER_CUSTOMER_PERMISSIONS = {
+    PermissionCode.ORDER_CHECKOUT_CREATE_SELF,
+    PermissionCode.ORDER_CHECKOUT_READ_SELF,
+    PermissionCode.ORDER_CHECKOUT_UPDATE_SELF,
+    PermissionCode.ORDER_CREATE_SELF,
+    PermissionCode.ORDER_READ_SELF,
+    PermissionCode.ORDER_ACTION_RESOLVE_SELF,
+    PermissionCode.ORDER_PAYMENT_INITIATE_SELF,
+    PermissionCode.ORDER_CANCEL_SELF,
+    PermissionCode.ORDER_RETURN_REQUEST_SELF,
+    PermissionCode.ORDER_DISPUTE_CREATE_SELF,
+}
+
+# Orders: seller/pharmacy operations (spec 20.2) — granted to
+# PHARMACY_ADMIN alongside its existing pharmacy-management permissions.
+# Branch scoping is enforced the same way as Pharmacies' own self-service
+# routes: via the caller's active `pharmacy_staff_assignments` row, not a
+# finer-grained Identity role.
+ORDER_SELLER_PERMISSIONS = {
+    PermissionCode.SELLER_ORDER_SEARCH,
+    PermissionCode.SELLER_ORDER_READ,
+    PermissionCode.SELLER_ORDER_ACCEPT,
+    PermissionCode.SELLER_ORDER_REJECT,
+    PermissionCode.SELLER_ORDER_CHANGE_PROPOSE,
+    PermissionCode.SELLER_ORDER_CANCELLATION_REQUEST,
+    PermissionCode.SELLER_ORDER_RETURN_REVIEW,
+    PermissionCode.SELLER_ORDER_TIMELINE_READ,
+}
+
+# Orders: back office (spec 20.3) — same reviewer/approver split as every
+# other module's back-office permissions here.
+ORDER_BACKOFFICE_PERMISSIONS = {
+    PermissionCode.ORDER_SEARCH,
+    PermissionCode.ORDER_READ,
+    PermissionCode.ORDER_TIMELINE_READ,
+    PermissionCode.ORDER_SAGA_READ,
+    PermissionCode.ORDER_AUDIT_READ,
+}
+ORDER_BACKOFFICE_APPROVER_PERMISSIONS = ORDER_BACKOFFICE_PERMISSIONS | {
+    PermissionCode.ORDER_SENSITIVE_READ,
+    PermissionCode.ORDER_OPERATION_RETRY,
+    PermissionCode.ORDER_CANCEL_OVERRIDE,
+    PermissionCode.ORDER_REFUND_REQUEST,
+    PermissionCode.ORDER_RETURN_OVERRIDE,
+    PermissionCode.ORDER_DISPUTE_MANAGE,
+    PermissionCode.ORDER_CORRECT,
+    PermissionCode.ORDER_RECONCILE,
+    PermissionCode.ORDER_EXPORT,
+}
+
+# Nutrition: professional self-service (Nutrition spec 6.1) — granted only
+# to NUTRITIONIST (spec 2.1: "Only an active, verified, appropriately
+# authorised nutrition professional" may author engagements/plans — a
+# DOCTOR does not get this bundle, mirroring how PRESCRIPTION_PROVIDER_
+# PERMISSIONS is DOCTOR-only and NUTRITIONIST doesn't get it back).
+NUTRITION_PROVIDER_PERMISSIONS = {
+    PermissionCode.NUTRITION_ENGAGEMENT_CREATE,
+    PermissionCode.NUTRITION_ENGAGEMENT_READ_SELF,
+    PermissionCode.NUTRITION_ENGAGEMENT_UPDATE_SELF,
+    PermissionCode.NUTRITION_ASSESSMENT_MANAGE_SELF,
+    PermissionCode.NUTRITION_GOAL_MANAGE_SELF,
+    PermissionCode.NUTRITION_MEASUREMENT_RECORD_SELF,
+    PermissionCode.NUTRITION_CALCULATION_REVIEW_SELF,
+    PermissionCode.NUTRITION_PLAN_CREATE_SELF,
+    PermissionCode.NUTRITION_PLAN_UPDATE_DRAFT_SELF,
+    PermissionCode.NUTRITION_PLAN_REVIEW_SELF,
+    PermissionCode.NUTRITION_PLAN_PUBLISH_SELF,
+    PermissionCode.NUTRITION_PLAN_ASSIGN_SELF,
+    PermissionCode.NUTRITION_PLAN_WITHDRAW_SELF,
+    PermissionCode.NUTRITION_RECIPE_MANAGE_SELF,
+    PermissionCode.NUTRITION_PROGRESS_REVIEW_SELF,
+    PermissionCode.NUTRITION_SAFETY_FLAG_MANAGE_SELF,
+    PermissionCode.NUTRITION_REFERRAL_CREATE_SELF,
+    PermissionCode.NUTRITION_NOTE_MANAGE_SELF,
+}
+
+# Nutrition: patient self-service (Nutrition spec 6.2) — granted to PATIENT
+# alongside ORDER_CUSTOMER_PERMISSIONS, same "not everyone, just the
+# consumer-facing role" scoping as Orders' own customer bundle.
+NUTRITION_PATIENT_PERMISSIONS = {
+    PermissionCode.NUTRITION_ENGAGEMENT_READ_SELF,
+    PermissionCode.NUTRITION_PLAN_READ_SELF,
+    PermissionCode.NUTRITION_PLAN_ACKNOWLEDGE_SELF,
+    PermissionCode.NUTRITION_GOAL_READ_SELF,
+    PermissionCode.NUTRITION_MEAL_LOG_MANAGE_SELF,
+    PermissionCode.NUTRITION_ADHERENCE_MANAGE_SELF,
+    PermissionCode.NUTRITION_MEASUREMENT_SUBMIT_SELF,
+    PermissionCode.NUTRITION_PROGRESS_READ_SELF,
+    PermissionCode.NUTRITION_SHOPPING_LIST_READ_SELF,
+    PermissionCode.NUTRITION_SHARING_MANAGE_SELF,
+}
+
+# Nutrition: back office (spec 6.3) — same reviewer/approver split as every
+# other module's back-office permissions here. Case-assignment and
+# corrections are approver-only (maker-checker), matching Prescriptions'/
+# Pharmacies'/Orders' identical split.
+NUTRITION_BACKOFFICE_PERMISSIONS = {
+    PermissionCode.NUTRITION_ENGAGEMENT_SEARCH,
+    PermissionCode.NUTRITION_ENGAGEMENT_READ,
+    PermissionCode.NUTRITION_PROVIDER_ACTIVITY_READ,
+    PermissionCode.NUTRITION_SAFETY_CASE_READ,
+    PermissionCode.NUTRITION_AUDIT_READ,
+}
+NUTRITION_BACKOFFICE_APPROVER_PERMISSIONS = NUTRITION_BACKOFFICE_PERMISSIONS | {
+    PermissionCode.NUTRITION_PLAN_TEMPLATE_MODERATE,
+    PermissionCode.NUTRITION_SAFETY_CASE_ASSIGN,
+    PermissionCode.NUTRITION_ADMIN_CORRECT,
+    PermissionCode.NUTRITION_EXPORT,
+}
+
 ROLE_PERMISSIONS: dict[RoleCode, set[PermissionCode]] = {
-    RoleCode.PATIENT: BASE_PERMISSIONS,
+    RoleCode.PATIENT: BASE_PERMISSIONS | ORDER_CUSTOMER_PERMISSIONS | NUTRITION_PATIENT_PERMISSIONS,
     RoleCode.DOCTOR_APPLICANT: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS | SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS,
     # DOCTOR alone also gets SCREENING_PRIORITY_OVERRIDE — the "elevated
     # clinical permission" spec 11.4 requires to downgrade an emergency
@@ -658,9 +847,13 @@ ROLE_PERMISSIONS: dict[RoleCode, set[PermissionCode]] = {
     | SCREENING_PROVIDER_PERMISSIONS
     | SCREENING_RUNTIME_PROVIDER_PERMISSIONS
     | SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS
-    | CONSULTATION_PROVIDER_PERMISSIONS,
+    | CONSULTATION_PROVIDER_PERMISSIONS
+    | NUTRITION_PROVIDER_PERMISSIONS,
     RoleCode.HOSPITAL_ADMIN: BASE_PERMISSIONS,
-    RoleCode.PHARMACY_ADMIN: BASE_PERMISSIONS | PRESCRIPTION_PHARMACY_PERMISSIONS | PHARMACY_SELF_PERMISSIONS,
+    RoleCode.PHARMACY_ADMIN: BASE_PERMISSIONS
+    | PRESCRIPTION_PHARMACY_PERMISSIONS
+    | PHARMACY_SELF_PERMISSIONS
+    | ORDER_SELLER_PERMISSIONS,
     RoleCode.SUPPORT_AGENT: BASE_PERMISSIONS | {PermissionCode.USER_ADMIN_READ},
     RoleCode.BACK_OFFICE_REVIEWER: BASE_PERMISSIONS
     | {PermissionCode.USER_ADMIN_READ}
@@ -672,7 +865,9 @@ ROLE_PERMISSIONS: dict[RoleCode, set[PermissionCode]] = {
     | SCREENING_DEFINITIONS_REVIEWER_PERMISSIONS
     | CONSULTATION_BACKOFFICE_PERMISSIONS
     | PRESCRIPTION_BACKOFFICE_PERMISSIONS
-    | PHARMACY_BACKOFFICE_PERMISSIONS,
+    | PHARMACY_BACKOFFICE_PERMISSIONS
+    | ORDER_BACKOFFICE_PERMISSIONS
+    | NUTRITION_BACKOFFICE_PERMISSIONS,
     # BACK_OFFICE_APPROVER alone also gets SCREENING_PRIORITY_OVERRIDE —
     # the "authorised clinical role" spec 12.3 requires before an
     # administrative escalation may change a clinical outcome.
@@ -697,7 +892,9 @@ ROLE_PERMISSIONS: dict[RoleCode, set[PermissionCode]] = {
     | SCREENING_DEFINITIONS_APPROVER_PERMISSIONS
     | CONSULTATION_BACKOFFICE_APPROVER_PERMISSIONS
     | PRESCRIPTION_BACKOFFICE_APPROVER_PERMISSIONS
-    | PHARMACY_BACKOFFICE_APPROVER_PERMISSIONS,
+    | PHARMACY_BACKOFFICE_APPROVER_PERMISSIONS
+    | ORDER_BACKOFFICE_APPROVER_PERMISSIONS
+    | NUTRITION_BACKOFFICE_APPROVER_PERMISSIONS,
     RoleCode.PLATFORM_ADMIN: BASE_PERMISSIONS | set(PermissionCode),
 }
 
