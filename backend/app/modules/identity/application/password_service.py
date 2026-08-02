@@ -71,6 +71,61 @@ class PasswordService:
             aggregate_id=user.id,
         )
 
+    async def admin_set_password(
+        self,
+        user: User,
+        new_password: str,
+        *,
+        actor_user_id=None,
+        reason: str | None = None,
+        notify: bool = True,
+    ) -> None:
+        """Set a password on someone else's behalf, with neither their
+        current password nor a reset token.
+
+        The third password path, and the only one an operator can use: an
+        account whose owner has lost both their password and access to
+        their email has no self-serve way back in, and `change_password` /
+        `reset_password` each require something that person no longer has.
+
+        It is *not* a weaker path. The same policy, the same
+        password-history check, the same `token_version` bump and the same
+        full session revocation apply — the only thing it skips is proof of
+        the *old* credential, which is exactly what the operator is standing
+        in for. `notify` defaults on, and the security event records who did
+        it and why: a password changed out from under someone must be
+        visible to them and to an auditor.
+
+        There is deliberately no HTTP route for this. It is reachable only
+        from `scripts.manage_user`, i.e. by someone with database access
+        already; exposing it as an endpoint would need an admin permission,
+        rate limiting and step-up auth of its own.
+        """
+        await self._apply_new_password(user, new_password, keep_session_id=None)
+
+        await self._security_log.add_security_event(
+            IdentitySecurityEvent(
+                user_id=user.id,
+                event_type="PasswordChanged",
+                severity="HIGH",
+                details={
+                    "administrativeReset": True,
+                    "actorUserId": str(actor_user_id) if actor_user_id else None,
+                    "reason": reason,
+                },
+            )
+        )
+
+        payload = {"userId": str(user.id), "administrativeReset": True}
+        if notify and user.email:
+            payload |= {
+                "notificationCommand": NotificationCommand.PASSWORD_CHANGED,
+                "channel": "EMAIL",
+                "destination": user.email,
+                "parameters": {"administrativeReset": True},
+            }
+        await self._outbox.enqueue(IdentityEvent.PASSWORD_CHANGED, payload, aggregate_id=user.id)
+
     async def forgot_password(self, email: str) -> None:
         user = await self._users.get_by_email(normalize_email(email))
         if user is None:

@@ -101,6 +101,47 @@ cp .env.example .env
 
 A `Makefile` wraps all of the above — see `make help`.
 
+### Managing accounts from the CLI
+
+Four scripts cover the account operations that have no self-serve path —
+bootstrapping the first admin, and getting a locked-out user back in.
+Prefer the API for everything else: these bypass its permission checks by
+construction, since they talk to the database directly.
+
+```bash
+# Create an account (pre-verified and ACTIVE, so it can log in at once)
+.venv/bin/python -m scripts.create_user --email admin@example.com --role PLATFORM_ADMIN
+
+# Grant a role
+.venv/bin/python -m scripts.assign_role --email admin@example.com --role BACK_OFFICE_APPROVER
+
+# Inspect an account
+.venv/bin/python -m scripts.manage_user --email user@example.com
+
+# Set a password with neither the old one nor a reset token — the only
+# way back in for someone who has lost both their password and their email
+.venv/bin/python -m scripts.manage_user --email user@example.com --generate-password
+
+# Suspend, reactivate, clear a lockout, drop MFA, change identifiers
+.venv/bin/python -m scripts.manage_user --email user@example.com --status SUSPENDED --reason "Fraud review"
+.venv/bin/python -m scripts.manage_user --email user@example.com --unlock --reset-mfa
+
+# Delete: soft by default (row kept so clinical/financial references still
+# resolve, every credential destroyed, email freed for re-registration)
+.venv/bin/python -m scripts.delete_user --email user@example.com --dry-run
+.venv/bin/python -m scripts.delete_user --email user@example.com --yes
+
+# Really remove the row — refuses if anything still references the user
+.venv/bin/python -m scripts.delete_user --email throwaway@example.com --hard --yes
+```
+
+`manage_user` applies every flag in one transaction, and both scripts
+reuse the same application services the API does, so accounts land in the
+state a real admin action would leave them in — `token_version` bumped,
+sessions revoked, security events and outbox rows written. Each script's
+`--help` (and its module docstring) explains the trade-offs, particularly
+soft vs. hard delete.
+
 ### Python version note
 
 The project targets **Python 3.14** (the latest stable line as of writing) — that's what the `Dockerfile` uses and what's recommended for running this yourself. The code itself only uses syntax available since 3.12, so a 3.12 or 3.13 interpreter also works if that's what you have installed locally; only the Docker image is pinned to 3.14.
@@ -204,7 +245,8 @@ backend/
 ├── alembic/                      # migrations
 ├── scripts/                      # generate_jwt_keys, seed_roles_permissions,
 │                                    seed_document_requirements, seed_medical_specialities,
-│                                    export_openapi
+│                                    export_openapi, create_user, assign_role,
+│                                    manage_user, delete_user
 ├── tests/
 ├── openapi/                      # exported static spec
 ├── docker-compose.yml / Dockerfile
