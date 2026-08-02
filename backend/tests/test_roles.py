@@ -85,6 +85,81 @@ async def test_assigning_duplicate_role_rejected(client, session_factory):
     assert r.json()["error"]["code"] == "ROLE_ALREADY_ASSIGNED"
 
 
+async def test_role_can_be_revoked_and_granted_again(client, session_factory):
+    """Grant -> revoke -> grant used to 500.
+
+    `ux_user_role` was a plain `UNIQUE (user_id, role_id)`, but revoking
+    keeps the row (setting `active = false` and stamping `revoked_at`), so
+    the slot stayed occupied and the re-grant's INSERT hit the constraint.
+    Every read of `user_roles` already filters on `active`/`revoked_at`, so
+    the index is now partial and a role's grant history accumulates.
+    """
+    await client.post("/api/v1/auth/register/patient", json=patient_payload())
+    target_id = await _get_user_id(session_factory, EMAIL)
+    admin_token, _ = await _make_admin_token(session_factory, ["ROLE_ASSIGN", "ROLE_REVOKE"])
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    granted = await client.post(
+        f"/api/v1/admin/users/{target_id}/roles", headers=headers, json={"roleCode": "DOCTOR_APPLICANT"}
+    )
+    assert granted.status_code == 200, granted.text
+
+    revoked = await client.delete(f"/api/v1/admin/users/{target_id}/roles/DOCTOR_APPLICANT", headers=headers)
+    assert revoked.status_code == 200, revoked.text
+
+    regranted = await client.post(
+        f"/api/v1/admin/users/{target_id}/roles", headers=headers, json={"roleCode": "DOCTOR_APPLICANT"}
+    )
+    assert regranted.status_code == 200, regranted.text
+
+    async with session_factory() as session:
+        rows = (
+            (
+                await session.execute(
+                    select(UserRole)
+                    .join(Role, Role.id == UserRole.role_id)
+                    .where(UserRole.user_id == target_id, Role.code == "DOCTOR_APPLICANT")
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+    # Both cycles are on record: the revoked grant keeps its revocation
+    # stamp, and exactly one row is live.
+    assert len(rows) == 2
+    active = [r for r in rows if r.active]
+    assert len(active) == 1
+    assert active[0].revoked_at is None
+    assert [r for r in rows if not r.active][0].revoked_at is not None
+
+
+async def test_revoke_and_regrant_survives_several_cycles(client, session_factory):
+    await client.post("/api/v1/auth/register/patient", json=patient_payload())
+    target_id = await _get_user_id(session_factory, EMAIL)
+    admin_token, _ = await _make_admin_token(session_factory, ["ROLE_ASSIGN", "ROLE_REVOKE"])
+    headers = {"Authorization": f"Bearer {admin_token}"}
+
+    for _ in range(3):
+        granted = await client.post(
+            f"/api/v1/admin/users/{target_id}/roles", headers=headers, json={"roleCode": "NUTRITIONIST_APPLICANT"}
+        )
+        assert granted.status_code == 200, granted.text
+        revoked = await client.delete(f"/api/v1/admin/users/{target_id}/roles/NUTRITIONIST_APPLICANT", headers=headers)
+        assert revoked.status_code == 200, revoked.text
+
+    # A still-active grant is still refused — the duplicate guard is about
+    # active assignments, and that has not changed.
+    await client.post(
+        f"/api/v1/admin/users/{target_id}/roles", headers=headers, json={"roleCode": "NUTRITIONIST_APPLICANT"}
+    )
+    duplicate = await client.post(
+        f"/api/v1/admin/users/{target_id}/roles", headers=headers, json={"roleCode": "NUTRITIONIST_APPLICANT"}
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.json()["error"]["code"] == "ROLE_ALREADY_ASSIGNED"
+
+
 async def test_suspend_user_revokes_sessions_and_blocks_login(client, session_factory):
     await client.post("/api/v1/auth/register/patient", json=patient_payload())
     target_id = await _get_user_id(session_factory, EMAIL)

@@ -136,8 +136,21 @@ class SqlAlchemyRoleRepository:
         return [(row[0], row[1]) for row in (await self._session.execute(stmt)).all()]
 
     async def add_user_role(self, user_role: UserRole) -> None:
+        """`RoleService.assign_role` pre-checks `get_active_user_role`, but
+        that check is not atomic with this insert, so two concurrent grants
+        of the same role can both pass it. `ux_user_role_active` (partial —
+        it constrains live grants only, so a revoked grant never blocks a
+        new one) is the real guard; translate a violation into the same
+        domain error the pre-check would have raised rather than letting a
+        raw IntegrityError reach the caller as a 500. Same treatment
+        `SqlAlchemyUserRepository.add` already gives duplicate registrations.
+        """
         self._session.add(user_role)
-        await self._session.flush()
+        try:
+            await self._session.flush()
+        except IntegrityError as exc:
+            await self._session.rollback()
+            raise IdentityError.for_code("ROLE_ALREADY_ASSIGNED") from exc
 
     async def get_effective_permissions(self, user_id: uuid.UUID) -> set[str]:
         now = datetime.datetime.now(datetime.UTC)

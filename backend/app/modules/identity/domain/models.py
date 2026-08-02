@@ -169,7 +169,24 @@ class UserRole(Base):
     revoke_reason: Mapped[str | None] = mapped_column(String(500))
 
     __table_args__ = (
-        UniqueConstraint("user_id", "role_id", name="ux_user_role"),
+        # Partial, not a plain UNIQUE (user_id, role_id) — revoking a role
+        # keeps the row (that is what `revoked_at`/`revoked_by`/
+        # `revoke_reason` are for), so a total constraint made the slot
+        # permanently occupied and granting the same role again failed with
+        # a 500 on the INSERT. `user_roles` is a grant *history*: at most one
+        # live grant per (user, role), any number of revoked ones behind it.
+        #
+        # Safe because every read already filters `active IS TRUE AND
+        # revoked_at IS NULL` (see `SqlAlchemyRoleRepository`), so a
+        # historical row can never be mistaken for a live grant — and
+        # `get_active_user_role`'s `scalar_one_or_none()` can never see two.
+        Index(
+            "ux_user_role_active",
+            "user_id",
+            "role_id",
+            unique=True,
+            postgresql_where=text("active"),
+        ),
         Index("ix_user_roles_user_active", "user_id", "active"),
         Index("ix_user_roles_role", "role_id"),
     )
