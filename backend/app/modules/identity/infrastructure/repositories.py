@@ -45,9 +45,7 @@ class SqlAlchemyUserRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def get_by_mobile(self, mobile_number: str) -> User | None:
-        stmt = select(User).where(
-            User.mobile_number == mobile_number, User.deleted_at.is_(None)
-        )
+        stmt = select(User).where(User.mobile_number == mobile_number, User.deleted_at.is_(None))
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def add(self, user: User) -> None:
@@ -69,9 +67,7 @@ class SqlAlchemyUserRepository:
                 raise IdentityError.for_code("MOBILE_ALREADY_REGISTERED") from exc
             raise IdentityError.for_code("EMAIL_ALREADY_REGISTERED") from exc
 
-    async def get_auth_identity(
-        self, provider: str, provider_subject: str
-    ) -> AuthenticationIdentity | None:
+    async def get_auth_identity(self, provider: str, provider_subject: str) -> AuthenticationIdentity | None:
         stmt = select(AuthenticationIdentity).where(
             AuthenticationIdentity.provider == provider,
             AuthenticationIdentity.provider_subject == provider_subject,
@@ -189,9 +185,7 @@ class SqlAlchemySessionRepository:
         return list((await self._session.execute(stmt)).scalars().all())
 
     async def get_family_created_at(self, token_family_id: uuid.UUID) -> datetime.datetime | None:
-        stmt = select(func.min(UserSession.issued_at)).where(
-            UserSession.token_family_id == token_family_id
-        )
+        stmt = select(func.min(UserSession.issued_at)).where(UserSession.token_family_id == token_family_id)
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def revoke(self, user_session: UserSession, reason: str) -> None:
@@ -208,9 +202,7 @@ class SqlAlchemySessionRepository:
         result = await self._session.execute(stmt)
         return result.rowcount or 0
 
-    async def revoke_all_for_user_except(
-        self, user_id: uuid.UUID, keep_session_id: uuid.UUID, reason: str
-    ) -> int:
+    async def revoke_all_for_user_except(self, user_id: uuid.UUID, keep_session_id: uuid.UUID, reason: str) -> int:
         stmt = (
             update(UserSession)
             .where(
@@ -252,9 +244,7 @@ class SqlAlchemyVerificationRepository:
         stmt = select(VerificationToken).where(VerificationToken.id == token_id)
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def get_active_for_user(
-        self, user_id: uuid.UUID, token_type: str
-    ) -> VerificationToken | None:
+    async def get_active_for_user(self, user_id: uuid.UUID, token_type: str) -> VerificationToken | None:
         stmt = (
             select(VerificationToken)
             .where(
@@ -306,9 +296,7 @@ class SqlAlchemyMfaRepository:
         self._session.add_all(codes)
         await self._session.flush()
 
-    async def get_recovery_code_by_hash(
-        self, user_id: uuid.UUID, code_hash: str
-    ) -> UserRecoveryCode | None:
+    async def get_recovery_code_by_hash(self, user_id: uuid.UUID, code_hash: str) -> UserRecoveryCode | None:
         stmt = select(UserRecoveryCode).where(
             UserRecoveryCode.user_id == user_id,
             UserRecoveryCode.code_hash == code_hash,

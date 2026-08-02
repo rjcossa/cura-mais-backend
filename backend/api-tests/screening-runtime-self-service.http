@@ -24,6 +24,7 @@
 
 ### Log in as the admin/back-office account
 # @name adminLogin
+# Test Case: TC-SCR-RUN-SS-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -38,6 +39,7 @@ Content-Type: application/json
 
 ### Log in as the patient
 # @name patientLogin
+# Test Case: TC-SCR-RUN-SS-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -52,6 +54,7 @@ Content-Type: application/json
 
 ### Get the patient's user id (needed for the assignment body below)
 # @name patientMe
+# Test Case: TC-SCR-RUN-SS-003
 GET {{apiPrefix}}/users/me
 Authorization: Bearer {{patientToken}}
 
@@ -65,6 +68,7 @@ Authorization: Bearer {{patientToken}}
 
 ### Create a PATIENT_SELF_SERVICE assignment against the sample definition
 # @name createAssignment
+# Test Case: TC-SCR-RUN-SS-004
 POST {{apiPrefix}}/internal/screenings/assignments
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -87,10 +91,12 @@ Content-Type: application/json
 ###############################################################################
 
 ### List my assignments
+# Test Case: TC-SCR-RUN-SS-005
 GET {{apiPrefix}}/screenings/me/assignments
 Authorization: Bearer {{patientToken}}
 
 ### Get assignment detail (name, purpose, emergency disclaimer, current session)
+# Test Case: TC-SCR-RUN-SS-006
 GET {{apiPrefix}}/screenings/assignments/{{assignmentId}}
 Authorization: Bearer {{patientToken}}
 
@@ -100,6 +106,7 @@ Authorization: Bearer {{patientToken}}
 
 ### Start (or resume) a session
 # @name startSession
+# Test Case: TC-SCR-RUN-SS-007
 POST {{apiPrefix}}/screenings/assignments/{{assignmentId}}/sessions
 Authorization: Bearer {{patientToken}}
 Content-Type: application/json
@@ -116,10 +123,12 @@ Content-Type: application/json
 @sessionVersion = {{startSession.response.body.$.data.version}}
 
 ### Resume the session
+# Test Case: TC-SCR-RUN-SS-008
 GET {{apiPrefix}}/screenings/sessions/{{sessionId}}
 Authorization: Bearer {{patientToken}}
 
 ### Get the visible runtime questionnaire
+# Test Case: TC-SCR-RUN-SS-009
 GET {{apiPrefix}}/screenings/sessions/{{sessionId}}/form
 Authorization: Bearer {{patientToken}}
 
@@ -129,6 +138,7 @@ Authorization: Bearer {{patientToken}}
 
 ### Save the CHEST_PAIN answer
 # @name saveChestPain
+# Test Case: TC-SCR-RUN-SS-010
 PUT {{apiPrefix}}/screenings/sessions/{{sessionId}}/answers/CHEST_PAIN
 Authorization: Bearer {{patientToken}}
 Content-Type: application/json
@@ -144,6 +154,7 @@ Content-Type: application/json
 
 ### Save the SHORTNESS_OF_BREATH answer
 # @name saveShortnessOfBreath
+# Test Case: TC-SCR-RUN-SS-011
 PUT {{apiPrefix}}/screenings/sessions/{{sessionId}}/answers/SHORTNESS_OF_BREATH
 Authorization: Bearer {{patientToken}}
 Content-Type: application/json
@@ -159,6 +170,7 @@ Content-Type: application/json
 
 ### Save the SYMPTOM_SEVERITY answer (single choice)
 # @name saveSeverity
+# Test Case: TC-SCR-RUN-SS-012
 PUT {{apiPrefix}}/screenings/sessions/{{sessionId}}/answers/SYMPTOM_SEVERITY
 Authorization: Bearer {{patientToken}}
 Content-Type: application/json
@@ -174,6 +186,7 @@ Content-Type: application/json
 
 ### Save the SYMPTOM_DURATION_DAYS answer
 # @name saveDuration
+# Test Case: TC-SCR-RUN-SS-013
 PUT {{apiPrefix}}/screenings/sessions/{{sessionId}}/answers/SYMPTOM_DURATION_DAYS
 Authorization: Bearer {{patientToken}}
 Content-Type: application/json
@@ -189,6 +202,7 @@ Content-Type: application/json
 
 ### Save a batch: HAS_CURRENT_MEDICATION + (now-visible) CURRENT_MEDICATIONS
 # @name saveBatch
+# Test Case: TC-SCR-RUN-SS-014
 PUT {{apiPrefix}}/screenings/sessions/{{sessionId}}/answers
 Authorization: Bearer {{patientToken}}
 Content-Type: application/json
@@ -210,15 +224,18 @@ Content-Type: application/json
 ###############################################################################
 
 ### Get progress
+# Test Case: TC-SCR-RUN-SS-015
 GET {{apiPrefix}}/screenings/sessions/{{sessionId}}/progress
 Authorization: Bearer {{patientToken}}
 
 ### Validate completion without submitting
+# Test Case: TC-SCR-RUN-SS-016
 POST {{apiPrefix}}/screenings/sessions/{{sessionId}}/validate
 Authorization: Bearer {{patientToken}}
 
 ### Submit the session
 # @name submit
+# Test Case: TC-SCR-RUN-SS-017
 POST {{apiPrefix}}/screenings/sessions/{{sessionId}}/submit
 Authorization: Bearer {{patientToken}}
 Content-Type: application/json
@@ -230,5 +247,6 @@ Content-Type: application/json
 }
 
 ### Assignment should now show COMPLETED
+# Test Case: TC-SCR-RUN-SS-018
 GET {{apiPrefix}}/screenings/assignments/{{assignmentId}}
 Authorization: Bearer {{patientToken}}

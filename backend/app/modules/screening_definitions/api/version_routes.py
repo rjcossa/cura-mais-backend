@@ -41,16 +41,18 @@ from app.modules.screening_definitions.application.schemas import (
 from app.modules.screening_definitions.application.template_service import TemplateService
 from app.modules.screening_definitions.application.version_service import VersionService
 
-router = APIRouter(prefix="/screening-definitions", tags=["Screening Definitions — Versions"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screening-definitions",
+    tags=["Screening Definitions — Versions"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _summary_out(version) -> dict:
     return VersionSummaryOut.model_validate(version, from_attributes=True).model_dump(by_alias=True, mode="json")
 
 
-async def _load(
-    version_service: VersionService, template_service: TemplateService, version_id: uuid.UUID
-):
+async def _load(version_service: VersionService, template_service: TemplateService, version_id: uuid.UUID):
     version = await version_service.get_version(version_id)
     template = await template_service.get_template(version.template_id)
     return version, template
@@ -84,7 +86,11 @@ async def get_version(
     return success(VersionDetailOut.model_validate(definition).model_dump(by_alias=True, mode="json"))
 
 
-@router.patch("/versions/{version_id}", summary="Update a draft version's own content (introduction/completion/emergency-disclaimer text, estimated duration)")
+@router.patch(
+    "/versions/{version_id}",
+    summary="Update a draft version's own content (introduction/completion/emergency-disclaimer text, estimated "
+    "duration)",
+)
 async def update_version_content(
     version_id: uuid.UUID,
     body: UpdateVersionContentRequest,
@@ -112,7 +118,9 @@ async def clone_version(
 ):
     version, template = await _load(version_service, template_service, version_id)
     await require_template_write_access(auth, db, template)
-    new_version = await version_service.clone_version(version, actor_id=auth.user.id, change_summary=body.change_summary)
+    new_version = await version_service.clone_version(
+        version, actor_id=auth.user.id, change_summary=body.change_summary
+    )
     await flush_and_refresh(db, new_version)
     return success(_summary_out(new_version))
 
@@ -144,10 +152,19 @@ async def submit_for_review(
     await require_template_submit_access(auth, db, template)
     now = datetime.datetime.now(datetime.UTC)
     version, validation = await version_service.submit_for_review(
-        version, actor_id=auth.user.id, change_summary=body.change_summary, clinical_rationale=body.clinical_rationale, now=now
+        version,
+        actor_id=auth.user.id,
+        change_summary=body.change_summary,
+        clinical_rationale=body.clinical_rationale,
+        now=now,
     )
     await flush_and_refresh(db, version)
-    return success({**_summary_out(version), "validationStatus": ValidationResultOut.model_validate(validation).model_dump(by_alias=True, mode="json")})
+    return success(
+        {
+            **_summary_out(version),
+            "validationStatus": ValidationResultOut.model_validate(validation).model_dump(by_alias=True, mode="json"),
+        }
+    )
 
 
 @router.post("/versions/{version_id}/approve", summary="Approve a version in review")
@@ -179,7 +196,9 @@ async def reject_version(
     require_approve_permission(auth)
     version, _template = await _load(version_service, template_service, version_id)
     now = datetime.datetime.now(datetime.UTC)
-    version = await version_service.reject_version(version, actor_id=auth.user.id, reason_code=body.reason_code, comments=body.comments, now=now)
+    version = await version_service.reject_version(
+        version, actor_id=auth.user.id, reason_code=body.reason_code, comments=body.comments, now=now
+    )
     await flush_and_refresh(db, version)
     return success(_summary_out(version))
 
@@ -196,7 +215,13 @@ async def publish_version(
     require_publish_permission(auth)
     version, _template = await _load(version_service, template_service, version_id)
     now = datetime.datetime.now(datetime.UTC)
-    version = await version_service.publish_version(version, actor_id=auth.user.id, effective_from=body.effective_from, effective_until=body.effective_until, now=now)
+    version = await version_service.publish_version(
+        version,
+        actor_id=auth.user.id,
+        effective_from=body.effective_from,
+        effective_until=body.effective_until,
+        now=now,
+    )
     await flush_and_refresh(db, version)
     return success(_summary_out(version))
 

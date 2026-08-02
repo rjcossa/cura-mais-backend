@@ -40,7 +40,12 @@ async def _version_with_two_questions(client, headers, session_factory, user_id)
     q2 = (
         await client.post(
             f"/api/v1/screening-definitions/sections/{section}/questions",
-            json={"code": "MED_NAME", "questionType": "SHORT_TEXT", "prompt": {"en": "Which medication?"}, "displayOrder": 2},
+            json={
+                "code": "MED_NAME",
+                "questionType": "SHORT_TEXT",
+                "prompt": {"en": "Which medication?"},
+                "displayOrder": 2,
+            },
             headers=headers,
         )
     ).json()["data"]["id"]
@@ -56,7 +61,10 @@ async def test_valid_earlier_question_dependency_accepted(client, session_factor
         json={
             "targetType": "QUESTION",
             "targetId": q2,
-            "expression": {"operator": "AND", "conditions": [{"sourceQuestionCode": "HAS_MED", "comparison": "EQUALS", "value": True}]},
+            "expression": {
+                "operator": "AND",
+                "conditions": [{"sourceQuestionCode": "HAS_MED", "comparison": "EQUALS", "value": True}],
+            },
         },
         headers=headers,
     )
@@ -74,7 +82,10 @@ async def test_dependency_on_later_question_rejected(client, session_factory):
         json={
             "targetType": "QUESTION",
             "targetId": q1,
-            "expression": {"operator": "AND", "conditions": [{"sourceQuestionCode": "MED_NAME", "comparison": "EQUALS", "value": "x"}]},
+            "expression": {
+                "operator": "AND",
+                "conditions": [{"sourceQuestionCode": "MED_NAME", "comparison": "EQUALS", "value": "x"}],
+            },
         },
         headers=headers,
     )
@@ -92,7 +103,10 @@ async def test_type_mismatch_rejected(client, session_factory):
         json={
             "targetType": "QUESTION",
             "targetId": q2,
-            "expression": {"operator": "AND", "conditions": [{"sourceQuestionCode": "HAS_MED", "comparison": "GREATER_THAN", "value": 1}]},
+            "expression": {
+                "operator": "AND",
+                "conditions": [{"sourceQuestionCode": "HAS_MED", "comparison": "GREATER_THAN", "value": 1}],
+            },
         },
         headers=headers,
     )
@@ -109,7 +123,10 @@ async def test_unknown_source_question_rejected(client, session_factory):
         json={
             "targetType": "QUESTION",
             "targetId": q2,
-            "expression": {"operator": "AND", "conditions": [{"sourceQuestionCode": "DOES_NOT_EXIST", "comparison": "EQUALS", "value": True}]},
+            "expression": {
+                "operator": "AND",
+                "conditions": [{"sourceQuestionCode": "DOES_NOT_EXIST", "comparison": "EQUALS", "value": True}],
+            },
         },
         headers=headers,
     )

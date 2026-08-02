@@ -167,9 +167,7 @@ class AuthenticationService:
         issued = await self._tokens.issue_session(user, device)
         # Re-issue the access token with mfa_verified=True now that the
         # challenge has been satisfied for this login.
-        access_token, expires_in = await self._tokens.create_access_token(
-            user, issued.session.id, mfa_verified=True
-        )
+        access_token, expires_in = await self._tokens.create_access_token(user, issued.session.id, mfa_verified=True)
         user.last_login_at = datetime.datetime.now(datetime.UTC)
 
         await self._outbox.enqueue(
@@ -184,9 +182,7 @@ class AuthenticationService:
             mfa_required=False,
         )
 
-    async def _handle_failed_password(
-        self, user: User, identifier_hash: str, device: DeviceInfo
-    ) -> None:
+    async def _handle_failed_password(self, user: User, identifier_hash: str, device: DeviceInfo) -> None:
         user.failed_login_attempts += 1
         await self._record_attempt(user.id, identifier_hash, "FAILURE", "INVALID_PASSWORD", device)
 

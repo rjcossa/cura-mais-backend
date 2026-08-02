@@ -1,5 +1,5 @@
 """Enum value sets for the Screening Definitions module (agent-1 spec
-sections 4-5, 11, 13, 15). Plain `str, Enum` classes, same convention as
+sections 4-5, 11, 13, 15). Plain `StrEnum` classes, same convention as
 every other module's `domain/enums.py` — values transcribed directly from
 the spec's CHECK constraints so the Python-side and database-side
 vocabularies never drift apart.
@@ -7,10 +7,10 @@ vocabularies never drift apart.
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class TemplateType(str, Enum):
+class TemplateType(StrEnum):
     """Spec 15.1 `template_type` check."""
 
     PRE_CONSULTATION = "PRE_CONSULTATION"
@@ -21,7 +21,7 @@ class TemplateType(str, Enum):
     GENERAL_ASSESSMENT = "GENERAL_ASSESSMENT"
 
 
-class OwnerType(str, Enum):
+class OwnerType(StrEnum):
     """Spec 15.1 `owner_type` check."""
 
     PLATFORM = "PLATFORM"
@@ -29,7 +29,7 @@ class OwnerType(str, Enum):
     INSTITUTION = "INSTITUTION"
 
 
-class VersionStatus(str, Enum):
+class VersionStatus(StrEnum):
     """Spec 4.2 / 15.2 `status` check."""
 
     DRAFT = "DRAFT"
@@ -61,7 +61,7 @@ VERSION_STATUS_TRANSITIONS: dict[str, frozenset[str]] = {
 EDITABLE_VERSION_STATUSES: frozenset[str] = frozenset({VersionStatus.DRAFT.value, VersionStatus.REJECTED.value})
 
 
-class QuestionType(str, Enum):
+class QuestionType(StrEnum):
     """Spec 4.4 / 15.4 `question_type` check."""
 
     SINGLE_CHOICE = "SINGLE_CHOICE"
@@ -91,7 +91,9 @@ class QuestionType(str, Enum):
 # Question types requiring >= 2 active options at submit-for-review time
 # (spec 5.3 "Choice questions have fewer than the required number of
 # options").
-CHOICE_QUESTION_TYPES: frozenset[str] = frozenset({QuestionType.SINGLE_CHOICE.value, QuestionType.MULTIPLE_CHOICE.value})
+CHOICE_QUESTION_TYPES: frozenset[str] = frozenset(
+    {QuestionType.SINGLE_CHOICE.value, QuestionType.MULTIPLE_CHOICE.value}
+)
 
 # Question types whose answer is a single orderable scalar, i.e. eligible
 # for GREATER_THAN/LESS_THAN/BETWEEN visibility/scoring comparisons.
@@ -125,14 +127,14 @@ MULTI_VALUE_QUESTION_TYPES: frozenset[str] = frozenset(
 )
 
 
-class VisibilityTargetType(str, Enum):
+class VisibilityTargetType(StrEnum):
     """Spec 11.1 / 15.6 `target_type` check."""
 
     SECTION = "SECTION"
     QUESTION = "QUESTION"
 
 
-class ComparisonOperator(str, Enum):
+class ComparisonOperator(StrEnum):
     """Spec 11.1's supported comparisons list."""
 
     EQUALS = "EQUALS"
@@ -179,7 +181,7 @@ UNIVERSAL_COMPARISONS: frozenset[str] = frozenset(
 )
 
 
-class ConditionOperator(str, Enum):
+class ConditionOperator(StrEnum):
     """Boolean group operator for a condition-tree node (spec 11.1, 13.1)."""
 
     AND = "AND"
@@ -187,7 +189,7 @@ class ConditionOperator(str, Enum):
     NOT = "NOT"
 
 
-class ConditionSourceType(str, Enum):
+class ConditionSourceType(StrEnum):
     """Spec 13.1 evaluation-rule condition `sourceType`. Visibility rules
     (11.1) have no `sourceType` field at all — every leaf implicitly
     references a question via `sourceQuestionCode`, equivalent to ANSWER.
@@ -199,7 +201,7 @@ class ConditionSourceType(str, Enum):
     ASSIGNMENT_CONTEXT = "ASSIGNMENT_CONTEXT"
 
 
-class ScoringAggregationMethod(str, Enum):
+class ScoringAggregationMethod(StrEnum):
     """Spec 15.7 `aggregation_method` check."""
 
     SUM = "SUM"
@@ -209,7 +211,7 @@ class ScoringAggregationMethod(str, Enum):
     COUNT = "COUNT"
 
 
-class RuleCategory(str, Enum):
+class RuleCategory(StrEnum):
     """Spec 13.2 / 15.9 `rule_category` check."""
 
     EMERGENCY = "EMERGENCY"
@@ -221,7 +223,7 @@ class RuleCategory(str, Enum):
     FOLLOW_UP = "FOLLOW_UP"
 
 
-class RuleActionType(str, Enum):
+class RuleActionType(StrEnum):
     """Spec 4.9 / 15.10 `action_type` check."""
 
     SET_PRIORITY = "SET_PRIORITY"
@@ -234,7 +236,7 @@ class RuleActionType(str, Enum):
     REQUEST_FOLLOW_UP_QUESTIONNAIRE = "REQUEST_FOLLOW_UP_QUESTIONNAIRE"
 
 
-class ApprovalDecision(str, Enum):
+class ApprovalDecision(StrEnum):
     """Spec 15.11 `decision` check."""
 
     APPROVED = "APPROVED"

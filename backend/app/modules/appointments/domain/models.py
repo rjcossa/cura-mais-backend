@@ -371,9 +371,7 @@ class Appointment(Base):
             name="appointment_payment_status_check",
         ),
         CheckConstraint("end_at > start_at", name="appointment_time_check"),
-        CheckConstraint(
-            "pro_bono = TRUE OR price_amount IS NULL OR price_amount >= 0", name="appointment_price_check"
-        ),
+        CheckConstraint("pro_bono = TRUE OR price_amount IS NULL OR price_amount >= 0", name="appointment_price_check"),
         CheckConstraint("reschedule_count >= 0", name="appointment_reschedule_count_check"),
         Index("ix_appointments_provider_time", "provider_id", "start_at", "status"),
         Index("ix_appointments_status_time", "status", "start_at"),
@@ -599,9 +597,7 @@ class AppointmentWaitlistEntry(Base):
     expires_at: Mapped[datetime.datetime | None] = mapped_column()
 
     __table_args__ = (
-        CheckConstraint(
-            "status IN ('ACTIVE','NOTIFIED','BOOKED','EXPIRED','CANCELLED')", name="waitlist_status_check"
-        ),
+        CheckConstraint("status IN ('ACTIVE','NOTIFIED','BOOKED','EXPIRED','CANCELLED')", name="waitlist_status_check"),
         CheckConstraint("date_to >= date_from", name="waitlist_date_check"),
         Index("ix_waitlist_matching", "provider_id", "service_id", "status", "date_from", "date_to"),
     )

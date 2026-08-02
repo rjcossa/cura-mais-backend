@@ -583,7 +583,11 @@ class CancellationService:
             external_system=ExternalSystem.PAYMENTS.value,
             external_reference=refund_reference,
             status="COMPLETED",
-            metadata={"amount": str(refund_amount), "currency": seller_order.currency, "reason": cancellation.reason_code},
+            metadata={
+                "amount": str(refund_amount),
+                "currency": seller_order.currency,
+                "reason": cancellation.reason_code,
+            },
         )
 
         previous_payment = seller_order.payment_status

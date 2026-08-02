@@ -101,7 +101,11 @@ class ScreeningQueryService:
         review = await self._provider_reviews.get_for_evaluation(evaluation.id)
         review_completed = review is not None and review.status == "COMPLETED"
         priority = review.final_priority if review_completed and review.final_priority else evaluation.overall_priority
-        booking = review.booking_eligibility if review_completed and review.booking_eligibility else evaluation.booking_eligibility
+        booking = (
+            review.booking_eligibility
+            if review_completed and review.booking_eligibility
+            else evaluation.booking_eligibility
+        )
         return {"evaluation": evaluation, "review": review, "priority": priority, "bookingEligibility": booking}
 
     async def is_booking_allowed(self, appointment_id: uuid.UUID) -> bool:
@@ -124,7 +128,12 @@ class ScreeningQueryService:
 
 def build_patient_result(evaluation: ScreeningEvaluation, recommendations) -> dict[str, Any]:
     if evaluation.status in _UNAVAILABLE_STATUSES:
-        guidance = [{"code": "SCREENING_RESULT_UNAVAILABLE", "message": get_guidance_message("SCREENING_RESULT_UNAVAILABLE")["message"]}]
+        guidance = [
+            {
+                "code": "SCREENING_RESULT_UNAVAILABLE",
+                "message": get_guidance_message("SCREENING_RESULT_UNAVAILABLE")["message"],
+            }
+        ]
         return {
             "evaluationId": evaluation.id,
             "status": evaluation.status,
@@ -149,7 +158,9 @@ def build_patient_result(evaluation: ScreeningEvaluation, recommendations) -> di
         "evaluationId": evaluation.id,
         "status": evaluation.status,
         "priority": evaluation.overall_priority if is_completed else None,
-        "label": _PRIORITY_LABELS.get(evaluation.overall_priority, evaluation.overall_priority) if is_completed else None,
+        "label": _PRIORITY_LABELS.get(evaluation.overall_priority, evaluation.overall_priority)
+        if is_completed
+        else None,
         "isDiagnosis": False,
         "guidance": guidance_items,
         "bookingEligibility": evaluation.booking_eligibility,

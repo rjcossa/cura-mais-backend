@@ -117,5 +117,7 @@ class PharmacyPortAdapter:
     async def _require_by_application_id(self, application_id: uuid.UUID) -> Pharmacy:
         pharmacy = await self._pharmacy_repo.get_by_onboarding_application_id(application_id)
         if pharmacy is None:
-            raise PharmacyError.for_code("PHARMACY_NOT_FOUND", f"No pharmacy record exists for application {application_id}.")
+            raise PharmacyError.for_code(
+                "PHARMACY_NOT_FOUND", f"No pharmacy record exists for application {application_id}."
+            )
         return pharmacy

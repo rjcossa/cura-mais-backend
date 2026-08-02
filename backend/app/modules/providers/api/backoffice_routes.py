@@ -101,12 +101,18 @@ async def search_providers(
     )
     content = [ProviderSearchResultOut.model_validate(p, from_attributes=True) for p in rows]
     out = PagedProvidersOut(
-        content=content, page=page, size=size, total_elements=total, total_pages=max(1, math.ceil(total / size)) if total else 0
+        content=content,
+        page=page,
+        size=size,
+        total_elements=total,
+        total_pages=max(1, math.ceil(total / size)) if total else 0,
     )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
-@router.get("/{provider_id}", summary="Get provider detail", dependencies=[Depends(require_permission("PROVIDER_READ"))])
+@router.get(
+    "/{provider_id}", summary="Get provider detail", dependencies=[Depends(require_permission("PROVIDER_READ"))]
+)
 async def get_provider_detail(
     provider_id: uuid.UUID,
     profile_service: Annotated[ProfileService, Depends(get_profile_service)],
@@ -138,14 +144,35 @@ async def get_provider_detail(
     return success(
         {
             "provider": _profile_out(provider),
-            "registrations": [RegistrationOut.model_validate(r, from_attributes=True).model_dump(by_alias=True, mode="json") for r in registrations],
-            "qualifications": [QualificationOut.model_validate(q, from_attributes=True).model_dump(by_alias=True, mode="json") for q in qualifications],
-            "specialities": [ProviderSpecialityOut.model_validate(s, from_attributes=True).model_dump(by_alias=True, mode="json") for s in specialities],
+            "registrations": [
+                RegistrationOut.model_validate(r, from_attributes=True).model_dump(by_alias=True, mode="json")
+                for r in registrations
+            ],
+            "qualifications": [
+                QualificationOut.model_validate(q, from_attributes=True).model_dump(by_alias=True, mode="json")
+                for q in qualifications
+            ],
+            "specialities": [
+                ProviderSpecialityOut.model_validate(s, from_attributes=True).model_dump(by_alias=True, mode="json")
+                for s in specialities
+            ],
             "services": services_out,
-            "locations": [LocationOut.model_validate(loc, from_attributes=True).model_dump(by_alias=True, mode="json") for loc in locations],
-            "affiliations": [AffiliationOut.model_validate(a, from_attributes=True).model_dump(by_alias=True, mode="json") for a in affiliations],
-            "statusHistory": [StatusHistoryOut.model_validate(h, from_attributes=True).model_dump(by_alias=True, mode="json") for h in status_history],
-            "publicationHistory": [PublicationHistoryOut.model_validate(h, from_attributes=True).model_dump(by_alias=True, mode="json") for h in publication_history],
+            "locations": [
+                LocationOut.model_validate(loc, from_attributes=True).model_dump(by_alias=True, mode="json")
+                for loc in locations
+            ],
+            "affiliations": [
+                AffiliationOut.model_validate(a, from_attributes=True).model_dump(by_alias=True, mode="json")
+                for a in affiliations
+            ],
+            "statusHistory": [
+                StatusHistoryOut.model_validate(h, from_attributes=True).model_dump(by_alias=True, mode="json")
+                for h in status_history
+            ],
+            "publicationHistory": [
+                PublicationHistoryOut.model_validate(h, from_attributes=True).model_dump(by_alias=True, mode="json")
+                for h in publication_history
+            ],
         }
     )
 
@@ -155,9 +182,16 @@ async def get_provider_detail(
     summary="Get provider status history",
     dependencies=[Depends(require_permission("PROVIDER_STATUS_HISTORY_READ"))],
 )
-async def get_status_history(provider_id: uuid.UUID, provider_repo: Annotated[ProviderRepository, Depends(get_provider_repo)]):
+async def get_status_history(
+    provider_id: uuid.UUID, provider_repo: Annotated[ProviderRepository, Depends(get_provider_repo)]
+):
     history = await provider_repo.list_status_history(provider_id)
-    return success([StatusHistoryOut.model_validate(h, from_attributes=True).model_dump(by_alias=True, mode="json") for h in history])
+    return success(
+        [
+            StatusHistoryOut.model_validate(h, from_attributes=True).model_dump(by_alias=True, mode="json")
+            for h in history
+        ]
+    )
 
 
 @router.get(
@@ -165,12 +199,21 @@ async def get_status_history(provider_id: uuid.UUID, provider_repo: Annotated[Pr
     summary="Get provider publication history",
     dependencies=[Depends(require_permission("PROVIDER_PUBLICATION_HISTORY_READ"))],
 )
-async def get_publication_history(provider_id: uuid.UUID, provider_repo: Annotated[ProviderRepository, Depends(get_provider_repo)]):
+async def get_publication_history(
+    provider_id: uuid.UUID, provider_repo: Annotated[ProviderRepository, Depends(get_provider_repo)]
+):
     history = await provider_repo.list_publication_history(provider_id)
-    return success([PublicationHistoryOut.model_validate(h, from_attributes=True).model_dump(by_alias=True, mode="json") for h in history])
+    return success(
+        [
+            PublicationHistoryOut.model_validate(h, from_attributes=True).model_dump(by_alias=True, mode="json")
+            for h in history
+        ]
+    )
 
 
-@router.patch("/{provider_id}", summary="Correct provider data", dependencies=[Depends(require_permission("PROVIDER_CORRECT"))])
+@router.patch(
+    "/{provider_id}", summary="Correct provider data", dependencies=[Depends(require_permission("PROVIDER_CORRECT"))]
+)
 async def correct_provider(
     provider_id: uuid.UUID,
     body: CorrectProviderRequest,
@@ -185,7 +228,11 @@ async def correct_provider(
     return success(_profile_out(provider))
 
 
-@router.post("/{provider_id}/suspend", summary="Suspend a provider profile", dependencies=[Depends(require_permission("PROVIDER_SUSPEND"))])
+@router.post(
+    "/{provider_id}/suspend",
+    summary="Suspend a provider profile",
+    dependencies=[Depends(require_permission("PROVIDER_SUSPEND"))],
+)
 async def suspend_provider(
     provider_id: uuid.UUID,
     body: SuspendProviderRequest,
@@ -208,7 +255,11 @@ async def suspend_provider(
     return success(_profile_out(provider))
 
 
-@router.post("/{provider_id}/reinstate", summary="Reinstate a provider", dependencies=[Depends(require_permission("PROVIDER_REINSTATE"))])
+@router.post(
+    "/{provider_id}/reinstate",
+    summary="Reinstate a provider",
+    dependencies=[Depends(require_permission("PROVIDER_REINSTATE"))],
+)
 async def reinstate_provider(
     provider_id: uuid.UUID,
     body: ReinstateProviderRequest,
@@ -224,7 +275,11 @@ async def reinstate_provider(
     return success(_profile_out(provider))
 
 
-@router.post("/{provider_id}/hide", summary="Administratively hide a provider profile", dependencies=[Depends(require_permission("PROVIDER_HIDE"))])
+@router.post(
+    "/{provider_id}/hide",
+    summary="Administratively hide a provider profile",
+    dependencies=[Depends(require_permission("PROVIDER_HIDE"))],
+)
 async def hide_provider(
     provider_id: uuid.UUID,
     body: HideProviderRequest,
@@ -233,7 +288,9 @@ async def hide_provider(
     profile_service: Annotated[ProfileService, Depends(get_profile_service)],
 ):
     provider = await profile_service.get_provider(provider_id)
-    await profile_service.hide_provider(provider, reason_code=body.reason_code, comments=body.comments, changed_by=auth.user.id)
+    await profile_service.hide_provider(
+        provider, reason_code=body.reason_code, comments=body.comments, changed_by=auth.user.id
+    )
     await flush_and_refresh(db, provider)
     return success(_profile_out(provider))
 
@@ -253,7 +310,9 @@ async def confirm_affiliation(
     affiliation = await affiliation_service.get_owned(provider_id, affiliation_id)
     affiliation = await affiliation_service.confirm(affiliation, confirmed_by=auth.user.id)
     await flush_and_refresh(db, affiliation)
-    return success(AffiliationOut.model_validate(affiliation, from_attributes=True).model_dump(by_alias=True, mode="json"))
+    return success(
+        AffiliationOut.model_validate(affiliation, from_attributes=True).model_dump(by_alias=True, mode="json")
+    )
 
 
 @router.post(
@@ -271,4 +330,6 @@ async def reject_affiliation(
     affiliation = await affiliation_service.get_owned(provider_id, affiliation_id)
     affiliation = await affiliation_service.reject(affiliation, reason=body.reason)
     await flush_and_refresh(db, affiliation)
-    return success(AffiliationOut.model_validate(affiliation, from_attributes=True).model_dump(by_alias=True, mode="json"))
+    return success(
+        AffiliationOut.model_validate(affiliation, from_attributes=True).model_dump(by_alias=True, mode="json")
+    )

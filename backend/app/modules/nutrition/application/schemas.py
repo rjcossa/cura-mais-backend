@@ -439,3 +439,197 @@ class RecipeOut(CamelModel):
     created_at: datetime.datetime
     version: int
     versions: list[RecipeVersionOut] = Field(default_factory=list)
+
+
+# --- Plans (spec 14, 16.1, 23.10-23.12) --------------------------------------
+
+
+class CreatePlanRequest(CamelModel):
+    title: str = Field(min_length=1, max_length=300)
+    summary: str | None = None
+    plan_type: str
+    duration_days: int = Field(default=7, ge=1, le=366)
+
+
+class UpdatePlanDraftRequest(CamelModel):
+    duration_days: int | None = Field(default=None, ge=1, le=366)
+    notes: str | None = None
+
+
+class AddPlanDayRequest(CamelModel):
+    day_number: int = Field(ge=1, le=366)
+    label: str | None = Field(default=None, max_length=200)
+
+
+class AddPlanMealRequest(CamelModel):
+    meal_code: str
+    scheduled_time: datetime.time | None = None
+    notes: str | None = None
+
+
+class AddPlanItemRequest(CamelModel):
+    """One item, or one alternative — the two share a shape deliberately, so
+    that swapping an item for its alternative is a like-for-like comparison.
+
+    Which fields are required depends on `itemType`; the service validates
+    that combination (`NUTRITION_PLAN_ITEM_INVALID`) rather than expressing
+    it as three separate Pydantic models, matching this module's convention
+    of keeping closed-vocabulary rules in the service layer.
+    """
+
+    item_type: str
+    recipe_version_id: uuid.UUID | None = None
+    food_catalogue_item_id: uuid.UUID | None = None
+    description: str | None = None
+    servings: Decimal | None = Field(default=None, gt=0)
+    quantity: Decimal | None = Field(default=None, gt=0)
+    quantity_unit_code: str | None = None
+
+
+class SetPlanTargetRequest(CamelModel):
+    target_code: str = Field(min_length=1, max_length=80)
+    unit_code: str = Field(min_length=1, max_length=40)
+    source_type: str
+    calculation_record_id: uuid.UUID | None = None
+    minimum_value: Decimal | None = None
+    preferred_value: Decimal | None = None
+    maximum_value: Decimal | None = None
+
+
+class ReviewPlanRequest(CamelModel):
+    decision: str
+    reason_code: str | None = Field(default=None, max_length=120)
+    comments: str | None = None
+
+
+class WithdrawPlanRequest(CamelModel):
+    reason_code: str = Field(min_length=1, max_length=120)
+
+
+class PlanTargetOut(CamelModel):
+    id: uuid.UUID
+    target_code: str
+    source_type: str
+    calculation_record_id: uuid.UUID | None
+    minimum_value: Decimal | None
+    preferred_value: Decimal | None
+    maximum_value: Decimal | None
+    unit_code: str
+
+
+class PlanItemOut(CamelModel):
+    id: uuid.UUID
+    sequence_number: int
+    item_type: str
+    recipe_version_id: uuid.UUID | None
+    food_catalogue_item_id: uuid.UUID | None
+    description: str | None
+    servings: Decimal | None
+    quantity: Decimal | None
+    quantity_unit_code: str | None
+    nutrient_contribution: dict
+    allergens: list
+    alternatives: list[PlanItemOut] = Field(default_factory=list)
+
+
+class PlanMealOut(CamelModel):
+    id: uuid.UUID
+    meal_code: str
+    sequence_number: int
+    scheduled_time: datetime.time | None
+    notes: str | None
+    items: list[PlanItemOut] = Field(default_factory=list)
+
+
+class PlanDayOut(CamelModel):
+    id: uuid.UUID
+    day_number: int
+    label: str | None
+    notes: str | None
+    meals: list[PlanMealOut] = Field(default_factory=list)
+
+
+class PlanVersionOut(CamelModel):
+    id: uuid.UUID
+    plan_id: uuid.UUID
+    version_number: int
+    status: str
+    duration_days: int
+    notes: str | None
+    nutrient_summary: dict
+    allergen_summary: list
+    validation_status: str
+    last_validation_run_id: uuid.UUID | None
+    submitted_at: datetime.datetime | None
+    reviewed_at: datetime.datetime | None
+    review_reason_code: str | None
+    published_at: datetime.datetime | None
+    superseded_by_version_id: uuid.UUID | None
+    withdrawn_at: datetime.datetime | None
+    withdrawal_reason_code: str | None
+    version: int
+
+
+class PlanVersionDetailOut(PlanVersionOut):
+    days: list[PlanDayOut] = Field(default_factory=list)
+    targets: list[PlanTargetOut] = Field(default_factory=list)
+
+
+class PlanOut(CamelModel):
+    id: uuid.UUID
+    plan_number: str
+    engagement_id: uuid.UUID
+    title: str
+    summary: str | None
+    plan_type: str
+    status: str
+    current_version_id: uuid.UUID | None
+    published_version_id: uuid.UUID | None
+    created_at: datetime.datetime
+    version: int
+
+
+class PlanDetailOut(PlanOut):
+    versions: list[PlanVersionOut] = Field(default_factory=list)
+
+
+class PlanReviewQueueRowOut(CamelModel):
+    """One row of the back-office review queue (spec 16.11).
+
+    Flattened plan identity onto the version rather than nesting a whole
+    `PlanOut`: a queue is scanned, and the reviewer needs who/what/when, not
+    the plan aggregate. The full plan is one `GET` away by `planId`.
+    """
+
+    plan_version_id: uuid.UUID
+    plan_id: uuid.UUID
+    plan_number: str
+    plan_title: str
+    engagement_id: uuid.UUID
+    version_number: int
+    validation_status: str
+    duration_days: int
+    submitted_at: datetime.datetime | None
+    submitted_by: uuid.UUID | None
+
+
+class PlanValidationFindingOut(CamelModel):
+    id: uuid.UUID
+    severity: str
+    finding_code: str
+    message: str
+    subject_type: str | None
+    subject_id: uuid.UUID | None
+    details: dict
+
+
+class PlanValidationRunOut(CamelModel):
+    id: uuid.UUID
+    plan_version_id: uuid.UUID
+    run_number: int
+    status: str
+    error_count: int
+    warning_count: int
+    context_snapshot: dict
+    created_at: datetime.datetime
+    findings: list[PlanValidationFindingOut] = Field(default_factory=list)

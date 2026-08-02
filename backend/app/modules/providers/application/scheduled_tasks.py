@@ -96,7 +96,9 @@ async def _process_expiring_registrations(session) -> None:
                         await _apply_provider_expiry(provider, providers, outbox)
 
 
-async def _apply_provider_expiry(provider: Provider, providers: SqlAlchemyProviderRepository, outbox: SqlAlchemyOutboxRepository) -> None:
+async def _apply_provider_expiry(
+    provider: Provider, providers: SqlAlchemyProviderRepository, outbox: SqlAlchemyOutboxRepository
+) -> None:
     """Spec 7.5. Writes status history directly rather than going through
     `ProfileService.expire_provider` — that would need its full
     dependency graph (a completeness service + 5 repositories) built just

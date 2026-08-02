@@ -101,7 +101,9 @@ class DefinitionQueryService:
             return None  # scheduled but not yet effective at the requested instant
         return version
 
-    async def get_published_version_by_code(self, template_code: str, at_timestamp=None) -> ScreeningTemplateVersion | None:
+    async def get_published_version_by_code(
+        self, template_code: str, at_timestamp=None
+    ) -> ScreeningTemplateVersion | None:
         template = await self._templates.get_by_code(template_code)
         if template is None:
             return None

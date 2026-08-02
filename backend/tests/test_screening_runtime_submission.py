@@ -20,15 +20,25 @@ async def _patient(session_factory):
 
 
 async def _start(client, session_factory, headers, patient_id, definition):
-    assignment_id = await make_screening_assignment(session_factory, patient_id=patient_id, template_version_id=definition.version_id)
+    assignment_id = await make_screening_assignment(
+        session_factory, patient_id=patient_id, template_version_id=definition.version_id
+    )
     session_id, version = await start_test_screening_session(client, headers, assignment_id)
     return assignment_id, session_id, version
 
 
 async def _answer_all_required(client, session_id, version, headers):
-    r1 = await client.put(f"/api/v1/screenings/sessions/{session_id}/answers/HAS_SYMPTOM", json={"answer": False, "sessionVersion": version}, headers=headers)
+    r1 = await client.put(
+        f"/api/v1/screenings/sessions/{session_id}/answers/HAS_SYMPTOM",
+        json={"answer": False, "sessionVersion": version},
+        headers=headers,
+    )
     version = r1.json()["data"]["sessionVersion"]
-    r2 = await client.put(f"/api/v1/screenings/sessions/{session_id}/answers/SEVERITY", json={"answer": "MILD", "sessionVersion": version}, headers=headers)
+    r2 = await client.put(
+        f"/api/v1/screenings/sessions/{session_id}/answers/SEVERITY",
+        json={"answer": "MILD", "sessionVersion": version},
+        headers=headers,
+    )
     version = r2.json()["data"]["sessionVersion"]
     return version
 
@@ -136,16 +146,24 @@ async def test_submitted_session_rejects_all_answer_mutations(client, session_fa
     )
     assert submit.status_code == 200, submit.text
 
-    r_save = await client.put(f"/api/v1/screenings/sessions/{session_id}/answers/HAS_SYMPTOM", json={"answer": True, "sessionVersion": version}, headers=headers)
+    r_save = await client.put(
+        f"/api/v1/screenings/sessions/{session_id}/answers/HAS_SYMPTOM",
+        json={"answer": True, "sessionVersion": version},
+        headers=headers,
+    )
     assert r_save.status_code == 409
     assert r_save.json()["error"]["code"] == "SCREENING_SESSION_ALREADY_SUBMITTED"
 
-    r_delete = await client.delete(f"/api/v1/screenings/sessions/{session_id}/answers/HAS_SYMPTOM?sessionVersion={version}", headers=headers)
+    r_delete = await client.delete(
+        f"/api/v1/screenings/sessions/{session_id}/answers/HAS_SYMPTOM?sessionVersion={version}", headers=headers
+    )
     assert r_delete.status_code == 409
     assert r_delete.json()["error"]["code"] == "SCREENING_SESSION_ALREADY_SUBMITTED"
 
     r_batch = await client.put(
-        f"/api/v1/screenings/sessions/{session_id}/answers", json={"answers": [{"questionCode": "HAS_SYMPTOM", "answer": True}], "sessionVersion": version}, headers=headers
+        f"/api/v1/screenings/sessions/{session_id}/answers",
+        json={"answers": [{"questionCode": "HAS_SYMPTOM", "answer": True}], "sessionVersion": version},
+        headers=headers,
     )
     assert r_batch.status_code == 409
     assert r_batch.json()["error"]["code"] == "SCREENING_SESSION_ALREADY_SUBMITTED"

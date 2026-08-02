@@ -69,12 +69,16 @@ class WaitlistService:
         auto-books; only notifies, within cooldown/notification limits so
         one recurring vacancy doesn't spam the same patient repeatedly.
         """
-        matches = await self._waitlist.list_matching(provider_id=provider_id, service_id=service_id, slot_start_at=slot_start_at)
+        matches = await self._waitlist.list_matching(
+            provider_id=provider_id, service_id=service_id, slot_start_at=slot_start_at
+        )
         notified = 0
         for entry in matches:
             if entry.notification_count >= _MAX_NOTIFICATIONS_PER_ENTRY:
                 continue
-            if entry.last_notified_at is not None and now - entry.last_notified_at < datetime.timedelta(hours=_RENOTIFY_COOLDOWN_HOURS):
+            if entry.last_notified_at is not None and now - entry.last_notified_at < datetime.timedelta(
+                hours=_RENOTIFY_COOLDOWN_HOURS
+            ):
                 continue
             entry.status = "NOTIFIED"
             entry.last_notified_at = now

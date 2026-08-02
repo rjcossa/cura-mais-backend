@@ -29,6 +29,7 @@ from app.modules.nutrition.domain.repositories import (
     NutritionStatusHistoryRepository,
     OutboxRepository,
 )
+from app.modules.nutrition.infrastructure.crypto import get_content_cipher
 
 _ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     "DRAFT": {"ACTIVE", "CANCELLED"},
@@ -91,7 +92,7 @@ class NutritionGoalService:
             engagement_id=engagement_id,
             goal_type=goal_type,
             title=title,
-            description_encrypted=description,
+            description_encrypted=get_content_cipher().encrypt(description),
             baseline_value=baseline_value,
             baseline_unit_code=baseline_unit_code,
             baseline_measurement_id=baseline_measurement_id,
@@ -164,7 +165,7 @@ class NutritionGoalService:
         if title is not None:
             goal.title = title
         if description is not None:
-            goal.description_encrypted = description
+            goal.description_encrypted = get_content_cipher().encrypt(description)
         if target_min_value is not None:
             goal.target_min_value = target_min_value
         if target_preferred_value is not None:

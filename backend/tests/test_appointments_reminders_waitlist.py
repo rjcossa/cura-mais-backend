@@ -20,14 +20,27 @@ async def test_create_reminders_on_confirmation_skips_past_offsets(client, sessi
     # should be scheduled (spec 37.13: "reminders in the past are skipped").
     provider = await make_bookable_provider(session_factory, pro_bono=True, price=None, currency=None)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(minutes=20)
-    slot_id = await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30))
+    slot_id = await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+    )
     patient_id = await make_user_with_role(session_factory, "PATIENT")
     headers = auth_header(await token_for(patient_id, ["PATIENT"], APPOINTMENT_PATIENT_PERMISSIONS))
 
-    hold = await client.post("/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers)
+    hold = await client.post(
+        "/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers
+    )
     book = await client.post(
         "/api/v1/appointments",
-        json={"holdId": hold.json()["data"]["holdId"], "holdToken": hold.json()["data"]["holdToken"], "patientId": str(patient_id), "acceptCancellationPolicy": True},
+        json={
+            "holdId": hold.json()["data"]["holdId"],
+            "holdToken": hold.json()["data"]["holdToken"],
+            "patientId": str(patient_id),
+            "acceptCancellationPolicy": True,
+        },
         headers=headers,
     )
     appointment_id = book.json()["data"]["appointmentId"]
@@ -55,10 +68,20 @@ async def test_send_due_reminder_marks_sent(session_factory):
 
     async with session_factory() as session:
         appointment = Appointment(
-            appointment_number="APT-TEST-REM-1", provider_id=provider.provider_id, service_id=provider.service_id,
-            booked_by_user_id=patient_id, delivery_mode="VIDEO", start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30),
-            provider_timezone="Africa/Maputo", status="CONFIRMED", payment_status="NOT_REQUIRED", pro_bono=True,
-            cancellation_policy_snapshot={}, service_snapshot={}, provider_snapshot={},
+            appointment_number="APT-TEST-REM-1",
+            provider_id=provider.provider_id,
+            service_id=provider.service_id,
+            booked_by_user_id=patient_id,
+            delivery_mode="VIDEO",
+            start_at=start_at,
+            end_at=start_at + datetime.timedelta(minutes=30),
+            provider_timezone="Africa/Maputo",
+            status="CONFIRMED",
+            payment_status="NOT_REQUIRED",
+            pro_bono=True,
+            cancellation_policy_snapshot={},
+            service_snapshot={},
+            provider_snapshot={},
         )
         await SqlAlchemyAppointmentRepository(session).add(appointment)
         reminders = ReminderService(SqlAlchemyReminderRepository(session), SqlAlchemyOutboxRepository(session))
@@ -81,19 +104,34 @@ async def test_send_due_reminder_marks_sent(session_factory):
 async def test_cancellation_cancels_pending_reminders(client, session_factory):
     provider = await make_bookable_provider(session_factory, pro_bono=True, price=None, currency=None)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=5)
-    slot_id = await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30))
+    slot_id = await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+    )
     patient_id = await make_user_with_role(session_factory, "PATIENT")
     headers = auth_header(await token_for(patient_id, ["PATIENT"], APPOINTMENT_PATIENT_PERMISSIONS))
 
-    hold = await client.post("/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers)
+    hold = await client.post(
+        "/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers
+    )
     book = await client.post(
         "/api/v1/appointments",
-        json={"holdId": hold.json()["data"]["holdId"], "holdToken": hold.json()["data"]["holdToken"], "patientId": str(patient_id), "acceptCancellationPolicy": True},
+        json={
+            "holdId": hold.json()["data"]["holdId"],
+            "holdToken": hold.json()["data"]["holdToken"],
+            "patientId": str(patient_id),
+            "acceptCancellationPolicy": True,
+        },
         headers=headers,
     )
     appointment_id = book.json()["data"]["appointmentId"]
 
-    cancel = await client.post(f"/api/v1/appointments/{appointment_id}/cancel", json={"reasonCode": "PATIENT_UNAVAILABLE"}, headers=headers)
+    cancel = await client.post(
+        f"/api/v1/appointments/{appointment_id}/cancel", json={"reasonCode": "PATIENT_UNAVAILABLE"}, headers=headers
+    )
     assert cancel.status_code == 200, cancel.text
 
     from app.modules.appointments.infrastructure.repositories import SqlAlchemyReminderRepository
@@ -106,14 +144,27 @@ async def test_cancellation_cancels_pending_reminders(client, session_factory):
 async def test_rescheduling_recreates_reminders(client, session_factory):
     provider = await make_bookable_provider(session_factory, pro_bono=True, price=None, currency=None)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=5)
-    slot_id = await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30))
+    slot_id = await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+    )
     patient_id = await make_user_with_role(session_factory, "PATIENT")
     headers = auth_header(await token_for(patient_id, ["PATIENT"], APPOINTMENT_PATIENT_PERMISSIONS))
 
-    hold = await client.post("/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers)
+    hold = await client.post(
+        "/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers
+    )
     book = await client.post(
         "/api/v1/appointments",
-        json={"holdId": hold.json()["data"]["holdId"], "holdToken": hold.json()["data"]["holdToken"], "patientId": str(patient_id), "acceptCancellationPolicy": True},
+        json={
+            "holdId": hold.json()["data"]["holdId"],
+            "holdToken": hold.json()["data"]["holdToken"],
+            "patientId": str(patient_id),
+            "acceptCancellationPolicy": True,
+        },
         headers=headers,
     )
     appointment_id = book.json()["data"]["appointmentId"]
@@ -125,8 +176,16 @@ async def test_rescheduling_recreates_reminders(client, session_factory):
     original_ids = {r.id for r in original_reminders}
 
     new_start = start_at + datetime.timedelta(days=3)
-    new_slot_id = await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=new_start, end_at=new_start + datetime.timedelta(minutes=30))
-    new_hold = await client.post("/api/v1/appointments/holds", json={"slotId": str(new_slot_id), "patientId": str(patient_id)}, headers=headers)
+    new_slot_id = await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=new_start,
+        end_at=new_start + datetime.timedelta(minutes=30),
+    )
+    new_hold = await client.post(
+        "/api/v1/appointments/holds", json={"slotId": str(new_slot_id), "patientId": str(patient_id)}, headers=headers
+    )
     reschedule = await client.post(
         f"/api/v1/appointments/{appointment_id}/reschedule",
         json={"newHoldId": new_hold.json()["data"]["holdId"], "newHoldToken": new_hold.json()["data"]["holdToken"]},
@@ -152,8 +211,12 @@ async def test_join_waitlist(client, session_factory):
     r = await client.post(
         "/api/v1/appointments/waitlist",
         json={
-            "providerId": str(provider.provider_id), "serviceId": str(provider.service_id), "patientId": str(patient_id),
-            "dateFrom": today.isoformat(), "dateTo": (today + datetime.timedelta(days=14)).isoformat(), "preferredDeliveryModes": ["VIDEO"],
+            "providerId": str(provider.provider_id),
+            "serviceId": str(provider.service_id),
+            "patientId": str(patient_id),
+            "dateFrom": today.isoformat(),
+            "dateTo": (today + datetime.timedelta(days=14)).isoformat(),
+            "preferredDeliveryModes": ["VIDEO"],
         },
         headers=headers,
     )
@@ -175,16 +238,27 @@ async def test_waitlist_match_notifies_without_auto_booking(session_factory):
     async with session_factory() as session:
         service = WaitlistService(SqlAlchemyWaitlistRepository(session), SqlAlchemyOutboxRepository(session))
         entry = await service.join(
-            provider_id=provider.provider_id, service_id=provider.service_id, patient_id=patient_id, created_by_user_id=patient_id,
-            date_from=slot_start.date(), date_to=slot_start.date() + datetime.timedelta(days=10),
-            preferred_delivery_modes=None, preferred_location_ids=None, preferred_time_periods=None,
+            provider_id=provider.provider_id,
+            service_id=provider.service_id,
+            patient_id=patient_id,
+            created_by_user_id=patient_id,
+            date_from=slot_start.date(),
+            date_to=slot_start.date() + datetime.timedelta(days=10),
+            preferred_delivery_modes=None,
+            preferred_location_ids=None,
+            preferred_time_periods=None,
         )
         await session.commit()
         entry_id = entry.id
 
     async with session_factory() as session:
         service = WaitlistService(SqlAlchemyWaitlistRepository(session), SqlAlchemyOutboxRepository(session))
-        notified = await service.notify_matches_for_slot(provider_id=provider.provider_id, service_id=provider.service_id, slot_start_at=slot_start, now=datetime.datetime.now(datetime.UTC))
+        notified = await service.notify_matches_for_slot(
+            provider_id=provider.provider_id,
+            service_id=provider.service_id,
+            slot_start_at=slot_start,
+            now=datetime.datetime.now(datetime.UTC),
+        )
         await session.commit()
     assert notified == 1
 
@@ -213,23 +287,36 @@ async def test_waitlist_notification_respects_cooldown(session_factory):
     async with session_factory() as session:
         service = WaitlistService(SqlAlchemyWaitlistRepository(session), SqlAlchemyOutboxRepository(session))
         await service.join(
-            provider_id=provider.provider_id, service_id=provider.service_id, patient_id=patient_id, created_by_user_id=patient_id,
-            date_from=slot_start.date(), date_to=slot_start.date() + datetime.timedelta(days=10),
-            preferred_delivery_modes=None, preferred_location_ids=None, preferred_time_periods=None,
+            provider_id=provider.provider_id,
+            service_id=provider.service_id,
+            patient_id=patient_id,
+            created_by_user_id=patient_id,
+            date_from=slot_start.date(),
+            date_to=slot_start.date() + datetime.timedelta(days=10),
+            preferred_delivery_modes=None,
+            preferred_location_ids=None,
+            preferred_time_periods=None,
         )
         await session.commit()
 
     now = datetime.datetime.now(datetime.UTC)
     async with session_factory() as session:
         service = WaitlistService(SqlAlchemyWaitlistRepository(session), SqlAlchemyOutboxRepository(session))
-        first = await service.notify_matches_for_slot(provider_id=provider.provider_id, service_id=provider.service_id, slot_start_at=slot_start, now=now)
+        first = await service.notify_matches_for_slot(
+            provider_id=provider.provider_id, service_id=provider.service_id, slot_start_at=slot_start, now=now
+        )
         await session.commit()
     assert first == 1
 
     # Immediately trying again (still within cooldown) must not re-notify.
     async with session_factory() as session:
         service = WaitlistService(SqlAlchemyWaitlistRepository(session), SqlAlchemyOutboxRepository(session))
-        second = await service.notify_matches_for_slot(provider_id=provider.provider_id, service_id=provider.service_id, slot_start_at=slot_start, now=now + datetime.timedelta(minutes=1))
+        second = await service.notify_matches_for_slot(
+            provider_id=provider.provider_id,
+            service_id=provider.service_id,
+            slot_start_at=slot_start,
+            now=now + datetime.timedelta(minutes=1),
+        )
         await session.commit()
     assert second == 0
 
@@ -242,7 +329,13 @@ async def test_leave_waitlist(client, session_factory):
 
     join = await client.post(
         "/api/v1/appointments/waitlist",
-        json={"providerId": str(provider.provider_id), "serviceId": str(provider.service_id), "patientId": str(patient_id), "dateFrom": today.isoformat(), "dateTo": (today + datetime.timedelta(days=14)).isoformat()},
+        json={
+            "providerId": str(provider.provider_id),
+            "serviceId": str(provider.service_id),
+            "patientId": str(patient_id),
+            "dateFrom": today.isoformat(),
+            "dateTo": (today + datetime.timedelta(days=14)).isoformat(),
+        },
         headers=headers,
     )
     entry_id = join.json()["data"]["id"]

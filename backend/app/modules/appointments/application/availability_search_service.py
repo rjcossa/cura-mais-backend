@@ -26,7 +26,9 @@ class AvailableSlotView:
 
 
 class AvailabilitySearchService:
-    def __init__(self, slot_repo: SlotRepository, generation: SlotGenerationService, providers: ProvidersAdapter) -> None:
+    def __init__(
+        self, slot_repo: SlotRepository, generation: SlotGenerationService, providers: ProvidersAdapter
+    ) -> None:
         self._slots = slot_repo
         self._generation = generation
         self._providers = providers
@@ -56,7 +58,9 @@ class AvailabilitySearchService:
         await self._generation.ensure_generated_for_provider(provider_id, through_date=date_to, now=now)
 
         range_start = datetime.datetime.combine(date_from, datetime.time.min, tzinfo=datetime.UTC)
-        range_end = datetime.datetime.combine(date_to + datetime.timedelta(days=1), datetime.time.min, tzinfo=datetime.UTC)
+        range_end = datetime.datetime.combine(
+            date_to + datetime.timedelta(days=1), datetime.time.min, tzinfo=datetime.UTC
+        )
         slots = await self._slots.search(
             provider_id=provider_id,
             service_id=service_id,

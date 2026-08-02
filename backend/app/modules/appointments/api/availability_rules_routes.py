@@ -73,7 +73,9 @@ async def create_rule(
         capacity=body.capacity,
     )
     now = datetime.datetime.now(datetime.UTC)
-    await generation.generate_for_rule(rule, now=now, window_days=get_settings().appointment_slot_generation_window_days)
+    await generation.generate_for_rule(
+        rule, now=now, window_days=get_settings().appointment_slot_generation_window_days
+    )
     await flush_and_refresh(db, rule)
     return success(
         {
@@ -97,7 +99,12 @@ async def list_rules(
 ):
     _require(auth, PermissionCode.PROVIDER_AVAILABILITY_MANAGE_SELF.value)
     rules = await service.list_rules(
-        provider_id, status=status, service_id=service_id, delivery_mode=delivery_mode, location_id=location_id, effective_on=effective_on
+        provider_id,
+        status=status,
+        service_id=service_id,
+        delivery_mode=delivery_mode,
+        location_id=location_id,
+        effective_on=effective_on,
     )
     return success([_out(r) for r in rules])
 
@@ -129,7 +136,9 @@ async def update_rule(
     updates = body.model_dump(exclude={"version"}, exclude_unset=True)
     rule = await service.update_rule(rule, updates=updates, expected_version=body.version)
     now = datetime.datetime.now(datetime.UTC)
-    await generation.generate_for_rule(rule, now=now, window_days=get_settings().appointment_slot_generation_window_days)
+    await generation.generate_for_rule(
+        rule, now=now, window_days=get_settings().appointment_slot_generation_window_days
+    )
     await flush_and_refresh(db, rule)
     return success(_out(rule))
 

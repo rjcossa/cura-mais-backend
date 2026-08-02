@@ -37,11 +37,21 @@ NUTRITION_PROVIDER_PERMISSIONS = [
     "NUTRITION_GOAL_MANAGE_SELF",
     "NUTRITION_MEASUREMENT_RECORD_SELF",
     "NUTRITION_CALCULATION_REVIEW_SELF",
+    "NUTRITION_PLAN_CREATE_SELF",
+    "NUTRITION_PLAN_UPDATE_DRAFT_SELF",
+    "NUTRITION_PLAN_REVIEW_SELF",
+    "NUTRITION_PLAN_PUBLISH_SELF",
+    "NUTRITION_PLAN_WITHDRAW_SELF",
+    "NUTRITION_PLAN_READ_SELF",
+    # A nutritionist authoring plans needs recipes too — plan items bind to
+    # published recipe versions, so the two capabilities travel together.
+    "NUTRITION_RECIPE_MANAGE_SELF",
 ]
 NUTRITION_PATIENT_PERMISSIONS = [
     "NUTRITION_ENGAGEMENT_READ_SELF",
     "NUTRITION_GOAL_READ_SELF",
     "NUTRITION_MEASUREMENT_SUBMIT_SELF",
+    "NUTRITION_PLAN_READ_SELF",
 ]
 NUTRITION_BACKOFFICE_PERMISSIONS = ["NUTRITION_ENGAGEMENT_SEARCH", "NUTRITION_ENGAGEMENT_READ"]
 
@@ -57,7 +67,9 @@ async def _nutritionist(session_factory, *, email: str) -> tuple[uuid.UUID, uuid
         verification_status="VERIFIED",
         profile_status="ACTIVE",
     )
-    token = await token_for(user_id, roles=["NUTRITIONIST"], permissions=NUTRITION_PROVIDER_PERMISSIONS, mfa_verified=True)
+    token = await token_for(
+        user_id, roles=["NUTRITIONIST"], permissions=NUTRITION_PROVIDER_PERMISSIONS, mfa_verified=True
+    )
     return user_id, provider_id, auth_header(token)
 
 
@@ -73,7 +85,9 @@ async def _back_office(session_factory, *, email: str) -> dict:
     return auth_header(token)
 
 
-def _engagement_request(*, patient_id: uuid.UUID, nutritionist_id: uuid.UUID, purpose: str = "Sports nutrition support") -> dict:
+def _engagement_request(
+    *, patient_id: uuid.UUID, nutritionist_id: uuid.UUID, purpose: str = "Sports nutrition support"
+) -> dict:
     return {
         "patientId": str(patient_id),
         "primaryNutritionistId": str(nutritionist_id),
@@ -83,9 +97,13 @@ def _engagement_request(*, patient_id: uuid.UUID, nutritionist_id: uuid.UUID, pu
     }
 
 
-async def _create_engagement(client, headers: dict, *, patient_id: uuid.UUID, nutritionist_id: uuid.UUID, **kwargs) -> dict:
+async def _create_engagement(
+    client, headers: dict, *, patient_id: uuid.UUID, nutritionist_id: uuid.UUID, **kwargs
+) -> dict:
     response = await client.post(
-        "/api/v1/nutrition/engagements", json=_engagement_request(patient_id=patient_id, nutritionist_id=nutritionist_id, **kwargs), headers=headers
+        "/api/v1/nutrition/engagements",
+        json=_engagement_request(patient_id=patient_id, nutritionist_id=nutritionist_id, **kwargs),
+        headers=headers,
     )
     assert response.status_code == 200, response.text
     return response.json()["data"]
@@ -172,7 +190,9 @@ async def test_duplicate_open_engagement_rejected(client, session_factory):
     _, provider_id, headers = await _nutritionist(session_factory, email="nutri6@example.com")
     patient_id, _ = await _patient(session_factory, email="patient6@example.com")
 
-    await _create_engagement(client, headers, patient_id=patient_id, nutritionist_id=provider_id, purpose="Same purpose")
+    await _create_engagement(
+        client, headers, patient_id=patient_id, nutritionist_id=provider_id, purpose="Same purpose"
+    )
     response = await client.post(
         "/api/v1/nutrition/engagements",
         json=_engagement_request(patient_id=patient_id, nutritionist_id=provider_id, purpose="Same purpose"),
@@ -187,7 +207,9 @@ async def test_cross_patient_bola_on_get_engagement(client, session_factory):
     patient_id, _ = await _patient(session_factory, email="patient7@example.com")
     _, other_patient_headers = await _patient(session_factory, email="other-patient7@example.com")
 
-    engagement = await _create_engagement(client, nutritionist_headers, patient_id=patient_id, nutritionist_id=provider_id)
+    engagement = await _create_engagement(
+        client, nutritionist_headers, patient_id=patient_id, nutritionist_id=provider_id
+    )
 
     response = await client.get(f"/api/v1/nutrition/me/engagements/{engagement['id']}", headers=other_patient_headers)
     assert response.status_code == 404
@@ -205,10 +227,14 @@ async def test_cross_nutritionist_bola_on_pause(client, session_factory):
     inside `pause_engagement` itself — not exercised here.
     """
     _, provider_id, nutritionist_headers = await _nutritionist(session_factory, email="nutri8@example.com")
-    _, _other_provider_id, other_nutritionist_headers = await _nutritionist(session_factory, email="nutri8b@example.com")
+    _, _other_provider_id, other_nutritionist_headers = await _nutritionist(
+        session_factory, email="nutri8b@example.com"
+    )
     patient_id, _ = await _patient(session_factory, email="patient8@example.com")
 
-    engagement = await _create_engagement(client, nutritionist_headers, patient_id=patient_id, nutritionist_id=provider_id)
+    engagement = await _create_engagement(
+        client, nutritionist_headers, patient_id=patient_id, nutritionist_id=provider_id
+    )
 
     response = await client.post(
         f"/api/v1/nutrition/engagements/{engagement['id']}/pause", json={}, headers=other_nutritionist_headers
@@ -455,7 +481,9 @@ async def test_assessment_screening_response_validated_against_screening_runtime
     assert not_found_resp.json()["error"]["code"] == "NUTRITION_SCREENING_RESPONSE_NOT_FOUND"
 
     other_patient_id, _ = await _patient(session_factory, email="patient_screen_other@example.com")
-    other_engagement = await _create_engagement(client, headers, patient_id=other_patient_id, nutritionist_id=provider_id)
+    other_engagement = await _create_engagement(
+        client, headers, patient_id=other_patient_id, nutritionist_id=provider_id
+    )
     mismatch_resp = await client.post(
         f"/api/v1/nutrition/engagements/{other_engagement['id']}/assessments",
         json={"assessmentType": "INITIAL_INTAKE", "screeningResponseId": screening_response_id},
@@ -504,7 +532,9 @@ async def test_goal_lifecycle_and_status_transitions(client, session_factory):
     assert pause_resp.json()["data"]["status"] == "PAUSED"
 
     # Patient can read (but not create) goals.
-    patient_list = await client.get(f"/api/v1/nutrition/me/engagements/{engagement['id']}/goals", headers=patient_headers)
+    patient_list = await client.get(
+        f"/api/v1/nutrition/me/engagements/{engagement['id']}/goals", headers=patient_headers
+    )
     assert patient_list.status_code == 200
     assert len(patient_list.json()["data"]["items"]) == 1
 
@@ -554,7 +584,12 @@ async def test_measurement_recording_with_unit_conversion_and_patient_submission
 
     submit_resp = await client.post(
         f"/api/v1/nutrition/me/engagements/{engagement['id']}/measurements",
-        json={"measurementType": "WEIGHT", "value": "70", "unit": "kg", "measuredAt": datetime.datetime.now(datetime.UTC).isoformat()},
+        json={
+            "measurementType": "WEIGHT",
+            "value": "70",
+            "unit": "kg",
+            "measuredAt": datetime.datetime.now(datetime.UTC).isoformat(),
+        },
         headers=patient_headers,
     )
     assert submit_resp.status_code == 200, submit_resp.text
@@ -628,9 +663,7 @@ async def test_idempotent_engagement_creation(client, session_factory):
 # --- Iteration 3: calculation engine -----------------------------------------
 
 
-async def _record_measurement(
-    client, headers, engagement_id, *, measurement_type: str, value: str, unit: str
-) -> dict:
+async def _record_measurement(client, headers, engagement_id, *, measurement_type: str, value: str, unit: str) -> dict:
     response = await client.post(
         f"/api/v1/nutrition/engagements/{engagement_id}/measurements",
         json={
@@ -693,9 +726,7 @@ def test_calculation_formulas_match_fixed_reference_fixtures():
     assert katch.final_value == Decimal("1752")
 
     # TDEE: 1780 * 1.65 = 2937.
-    tdee = calculations.evaluate(
-        "TDEE", CalculationInputs(bmr_kcal=Decimal("1780"), activity_factor=Decimal("1.65"))
-    )
+    tdee = calculations.evaluate("TDEE", CalculationInputs(bmr_kcal=Decimal("1780"), activity_factor=Decimal("1.65")))
     assert tdee.final_value == Decimal("2937")
 
     # Goal adjustment applied exactly once (spec 31.8).
@@ -775,9 +806,7 @@ def test_calculation_safety_clamp_retains_raw_and_final():
 
     # A zero height would divide by zero — must be a FAILED outcome, never an
     # unhandled error or a NaN (spec 31.8).
-    zero_height = calculations.evaluate(
-        "BMI", CalculationInputs(weight_kg=Decimal("80"), height_cm=Decimal("0"))
-    )
+    zero_height = calculations.evaluate("BMI", CalculationInputs(weight_kg=Decimal("80"), height_cm=Decimal("0")))
     assert zero_height.status == "FAILED"
     assert zero_height.final_value is None
 
@@ -793,9 +822,7 @@ async def test_calculation_chain_from_real_measurements_to_macro_targets(client,
     engagement = await _create_engagement(client, headers, patient_id=patient_id, nutritionist_id=provider_id)
     engagement_id = engagement["id"]
 
-    weight = await _record_measurement(
-        client, headers, engagement_id, measurement_type="WEIGHT", value="80", unit="kg"
-    )
+    weight = await _record_measurement(client, headers, engagement_id, measurement_type="WEIGHT", value="80", unit="kg")
     await _record_measurement(client, headers, engagement_id, measurement_type="HEIGHT", value="180", unit="cm")
 
     bmi = await _calculate(client, headers, engagement_id, calculationType="BMI")
@@ -924,7 +951,13 @@ async def test_calculation_review_override_takes_effect_downstream(client, sessi
     await _record_measurement(client, headers, engagement_id, measurement_type="WEIGHT", value="80", unit="kg")
     await _record_measurement(client, headers, engagement_id, measurement_type="HEIGHT", value="180", unit="cm")
     bmr = await _calculate(
-        client, headers, engagement_id, calculationType="BMR", method="MIFFLIN_ST_JEOR", ageYears="30", biologicalSex="MALE"
+        client,
+        headers,
+        engagement_id,
+        calculationType="BMR",
+        method="MIFFLIN_ST_JEOR",
+        ageYears="30",
+        biologicalSex="MALE",
     )
     assert Decimal(str(bmr["finalResultValue"])) == Decimal("1780")
 
@@ -972,7 +1005,13 @@ async def test_calculation_override_must_still_pass_safety_thresholds(client, se
     await _record_measurement(client, headers, engagement_id, measurement_type="WEIGHT", value="80", unit="kg")
     await _record_measurement(client, headers, engagement_id, measurement_type="HEIGHT", value="180", unit="cm")
     await _calculate(
-        client, headers, engagement_id, calculationType="BMR", method="MIFFLIN_ST_JEOR", ageYears="30", biologicalSex="MALE"
+        client,
+        headers,
+        engagement_id,
+        calculationType="BMR",
+        method="MIFFLIN_ST_JEOR",
+        ageYears="30",
+        biologicalSex="MALE",
     )
     await _calculate(client, headers, engagement_id, calculationType="TDEE", activityFactor="1.5")
     energy = await _calculate(client, headers, engagement_id, calculationType="ENERGY_TARGET")
@@ -1324,9 +1363,7 @@ async def test_publish_then_new_draft_supersedes_without_rewriting_history(clien
     v1_id = recipe["versions"][0]["id"]
     await _add_ingredient(client, headers, recipe["id"], v1_id, food_id=RICE_ID, quantity="200")
 
-    published = await client.post(
-        f"/api/v1/nutrition/recipes/{recipe['id']}/versions/{v1_id}/publish", headers=headers
-    )
+    published = await client.post(f"/api/v1/nutrition/recipes/{recipe['id']}/versions/{v1_id}/publish", headers=headers)
     assert published.status_code == 200, published.text
     assert published.json()["data"]["status"] == "PUBLISHED"
     v1_energy = published.json()["data"]["nutrientSummary"]["total"]["ENERGY_KCAL"]
@@ -1376,9 +1413,7 @@ async def test_a_recipe_with_no_ingredients_cannot_be_published(client, session_
     recipe = await _create_recipe(client, headers)
     version_id = recipe["versions"][0]["id"]
 
-    resp = await client.post(
-        f"/api/v1/nutrition/recipes/{recipe['id']}/versions/{version_id}/publish", headers=headers
-    )
+    resp = await client.post(f"/api/v1/nutrition/recipes/{recipe['id']}/versions/{version_id}/publish", headers=headers)
     assert resp.status_code == 422
     assert resp.json()["error"]["code"] == "NUTRITION_RECIPE_NOT_CALCULABLE"
 
@@ -1569,7 +1604,7 @@ def test_recipe_macro_energy_mismatch_is_warned_not_silently_accepted():
     usually the catalogue's, and refusing to save over it would blame the
     nutritionist.
     """
-    from app.modules.nutrition.domain.recipe_nutrients import aggregate, IngredientQuantity, RecipeNutrientStatus
+    from app.modules.nutrition.domain.recipe_nutrients import IngredientQuantity, RecipeNutrientStatus, aggregate
 
     inconsistent = IngredientQuantity(
         ingredient_id="a",
@@ -1592,3 +1627,806 @@ def test_recipe_macro_energy_mismatch_is_warned_not_silently_accepted():
     assert outcome.totals["ENERGY_KCAL"] == Decimal("100")
     assert [w["code"] for w in outcome.warnings] == ["NUTRITION_RECIPE_MACRO_ENERGY_MISMATCH"]
     assert outcome.warnings[0]["derivedEnergyKcal"] == "850"
+
+
+# --- Outbox delivery (P1-3) ---------------------------------------------------
+#
+# `_deliver` was `return None` until 2026-08-01: rows were marked PROCESSED and
+# no patient was ever notified. These assert delivery actually happens, and
+# that the two recipient-resolution paths (engagement -> patient, recipe ->
+# owner) each address the right person.
+
+
+async def test_outbox_delivers_engagement_created_to_the_patient(client, session_factory):
+    from app.core.notifications import get_email_adapter
+    from app.modules.nutrition.application.outbox_dispatcher import dispatch_once
+
+    _, provider_id, nutritionist_headers = await _nutritionist(session_factory, email="nutri-notify@example.com")
+    patient_id, _ = await _patient(session_factory, email="patient-notify@example.com")
+
+    engagement = await _create_engagement(
+        client, nutritionist_headers, patient_id=patient_id, nutritionist_id=provider_id
+    )
+
+    sent_before = len(get_email_adapter().sent)
+    processed = await dispatch_once()
+    assert processed > 0
+
+    delivered = get_email_adapter().sent[sent_before:]
+    created = [m for m in delivered if m.template_code == "NUTRITION_ENGAGEMENT_CREATED"]
+    assert created, f"nothing delivered; got {[m.template_code for m in delivered]}"
+    # Addressed to the patient, not to the nutritionist who created it.
+    assert created[0].destination == "patient-notify@example.com"
+    assert created[0].parameters["engagementNumber"] == engagement["engagementNumber"]
+
+
+async def test_outbox_delivers_recipe_publication_to_the_recipe_owner(client, session_factory):
+    """The second resolution path: `recipeId` -> template owner, not a
+    patient — these payloads carry no `engagementId` at all.
+    """
+    from app.core.notifications import get_email_adapter
+    from app.modules.nutrition.application.outbox_dispatcher import dispatch_once
+
+    _, _, author_headers = await _recipe_author(session_factory, email="recipe-owner-notify@example.com")
+    moderator_headers = await _moderator(session_factory, email="recipe-mod-notify@example.com")
+
+    recipe = await _create_recipe(client, author_headers, visibilityScope="PLATFORM")
+    recipe_id = recipe["id"]
+    version_id = recipe["versions"][0]["id"]
+    await _add_ingredient(client, author_headers, recipe_id, version_id, food_id=RICE_ID, quantity="200")
+
+    submit = await client.post(
+        f"/api/v1/nutrition/recipes/{recipe_id}/versions/{version_id}/submit", headers=author_headers
+    )
+    assert submit.status_code == 200, submit.text
+    approve = await client.post(
+        f"/api/v1/back-office/nutrition/recipes/{recipe_id}/versions/{version_id}/moderate",
+        json={"decision": "APPROVE", "comments": "Looks sound."},
+        headers=moderator_headers,
+    )
+    assert approve.status_code == 200, approve.text
+    assert approve.json()["data"]["status"] == "PUBLISHED"
+
+    sent_before = len(get_email_adapter().sent)
+    await dispatch_once()
+
+    delivered = get_email_adapter().sent[sent_before:]
+    published = [m for m in delivered if m.template_code == "NUTRITION_RECIPE_PUBLISHED"]
+    assert published, f"nothing delivered; got {[m.template_code for m in delivered]}"
+    assert published[0].destination == "recipe-owner-notify@example.com"
+
+
+async def test_outbox_stays_silent_for_audit_only_nutrition_events(client, session_factory):
+    """`MeasurementRecorded` is clinician-side bookkeeping with no patient
+    template — processed successfully, nothing sent.
+    """
+    from app.core.notifications import get_email_adapter
+    from app.modules.nutrition.application.outbox_dispatcher import dispatch_once
+
+    _, provider_id, nutritionist_headers = await _nutritionist(session_factory, email="nutri-silent@example.com")
+    patient_id, _ = await _patient(session_factory, email="patient-silent@example.com")
+    engagement = await _create_engagement(
+        client, nutritionist_headers, patient_id=patient_id, nutritionist_id=provider_id
+    )
+    await dispatch_once()  # drain the creation event
+
+    await _record_measurement(
+        client, nutritionist_headers, engagement["id"], measurement_type="WEIGHT", value="72.5", unit="kg"
+    )
+
+    sent_before = len(get_email_adapter().sent)
+    await dispatch_once()
+
+    delivered = [m for m in get_email_adapter().sent[sent_before:] if m.destination == "patient-silent@example.com"]
+    assert delivered == []
+
+
+# --- At-rest encryption of clinical free-text (P1-5) --------------------------
+#
+# `closure_comments_encrypted`, `interpreted_summary_encrypted` and
+# `description_encrypted` carried the `_encrypted` suffix while storing
+# plaintext TEXT until 2026-08-01 — a name that promised protection the data
+# did not have. These assert the promise now holds, by reading the raw column
+# rather than trusting the API round-trip.
+
+
+async def test_goal_description_is_ciphertext_at_rest_and_plaintext_over_the_api(client, session_factory):
+    from sqlalchemy import select
+
+    from app.modules.nutrition.domain.models import NutritionGoal
+
+    secret = "Patient discloses an eating disorder history; avoid calorie talk."
+
+    _, provider_id, headers = await _nutritionist(session_factory, email="nutri-crypto@example.com")
+    patient_id, _ = await _patient(session_factory, email="patient-crypto@example.com")
+    engagement = await _create_engagement(client, headers, patient_id=patient_id, nutritionist_id=provider_id)
+
+    create_resp = await client.post(
+        f"/api/v1/nutrition/engagements/{engagement['id']}/goals",
+        json={
+            "goalType": "PERFORMANCE",
+            "title": "Improve recovery",
+            "description": secret,
+            "target": {"minimum": 7, "preferred": 8, "maximum": 9, "unit": "SCORE_1_10"},
+            "priority": 1,
+            "patientAgreed": True,
+        },
+        headers=headers,
+    )
+    assert create_resp.status_code == 200, create_resp.text
+    goal_id = create_resp.json()["data"]["id"]
+    # The API still returns the plaintext to an authorised reader.
+    assert create_resp.json()["data"]["description"] == secret
+
+    async with session_factory() as session:
+        stored = (
+            await session.execute(select(NutritionGoal.description_encrypted).where(NutritionGoal.id == goal_id))
+        ).scalar_one()
+
+    assert isinstance(stored, bytes)
+    assert secret.encode() not in stored
+    assert stored.startswith(b"gAAAAA")  # Fernet token prefix (version byte 0x80, base64url).
+
+    from app.modules.nutrition.infrastructure.crypto import get_content_cipher
+
+    assert get_content_cipher().decrypt(stored) == secret
+
+
+async def test_absent_clinical_text_stays_null_rather_than_encrypting_nothing(client, session_factory):
+    """A goal with no description must store SQL NULL — not the ciphertext of
+    an empty string, which would be indistinguishable from real content.
+    """
+    from sqlalchemy import select
+
+    from app.modules.nutrition.domain.models import NutritionGoal
+
+    _, provider_id, headers = await _nutritionist(session_factory, email="nutri-crypto2@example.com")
+    patient_id, _ = await _patient(session_factory, email="patient-crypto2@example.com")
+    engagement = await _create_engagement(client, headers, patient_id=patient_id, nutritionist_id=provider_id)
+
+    create_resp = await client.post(
+        f"/api/v1/nutrition/engagements/{engagement['id']}/goals",
+        json={
+            "goalType": "PERFORMANCE",
+            "title": "Improve recovery",
+            "target": {"minimum": 7, "preferred": 8, "maximum": 9, "unit": "SCORE_1_10"},
+            "priority": 1,
+            "patientAgreed": True,
+        },
+        headers=headers,
+    )
+    assert create_resp.status_code == 200, create_resp.text
+    assert create_resp.json()["data"]["description"] is None
+
+    async with session_factory() as session:
+        stored = (
+            await session.execute(
+                select(NutritionGoal.description_encrypted).where(NutritionGoal.id == create_resp.json()["data"]["id"])
+            )
+        ).scalar_one()
+
+    assert stored is None
+
+
+# --- Iteration 4: plan authoring, validation and publication ------------------
+#
+# The capability the whole module exists to produce. These cover the four rules
+# `application/plan_service.py` is built on: DRAFT is the only mutable state,
+# publishing supersedes rather than overwrites, validation gates publication and
+# is invalidated by any edit, and recipe items bind to a *published version*.
+
+
+async def _publish_recipe(client, headers, *, food_id=RICE_ID, quantity="200") -> tuple[str, str]:
+    """Authors and publishes a PRIVATE recipe, returning (recipeId, versionId)."""
+    recipe = await _create_recipe(client, headers)
+    version_id = recipe["versions"][0]["id"]
+    await _add_ingredient(client, headers, recipe["id"], version_id, food_id=food_id, quantity=quantity)
+    published = await client.post(
+        f"/api/v1/nutrition/recipes/{recipe['id']}/versions/{version_id}/publish", headers=headers
+    )
+    assert published.status_code == 200, published.text
+    return recipe["id"], version_id
+
+
+async def _plan_with_one_meal(client, session_factory, *, email_prefix: str, food_id=RICE_ID):
+    """Creates an engagement, a published recipe, and a plan whose single day
+    holds one meal containing that recipe. Returns everything the caller needs.
+    """
+    _, provider_id, headers = await _nutritionist(session_factory, email=f"{email_prefix}-n@example.com")
+    patient_id, patient_headers = await _patient(session_factory, email=f"{email_prefix}-p@example.com")
+    engagement = await _create_engagement(client, headers, patient_id=patient_id, nutritionist_id=provider_id)
+
+    _, recipe_version_id = await _publish_recipe(client, headers, food_id=food_id)
+
+    created = await client.post(
+        f"/api/v1/nutrition/engagements/{engagement['id']}/plans",
+        json={"title": "Two-week reset", "planType": "MEAL_PLAN", "durationDays": 1},
+        headers=headers,
+    )
+    assert created.status_code == 200, created.text
+    plan = created.json()["data"]
+    version_id = plan["versions"][0]["id"]
+
+    day = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/days",
+        json={"dayNumber": 1, "label": "Monday"},
+        headers=headers,
+    )
+    assert day.status_code == 200, day.text
+
+    meal = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/days/{day.json()['data']['id']}/meals",
+        json={"mealCode": "LUNCH", "scheduledTime": "12:30:00"},
+        headers=headers,
+    )
+    assert meal.status_code == 200, meal.text
+
+    item = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/meals/{meal.json()['data']['id']}/items",
+        json={"itemType": "RECIPE", "recipeVersionId": recipe_version_id, "servings": "1"},
+        headers=headers,
+    )
+    assert item.status_code == 200, item.text
+
+    return {
+        "headers": headers,
+        "patient_headers": patient_headers,
+        "engagement": engagement,
+        "plan": plan,
+        "version_id": version_id,
+        "day_id": day.json()["data"]["id"],
+        "meal_id": meal.json()["data"]["id"],
+        "item_id": item.json()["data"]["id"],
+        "recipe_version_id": recipe_version_id,
+    }
+
+
+async def _validate(client, headers, plan_id, version_id) -> dict:
+    resp = await client.post(f"/api/v1/nutrition/plans/{plan_id}/versions/{version_id}/validate", headers=headers)
+    assert resp.status_code == 200, resp.text
+    return resp.json()["data"]
+
+
+async def test_plan_creation_yields_a_plan_and_its_first_draft(client, session_factory):
+    _, provider_id, headers = await _nutritionist(session_factory, email="plan1-n@example.com")
+    patient_id, _ = await _patient(session_factory, email="plan1-p@example.com")
+    engagement = await _create_engagement(client, headers, patient_id=patient_id, nutritionist_id=provider_id)
+
+    resp = await client.post(
+        f"/api/v1/nutrition/engagements/{engagement['id']}/plans",
+        json={"title": "Reset", "planType": "MEAL_PLAN", "durationDays": 7},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()["data"]
+
+    assert data["planNumber"].startswith("NPLN-")
+    assert data["status"] == "ACTIVE"
+    assert len(data["versions"]) == 1
+    version = data["versions"][0]
+    assert version["status"] == "DRAFT"
+    assert version["versionNumber"] == 1
+    assert version["durationDays"] == 7
+    # A brand-new draft has been validated by nobody.
+    assert version["validationStatus"] == "NOT_RUN"
+
+
+async def test_another_nutritionist_cannot_create_a_plan_on_someone_elses_engagement(client, session_factory):
+    _, provider_id, headers = await _nutritionist(session_factory, email="plan2-n@example.com")
+    patient_id, _ = await _patient(session_factory, email="plan2-p@example.com")
+    engagement = await _create_engagement(client, headers, patient_id=patient_id, nutritionist_id=provider_id)
+
+    _, _, intruder_headers = await _nutritionist(session_factory, email="plan2-intruder@example.com")
+    resp = await client.post(
+        f"/api/v1/nutrition/engagements/{engagement['id']}/plans",
+        json={"title": "Not mine", "planType": "MEAL_PLAN"},
+        headers=intruder_headers,
+    )
+    assert resp.status_code == 403
+    assert resp.json()["error"]["code"] == "NUTRITION_MEMBER_NOT_AUTHORISED"
+
+
+async def test_plan_nutrients_sum_the_recipes_frozen_per_serving_values(client, session_factory):
+    """200 g cooked rice is 260 kcal (130 kcal/100 g), and the recipe declares
+    2 servings — so one *serving* is 130 kcal. One serving of that recipe in a
+    one-day plan must therefore give a 130 kcal daily mean.
+
+    The number comes from the recipe version's stored `perServing`, not from
+    re-reading the catalogue: that is what stops a later catalogue revision
+    silently restating a plan a patient is already following.
+    """
+    ctx = await _plan_with_one_meal(client, session_factory, email_prefix="plan3")
+    run = await _validate(client, ctx["headers"], ctx["plan"]["id"], ctx["version_id"])
+    assert run["status"] in {"PASSED", "PASSED_WITH_WARNINGS"}
+
+    detail = await client.get(
+        f"/api/v1/nutrition/plans/{ctx['plan']['id']}/versions/{ctx['version_id']}", headers=ctx["headers"]
+    )
+    assert detail.status_code == 200, detail.text
+    summary = detail.json()["data"]["nutrientSummary"]
+    assert summary["status"] == "COMPLETED"
+    assert summary["dayCount"] == 1
+    assert summary["dailyMean"]["ENERGY_KCAL"] == "130"
+    assert summary["derived"] is True
+
+
+async def test_publication_is_refused_until_validation_has_run(client, session_factory):
+    ctx = await _plan_with_one_meal(client, session_factory, email_prefix="plan4")
+
+    resp = await client.post(
+        f"/api/v1/nutrition/plans/{ctx['plan']['id']}/versions/{ctx['version_id']}/publish", headers=ctx["headers"]
+    )
+    assert resp.status_code == 409
+    assert resp.json()["error"]["code"] == "NUTRITION_PLAN_NOT_VALIDATED"
+
+
+async def test_editing_a_draft_invalidates_its_validation_verdict(client, session_factory):
+    """The single most important rule in the service: validate, then edit, and
+    the PASSED verdict must not survive to gate publication.
+    """
+    ctx = await _plan_with_one_meal(client, session_factory, email_prefix="plan5")
+    run = await _validate(client, ctx["headers"], ctx["plan"]["id"], ctx["version_id"])
+    assert run["status"] in {"PASSED", "PASSED_WITH_WARNINGS"}
+
+    added = await client.post(
+        f"/api/v1/nutrition/plans/{ctx['plan']['id']}/versions/{ctx['version_id']}/meals/{ctx['meal_id']}/items",
+        json={"itemType": "FREE_TEXT", "description": "A glass of water"},
+        headers=ctx["headers"],
+    )
+    assert added.status_code == 200, added.text
+
+    detail = await client.get(
+        f"/api/v1/nutrition/plans/{ctx['plan']['id']}/versions/{ctx['version_id']}", headers=ctx["headers"]
+    )
+    assert detail.json()["data"]["validationStatus"] == "NOT_RUN"
+
+    resp = await client.post(
+        f"/api/v1/nutrition/plans/{ctx['plan']['id']}/versions/{ctx['version_id']}/publish", headers=ctx["headers"]
+    )
+    assert resp.status_code == 409
+    assert resp.json()["error"]["code"] == "NUTRITION_PLAN_NOT_VALIDATED"
+
+
+async def test_publish_then_new_draft_supersedes_rather_than_overwrites(client, session_factory):
+    ctx = await _plan_with_one_meal(client, session_factory, email_prefix="plan6")
+    plan_id, first_version_id, headers = ctx["plan"]["id"], ctx["version_id"], ctx["headers"]
+
+    await _validate(client, headers, plan_id, first_version_id)
+    published = await client.post(
+        f"/api/v1/nutrition/plans/{plan_id}/versions/{first_version_id}/publish", headers=headers
+    )
+    assert published.status_code == 200, published.text
+    assert published.json()["data"]["status"] == "PUBLISHED"
+
+    # A published version is immutable.
+    blocked = await client.post(
+        f"/api/v1/nutrition/plans/{plan_id}/versions/{first_version_id}/days",
+        json={"dayNumber": 2},
+        headers=headers,
+    )
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["code"] == "NUTRITION_PLAN_VERSION_NOT_EDITABLE"
+
+    draft = await client.post(f"/api/v1/nutrition/plans/{plan_id}/versions", headers=headers)
+    assert draft.status_code == 200, draft.text
+    second = draft.json()["data"]
+    assert second["versionNumber"] == 2
+    assert second["status"] == "DRAFT"
+    # The copy carried the structure forward, so it is publishable after a
+    # fresh validation without re-authoring anything.
+    assert second["validationStatus"] == "NOT_RUN"
+
+    copied = await client.get(f"/api/v1/nutrition/plans/{plan_id}/versions/{second['id']}", headers=headers)
+    assert len(copied.json()["data"]["days"]) == 1
+    assert len(copied.json()["data"]["days"][0]["meals"][0]["items"]) == 1
+
+    await _validate(client, headers, plan_id, second["id"])
+    republished = await client.post(
+        f"/api/v1/nutrition/plans/{plan_id}/versions/{second['id']}/publish", headers=headers
+    )
+    assert republished.status_code == 200, republished.text
+
+    # Version 1 is SUPERSEDED, not deleted — a patient holding it still reads it.
+    history = await client.get(f"/api/v1/nutrition/plans/{plan_id}", headers=headers)
+    by_id = {v["id"]: v for v in history.json()["data"]["versions"]}
+    assert by_id[first_version_id]["status"] == "SUPERSEDED"
+    assert by_id[first_version_id]["supersededByVersionId"] == second["id"]
+    assert by_id[second["id"]]["status"] == "PUBLISHED"
+
+
+async def test_only_one_open_draft_per_plan(client, session_factory):
+    ctx = await _plan_with_one_meal(client, session_factory, email_prefix="plan7")
+    resp = await client.post(f"/api/v1/nutrition/plans/{ctx['plan']['id']}/versions", headers=ctx["headers"])
+    assert resp.status_code == 409
+    assert resp.json()["error"]["code"] == "NUTRITION_PLAN_DRAFT_ALREADY_OPEN"
+
+
+async def test_an_unpublished_recipe_version_cannot_be_added_to_a_plan(client, session_factory):
+    _, provider_id, headers = await _nutritionist(session_factory, email="plan8-n@example.com")
+    patient_id, _ = await _patient(session_factory, email="plan8-p@example.com")
+    engagement = await _create_engagement(client, headers, patient_id=patient_id, nutritionist_id=provider_id)
+
+    # A draft recipe — never published.
+    recipe = await _create_recipe(client, headers)
+    draft_version_id = recipe["versions"][0]["id"]
+    await _add_ingredient(client, headers, recipe["id"], draft_version_id, food_id=RICE_ID, quantity="100")
+
+    created = await client.post(
+        f"/api/v1/nutrition/engagements/{engagement['id']}/plans",
+        json={"title": "Bad plan", "planType": "MEAL_PLAN", "durationDays": 1},
+        headers=headers,
+    )
+    plan = created.json()["data"]
+    version_id = plan["versions"][0]["id"]
+    day = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/days",
+        json={"dayNumber": 1},
+        headers=headers,
+    )
+    meal = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/days/{day.json()['data']['id']}/meals",
+        json={"mealCode": "LUNCH"},
+        headers=headers,
+    )
+
+    resp = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/meals/{meal.json()['data']['id']}/items",
+        json={"itemType": "RECIPE", "recipeVersionId": draft_version_id, "servings": "1"},
+        headers=headers,
+    )
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "NUTRITION_PLAN_RECIPE_NOT_PUBLISHED"
+
+
+async def test_a_target_cannot_borrow_another_engagements_calculation(client, session_factory):
+    """A calculation record belongs to one engagement. Accepting another's
+    would leak one patient's advisory numbers into another patient's plan.
+    """
+    ctx = await _plan_with_one_meal(client, session_factory, email_prefix="plan9")
+
+    # A second engagement, with its own calculation record.
+    _, other_provider_id, other_headers = await _nutritionist(session_factory, email="plan9-other-n@example.com")
+    other_patient_id, _ = await _patient(session_factory, email="plan9-other-p@example.com")
+    other_engagement = await _create_engagement(
+        client, other_headers, patient_id=other_patient_id, nutritionist_id=other_provider_id
+    )
+    await _record_measurement(
+        client, other_headers, other_engagement["id"], measurement_type="WEIGHT", value="80", unit="kg"
+    )
+    await _record_measurement(
+        client, other_headers, other_engagement["id"], measurement_type="HEIGHT", value="180", unit="cm"
+    )
+    calculation = await _calculate(client, other_headers, other_engagement["id"], calculationType="BMI")
+
+    resp = await client.put(
+        f"/api/v1/nutrition/plans/{ctx['plan']['id']}/versions/{ctx['version_id']}/targets",
+        json={
+            "targetCode": "ENERGY_KCAL",
+            "unitCode": "kcal",
+            "sourceType": "CALCULATION",
+            "calculationRecordId": calculation["id"],
+            "preferredValue": "2000",
+        },
+        headers=ctx["headers"],
+    )
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "NUTRITION_PLAN_CALCULATION_NOT_APPLICABLE"
+
+
+async def test_a_manual_target_below_the_plan_warns_but_does_not_block(client, session_factory):
+    ctx = await _plan_with_one_meal(client, session_factory, email_prefix="plan10")
+
+    target = await client.put(
+        f"/api/v1/nutrition/plans/{ctx['plan']['id']}/versions/{ctx['version_id']}/targets",
+        json={
+            "targetCode": "ENERGY_KCAL",
+            "unitCode": "kcal",
+            "sourceType": "MANUAL",
+            "minimumValue": "2000",
+        },
+        headers=ctx["headers"],
+    )
+    assert target.status_code == 200, target.text
+
+    run = await _validate(client, ctx["headers"], ctx["plan"]["id"], ctx["version_id"])
+    assert run["status"] == "PASSED_WITH_WARNINGS"
+    assert run["errorCount"] == 0
+    codes = {f["findingCode"] for f in run["findings"]}
+    assert "PLAN_DAILY_MEAN_BELOW_TARGET_MINIMUM" in codes
+
+    # A warning is a judgement call, not a blocker.
+    published = await client.post(
+        f"/api/v1/nutrition/plans/{ctx['plan']['id']}/versions/{ctx['version_id']}/publish", headers=ctx["headers"]
+    )
+    assert published.status_code == 200, published.text
+
+
+async def test_an_allergen_the_patient_reacts_to_fails_validation_and_blocks_publication(client, session_factory):
+    """The clinical rule, and the reason validation exists at all.
+
+    The plan contains peanuts; the patient's completed intake assessment
+    recorded a peanut allergy. Validation must FAIL — an ERROR, not a warning —
+    and publication must be refused outright.
+    """
+    _, provider_id, headers = await _nutritionist(session_factory, email="plan11-n@example.com")
+    patient_id, _ = await _patient(session_factory, email="plan11-p@example.com")
+    engagement = await _create_engagement(client, headers, patient_id=patient_id, nutritionist_id=provider_id)
+
+    assessment = await client.post(
+        f"/api/v1/nutrition/engagements/{engagement['id']}/assessments",
+        json={"assessmentType": "INITIAL_INTAKE"},
+        headers=headers,
+    )
+    assert assessment.status_code == 200, assessment.text
+    assessment_id = assessment.json()["data"]["id"]
+    fact = await client.put(
+        f"/api/v1/nutrition/assessments/{assessment_id}/facts/PEANUT",
+        json={
+            "category": "FOOD_ALLERGY",
+            "valueType": "TEXT",
+            "value": "PEANUT",
+            "sourceType": "PATIENT_DECLARED",
+            "safetyCritical": True,
+        },
+        headers=headers,
+    )
+    assert fact.status_code == 200, fact.text
+    completed = await client.post(
+        f"/api/v1/nutrition/assessments/{assessment_id}/complete",
+        json={"professionalSummary": "Peanut allergy confirmed.", "attestationAccepted": True},
+        headers=headers,
+    )
+    assert completed.status_code == 200, completed.text
+
+    created = await client.post(
+        f"/api/v1/nutrition/engagements/{engagement['id']}/plans",
+        json={"title": "Risky", "planType": "MEAL_PLAN", "durationDays": 1},
+        headers=headers,
+    )
+    plan = created.json()["data"]
+    version_id = plan["versions"][0]["id"]
+    day = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/days",
+        json={"dayNumber": 1},
+        headers=headers,
+    )
+    meal = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/days/{day.json()['data']['id']}/meals",
+        json={"mealCode": "MORNING_SNACK"},
+        headers=headers,
+    )
+    item = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/meals/{meal.json()['data']['id']}/items",
+        json={
+            "itemType": "FOOD",
+            "foodCatalogueItemId": str(PEANUT_ID),
+            "quantity": "30",
+            "quantityUnitCode": "G",
+        },
+        headers=headers,
+    )
+    assert item.status_code == 200, item.text
+    assert item.json()["data"]["allergens"] == ["PEANUT"]
+
+    run = await _validate(client, headers, plan["id"], version_id)
+    assert run["contextSnapshot"]["patientAllergens"] == ["PEANUT"]
+    assert run["status"] == "FAILED"
+    assert run["errorCount"] >= 1
+    conflicts = [f for f in run["findings"] if f["findingCode"] == "PLAN_ITEM_ALLERGEN_CONFLICT"]
+    assert conflicts, run["findings"]
+    assert conflicts[0]["severity"] == "ERROR"
+    assert conflicts[0]["details"]["allergens"] == ["PEANUT"]
+
+    refused = await client.post(f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/publish", headers=headers)
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "NUTRITION_PLAN_VALIDATION_FAILED"
+
+
+async def test_an_alternative_may_not_reintroduce_an_allergen_the_item_avoided(client, session_factory):
+    """An alternative carrying an allergen is arguably more dangerous than a
+    primary item carrying one, because nobody is looking at it.
+    """
+    _, provider_id, headers = await _nutritionist(session_factory, email="plan11b-n@example.com")
+    patient_id, _ = await _patient(session_factory, email="plan11b-p@example.com")
+    engagement = await _create_engagement(client, headers, patient_id=patient_id, nutritionist_id=provider_id)
+
+    assessment = await client.post(
+        f"/api/v1/nutrition/engagements/{engagement['id']}/assessments",
+        json={"assessmentType": "INITIAL_INTAKE"},
+        headers=headers,
+    )
+    assessment_id = assessment.json()["data"]["id"]
+    await client.put(
+        f"/api/v1/nutrition/assessments/{assessment_id}/facts/PEANUT",
+        json={"category": "FOOD_ALLERGY", "valueType": "TEXT", "value": "PEANUT", "sourceType": "PATIENT_DECLARED"},
+        headers=headers,
+    )
+    await client.post(
+        f"/api/v1/nutrition/assessments/{assessment_id}/complete",
+        json={"professionalSummary": "Peanut allergy confirmed.", "attestationAccepted": True},
+        headers=headers,
+    )
+
+    created = await client.post(
+        f"/api/v1/nutrition/engagements/{engagement['id']}/plans",
+        json={"title": "Swap risk", "planType": "MEAL_PLAN", "durationDays": 1},
+        headers=headers,
+    )
+    plan = created.json()["data"]
+    version_id = plan["versions"][0]["id"]
+    day = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/days",
+        json={"dayNumber": 1},
+        headers=headers,
+    )
+    meal = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/days/{day.json()['data']['id']}/meals",
+        json={"mealCode": "LUNCH"},
+        headers=headers,
+    )
+    # The primary item is safe rice...
+    item = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/meals/{meal.json()['data']['id']}/items",
+        json={"itemType": "FOOD", "foodCatalogueItemId": str(RICE_ID), "quantity": "200", "quantityUnitCode": "G"},
+        headers=headers,
+    )
+    assert item.status_code == 200, item.text
+    item_id = item.json()["data"]["id"]
+
+    clean = await _validate(client, headers, plan["id"], version_id)
+    assert clean["status"] in {"PASSED", "PASSED_WITH_WARNINGS"}
+
+    # ...but the swap the patient is invited to make is not.
+    alternative = await client.post(
+        f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/items/{item_id}/alternatives",
+        json={"itemType": "FOOD", "foodCatalogueItemId": str(PEANUT_ID), "quantity": "30", "quantityUnitCode": "G"},
+        headers=headers,
+    )
+    assert alternative.status_code == 200, alternative.text
+
+    run = await _validate(client, headers, plan["id"], version_id)
+    assert run["status"] == "FAILED"
+    codes = {f["findingCode"] for f in run["findings"]}
+    assert "PLAN_ALTERNATIVE_ALLERGEN_CONFLICT" in codes
+
+
+async def test_withdrawing_a_published_version_clears_the_plans_current_publication(client, session_factory):
+    ctx = await _plan_with_one_meal(client, session_factory, email_prefix="plan12")
+    plan_id, version_id, headers = ctx["plan"]["id"], ctx["version_id"], ctx["headers"]
+
+    await _validate(client, headers, plan_id, version_id)
+    await client.post(f"/api/v1/nutrition/plans/{plan_id}/versions/{version_id}/publish", headers=headers)
+
+    missing_reason = await client.post(
+        f"/api/v1/nutrition/plans/{plan_id}/versions/{version_id}/withdraw", json={}, headers=headers
+    )
+    assert missing_reason.status_code == 422  # reasonCode is required by the schema
+
+    withdrawn = await client.post(
+        f"/api/v1/nutrition/plans/{plan_id}/versions/{version_id}/withdraw",
+        json={"reasonCode": "SAFETY_CONCERN"},
+        headers=headers,
+    )
+    assert withdrawn.status_code == 200, withdrawn.text
+    assert withdrawn.json()["data"]["status"] == "WITHDRAWN"
+    assert withdrawn.json()["data"]["withdrawalReasonCode"] == "SAFETY_CONCERN"
+
+    plan = await client.get(f"/api/v1/nutrition/plans/{plan_id}", headers=headers)
+    # No current publication: the engagement has no plan in force until a new
+    # one is published. WITHDRAWN is deliberately distinct from SUPERSEDED.
+    assert plan.json()["data"]["publishedVersionId"] is None
+
+
+async def test_an_empty_plan_fails_validation_with_errors(client, session_factory):
+    _, provider_id, headers = await _nutritionist(session_factory, email="plan13-n@example.com")
+    patient_id, _ = await _patient(session_factory, email="plan13-p@example.com")
+    engagement = await _create_engagement(client, headers, patient_id=patient_id, nutritionist_id=provider_id)
+
+    created = await client.post(
+        f"/api/v1/nutrition/engagements/{engagement['id']}/plans",
+        json={"title": "Empty", "planType": "MEAL_PLAN", "durationDays": 3},
+        headers=headers,
+    )
+    plan = created.json()["data"]
+    version_id = plan["versions"][0]["id"]
+
+    run = await _validate(client, headers, plan["id"], version_id)
+    assert run["status"] == "FAILED"
+    assert run["errorCount"] >= 1
+    assert "PLAN_HAS_NO_DAYS" in {f["findingCode"] for f in run["findings"]}
+
+    resp = await client.post(f"/api/v1/nutrition/plans/{plan['id']}/versions/{version_id}/publish", headers=headers)
+    assert resp.status_code == 409
+    assert resp.json()["error"]["code"] == "NUTRITION_PLAN_VALIDATION_FAILED"
+
+
+async def test_the_patient_can_read_their_own_plan_but_a_stranger_cannot(client, session_factory):
+    ctx = await _plan_with_one_meal(client, session_factory, email_prefix="plan14")
+
+    mine = await client.get(f"/api/v1/nutrition/plans/{ctx['plan']['id']}", headers=ctx["patient_headers"])
+    assert mine.status_code == 200, mine.text
+    assert mine.json()["data"]["id"] == ctx["plan"]["id"]
+
+    _, stranger_headers = await _patient(session_factory, email="plan14-stranger@example.com")
+    theirs = await client.get(f"/api/v1/nutrition/plans/{ctx['plan']['id']}", headers=stranger_headers)
+    # 404, not 403 — a stranger learns nothing about whether the plan exists.
+    assert theirs.status_code == 404
+    assert theirs.json()["error"]["code"] == "NUTRITION_ENGAGEMENT_NOT_FOUND"
+
+
+async def test_validation_runs_are_append_only_history(client, session_factory):
+    ctx = await _plan_with_one_meal(client, session_factory, email_prefix="plan15")
+    plan_id, version_id, headers = ctx["plan"]["id"], ctx["version_id"], ctx["headers"]
+
+    first = await _validate(client, headers, plan_id, version_id)
+    second = await _validate(client, headers, plan_id, version_id)
+
+    assert first["runNumber"] == 1
+    assert second["runNumber"] == 2
+    assert first["id"] != second["id"]
+
+    # The earlier run stays readable — "what did we know when we published?"
+    fetched = await client.get(f"/api/v1/nutrition/plans/{plan_id}/validation-runs/{first['id']}", headers=headers)
+    assert fetched.status_code == 200, fetched.text
+    assert fetched.json()["data"]["runNumber"] == 1
+
+
+async def test_back_office_review_queue_lists_submitted_versions(client, session_factory):
+    """The consumer `submit_for_review` never had (handoff item 1's
+    "no reviewer routing" note): `list_pending_review` existed on the
+    repository and nothing called it, so a submitted version was invisible
+    to anyone outside the engagement that produced it.
+    """
+    ctx = await _plan_with_one_meal(client, session_factory, email_prefix="queue1")
+    plan_id, version_id, headers = ctx["plan"]["id"], ctx["version_id"], ctx["headers"]
+    bo_headers = await _back_office(session_factory, email="queue1-bo@example.com")
+
+    await _validate(client, headers, plan_id, version_id)
+
+    before = await client.get("/api/v1/back-office/nutrition/plan-versions/pending-review", headers=bo_headers)
+    assert before.status_code == 200, before.text
+    assert version_id not in [row["planVersionId"] for row in before.json()["data"]["items"]]
+
+    submitted = await client.post(f"/api/v1/nutrition/plans/{plan_id}/versions/{version_id}/submit", headers=headers)
+    assert submitted.status_code == 200, submitted.text
+    assert submitted.json()["data"]["status"] == "PENDING_REVIEW"
+
+    after = await client.get("/api/v1/back-office/nutrition/plan-versions/pending-review", headers=bo_headers)
+    assert after.status_code == 200, after.text
+    row = next(r for r in after.json()["data"]["items"] if r["planVersionId"] == version_id)
+    # A queue row has to identify itself: version id alone names no plan,
+    # no engagement, and no submitter.
+    assert row["planId"] == plan_id
+    assert row["planNumber"] == ctx["plan"]["planNumber"]
+    assert row["engagementId"] == ctx["engagement"]["id"]
+    assert row["versionNumber"] == 1
+    assert row["validationStatus"] in {"PASSED", "PASSED_WITH_WARNINGS"}
+    assert row["submittedAt"] is not None
+    assert after.json()["data"]["meta"]["total"] >= 1
+
+    # Deciding still runs through the engagement-scoped `review` path, so a
+    # reviewer outside the engagement cannot approve what the queue shows.
+    _, _, stranger_headers = await _nutritionist(session_factory, email="queue1-stranger@example.com")
+    denied = await client.post(
+        f"/api/v1/nutrition/plans/{plan_id}/versions/{version_id}/review",
+        json={"decision": "APPROVE"},
+        headers=stranger_headers,
+    )
+    assert denied.status_code in {403, 404}, denied.text
+
+    # Once decided, the version leaves the queue.
+    approved = await client.post(
+        f"/api/v1/nutrition/plans/{plan_id}/versions/{version_id}/review",
+        json={"decision": "APPROVE"},
+        headers=headers,
+    )
+    assert approved.status_code == 200, approved.text
+
+    final = await client.get("/api/v1/back-office/nutrition/plan-versions/pending-review", headers=bo_headers)
+    assert version_id not in [row["planVersionId"] for row in final.json()["data"]["items"]]
+
+
+async def test_review_queue_requires_a_back_office_permission(client, session_factory):
+    _, _, headers = await _nutritionist(session_factory, email="queue2-n@example.com")
+    resp = await client.get("/api/v1/back-office/nutrition/plan-versions/pending-review", headers=headers)
+    assert resp.status_code == 403, resp.text

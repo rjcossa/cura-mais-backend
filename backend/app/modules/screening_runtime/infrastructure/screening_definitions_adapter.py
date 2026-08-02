@@ -99,7 +99,9 @@ def _flatten_expression(node: dict) -> tuple[str, list[VisibilityCondition]] | N
     return operator, leaves
 
 
-def _resolve_target_code(target_type: str, target_id: uuid.UUID, sections_by_id: dict, questions_by_id: dict) -> str | None:
+def _resolve_target_code(
+    target_type: str, target_id: uuid.UUID, sections_by_id: dict, questions_by_id: dict
+) -> str | None:
     if target_type == "QUESTION":
         question = questions_by_id.get(target_id)
         return question["code"] if question else None
@@ -159,7 +161,9 @@ class ScreeningDefinitionsAdapter:
         questions_by_id = {q["id"]: q for s in definition["sections"] for q in s["questions"]}
 
         sections = [
-            PublishedSection(code=s["code"], title=s["title"] or {}, display_order=s["display_order"], optional=s["optional"])
+            PublishedSection(
+                code=s["code"], title=s["title"] or {}, display_order=s["display_order"], optional=s["optional"]
+            )
             for s in definition["sections"]
         ]
         questions = [
@@ -213,7 +217,9 @@ class ScreeningDefinitionsAdapter:
                 continue
             operator, conditions = flattened
             visibility_rules.append(
-                VisibilityRule(target_type=rule["target_type"], target_code=target_code, operator=operator, conditions=conditions)
+                VisibilityRule(
+                    target_type=rule["target_type"], target_code=target_code, operator=operator, conditions=conditions
+                )
             )
 
         return PublishedDefinition(

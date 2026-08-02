@@ -50,9 +50,7 @@ from app.modules.consultations.domain.repositories import (
 from app.modules.consultations.infrastructure.appointments_adapter import AppointmentsAdapter
 from app.modules.consultations.infrastructure.crypto import CONTENT_KEY_REFERENCE, ContentCipher
 
-_UNSIGNED_DOCUMENTATION_STATUSES = frozenset(
-    {DocumentationStatus.NOT_STARTED.value, DocumentationStatus.DRAFT.value}
-)
+_UNSIGNED_DOCUMENTATION_STATUSES = frozenset({DocumentationStatus.NOT_STARTED.value, DocumentationStatus.DRAFT.value})
 
 
 class LifecycleService:
@@ -293,11 +291,16 @@ class LifecycleService:
         if follow_up_recommended:
             await self._outbox.enqueue(
                 ConsultationEvent.FOLLOW_UP_RECOMMENDED,
-                {"consultationId": str(consultation.id), "targetDate": follow_up_target_date.isoformat() if follow_up_target_date else None},
+                {
+                    "consultationId": str(consultation.id),
+                    "targetDate": follow_up_target_date.isoformat() if follow_up_target_date else None,
+                },
                 aggregate_id=consultation.id,
                 aggregate_version=consultation.version,
             )
-        await self._appointments.notify_consultation_completed(consultation.appointment_id, event_id=uuid.uuid4(), now=now)
+        await self._appointments.notify_consultation_completed(
+            consultation.appointment_id, event_id=uuid.uuid4(), now=now
+        )
         return consultation
 
     async def force_terminate(

@@ -52,29 +52,50 @@ async def _build_and_publish_template(client, session_factory):
     )
 
     async with session_factory() as session:
-        section = ScreeningSection(version_id=version_id, code="MAIN", title={"en": "Main", "pt-MZ": "Principal"}, display_order=1)
+        section = ScreeningSection(
+            version_id=version_id, code="MAIN", title={"en": "Main", "pt-MZ": "Principal"}, display_order=1
+        )
         session.add(section)
         await session.flush()
 
         has_symptom = ScreeningQuestion(
-            version_id=version_id, section_id=section.id, code="HAS_SYMPTOM", question_type="YES_NO",
-            prompt={"en": "Do you have the symptom?"}, required=True, display_order=1,
+            version_id=version_id,
+            section_id=section.id,
+            code="HAS_SYMPTOM",
+            question_type="YES_NO",
+            prompt={"en": "Do you have the symptom?"},
+            required=True,
+            display_order=1,
         )
         severity = ScreeningQuestion(
-            version_id=version_id, section_id=section.id, code="SEVERITY", question_type="SINGLE_CHOICE",
-            prompt={"en": "How severe?"}, required=True, display_order=2,
+            version_id=version_id,
+            section_id=section.id,
+            code="SEVERITY",
+            question_type="SINGLE_CHOICE",
+            prompt={"en": "How severe?"},
+            required=True,
+            display_order=2,
         )
         session.add_all([has_symptom, severity])
         await session.flush()
         session.add_all(
             [
-                ScreeningQuestionOption(question_id=severity.id, value_code="MILD", label={"en": "Mild"}, display_order=1),
-                ScreeningQuestionOption(question_id=severity.id, value_code="SEVERE", label={"en": "Severe"}, display_order=2),
+                ScreeningQuestionOption(
+                    question_id=severity.id, value_code="MILD", label={"en": "Mild"}, display_order=1
+                ),
+                ScreeningQuestionOption(
+                    question_id=severity.id, value_code="SEVERE", label={"en": "Severe"}, display_order=2
+                ),
             ]
         )
         details = ScreeningQuestion(
-            version_id=version_id, section_id=section.id, code="DETAILS", question_type="SHORT_TEXT",
-            prompt={"en": "Provide details"}, required=False, display_order=3,
+            version_id=version_id,
+            section_id=section.id,
+            code="DETAILS",
+            question_type="SHORT_TEXT",
+            prompt={"en": "Provide details"},
+            required=False,
+            display_order=3,
         )
         session.add(details)
         await session.flush()
@@ -112,11 +133,17 @@ async def _build_and_publish_template(client, session_factory):
         )
         await session.commit()
 
-    submit = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers)
+    submit = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers
+    )
     assert submit.status_code == 200 and submit.json()["data"]["status"] == "IN_REVIEW", submit.text
-    approve = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/approve", json={}, headers=approver_headers)
+    approve = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/approve", json={}, headers=approver_headers
+    )
     assert approve.status_code == 200, approve.text
-    publish = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=approver_headers)
+    publish = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=approver_headers
+    )
     assert publish.status_code == 200 and publish.json()["data"]["status"] == "PUBLISHED", publish.text
     return _template_id, version_id
 
@@ -179,13 +206,20 @@ async def test_current_published_version_resolves_by_template_code(client, sessi
         await session.flush()
         session.add(
             ScreeningQuestion(
-                version_id=version_id, section_id=section.id, code="HAS_SYMPTOM", question_type="YES_NO",
-                prompt={"en": "Do you have the symptom?"}, required=True, display_order=1,
+                version_id=version_id,
+                section_id=section.id,
+                code="HAS_SYMPTOM",
+                question_type="YES_NO",
+                prompt={"en": "Do you have the symptom?"},
+                required=True,
+                display_order=1,
             )
         )
         await session.commit()
 
-    await client.post(f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers)
+    await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers
+    )
     await client.post(f"/api/v1/screening-definitions/versions/{version_id}/approve", json={}, headers=approver_headers)
     await client.post(f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=approver_headers)
 

@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from app.core.envelope import ErrorEnvelope, success
 from app.core.rate_limit import RateLimiter, get_rate_limiter
-from app.modules.pharmacies.api.deps import DbSession, get_marketplace_query_service
+from app.modules.pharmacies.api.deps import get_marketplace_query_service
 from app.modules.pharmacies.application.marketplace_query_service import MarketplaceQueryService, OfferProjection
 from app.modules.pharmacies.application.schemas import (
     PublicBranchRef,
@@ -22,7 +22,9 @@ from app.modules.pharmacies.application.schemas import (
 )
 from app.modules.pharmacies.domain.exceptions import PharmacyError
 
-router = APIRouter(prefix="/public/marketplace", tags=["Pharmacies — Public"], responses={404: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/public/marketplace", tags=["Pharmacies — Public"], responses={404: {"model": ErrorEnvelope}}
+)
 
 
 def _offer_out(projection: OfferProjection) -> dict:
@@ -39,9 +41,15 @@ def _offer_out(projection: OfferProjection) -> dict:
         ),
         prescription_classification=listing.prescription_classification,
         prescription_required=listing.prescription_classification != "OTC",
-        pharmacy=PublicPharmacyRef(id=listing.pharmacy_id, name=projection.pharmacy_name, verified=projection.pharmacy_verified),
+        pharmacy=PublicPharmacyRef(
+            id=listing.pharmacy_id, name=projection.pharmacy_name, verified=projection.pharmacy_verified
+        ),
         branch=PublicBranchRef(id=listing.branch_id, name=projection.branch_name, city=projection.branch_city),
-        price=PublicPriceOut(amount=projection.price_amount, currency=projection.price_currency, tax_included=bool(projection.price_tax_included))
+        price=PublicPriceOut(
+            amount=projection.price_amount,
+            currency=projection.price_currency,
+            tax_included=bool(projection.price_tax_included),
+        )
         if projection.price_amount is not None
         else None,
         availability=projection.availability,

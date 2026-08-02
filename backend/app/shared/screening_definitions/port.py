@@ -148,9 +148,7 @@ class MockScreeningDefinitionAdapter:
 
     async def get_current_published_version(self, template_code: str) -> PublishedDefinition | None:
         candidates = [
-            d
-            for d in self._definitions.values()
-            if d.template_code == template_code and d.published and not d.retired
+            d for d in self._definitions.values() if d.template_code == template_code and d.published and not d.retired
         ]
         if not candidates:
             return None

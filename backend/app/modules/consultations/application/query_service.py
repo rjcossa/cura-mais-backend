@@ -116,10 +116,10 @@ class ConsultationQueryService:
             actions.append("ACCEPT_TELECONSULTATION_CONSENT")
         if consultation.consent_state == ConsentState.DECLINED.value:
             actions.append("CONSENT_DECLINED")
-        if (
-            consultation.delivery_mode in VIRTUAL_DELIVERY_MODES
-            and consultation.provisioning_status not in {ProvisioningStatus.READY.value, ProvisioningStatus.NOT_REQUIRED.value}
-        ):
+        if consultation.delivery_mode in VIRTUAL_DELIVERY_MODES and consultation.provisioning_status not in {
+            ProvisioningStatus.READY.value,
+            ProvisioningStatus.NOT_REQUIRED.value,
+        }:
             actions.append("AWAIT_COMMUNICATION_SESSION")
         return actions
 

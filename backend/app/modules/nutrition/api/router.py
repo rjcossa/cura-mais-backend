@@ -14,6 +14,7 @@ from app.modules.nutrition.api import (
     goal_routes,
     measurement_routes,
     patient_routes,
+    plan_routes,
     recipe_routes,
 )
 
@@ -28,6 +29,10 @@ nutrition_router.include_router(measurement_routes.router)
 nutrition_router.include_router(calculation_routes.engagement_router)
 nutrition_router.include_router(calculation_routes.calculation_router)
 nutrition_router.include_router(patient_routes.router)
+# Plans span two prefixes too: engagement-scoped creation/listing, and
+# plan-scoped everything else (see plan_routes.py's docstring).
+nutrition_router.include_router(plan_routes.engagement_router)
+nutrition_router.include_router(plan_routes.plan_router)
 # Recipes also span two prefixes: professional authoring under
 # `/nutrition/recipes` and the moderation queue under
 # `/back-office/nutrition/recipes`.

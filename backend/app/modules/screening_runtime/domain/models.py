@@ -372,7 +372,5 @@ class EventOutbox(Base):
             "status IN ('PENDING','PROCESSING','PROCESSED','FAILED')",
             name="screening_runtime_event_outbox_status_check",
         ),
-        Index(
-            "ix_screening_runtime_event_outbox_pending", "created_at", postgresql_where=text("status = 'PENDING'")
-        ),
+        Index("ix_screening_runtime_event_outbox_pending", "created_at", postgresql_where=text("status = 'PENDING'")),
     )

@@ -63,13 +63,16 @@ class AvailabilityRuleService:
                 "AVAILABILITY_RULE_INVALID", "The effective end date cannot be before the start date."
             )
         if not 5 <= slot_duration_minutes <= 480:
-            raise AppointmentError.for_code("AVAILABILITY_RULE_INVALID", "The slot duration must be between 5 and 480 minutes.")
+            raise AppointmentError.for_code(
+                "AVAILABILITY_RULE_INVALID", "The slot duration must be between 5 and 480 minutes."
+            )
         window_minutes = (
             local_end_time.hour * 60 + local_end_time.minute - (local_start_time.hour * 60 + local_start_time.minute)
         )
         if slot_duration_minutes + buffer_before_minutes + buffer_after_minutes > window_minutes:
             raise AppointmentError.for_code(
-                "AVAILABILITY_RULE_INVALID", "The slot duration and buffers do not fit within the availability interval."
+                "AVAILABILITY_RULE_INVALID",
+                "The slot duration and buffers do not fit within the availability interval.",
             )
         if not 1 <= capacity <= 1000:
             raise AppointmentError.for_code("AVAILABILITY_RULE_INVALID", "Capacity must be between 1 and 1000.")
@@ -128,7 +131,9 @@ class AvailabilityRuleService:
 
         service = await self._providers.get_service(service_id)
         if service is None or service.provider_id != provider_id:
-            raise AppointmentError.for_code("APPOINTMENT_SERVICE_NOT_ACTIVE", "The service was not found for this provider.")
+            raise AppointmentError.for_code(
+                "APPOINTMENT_SERVICE_NOT_ACTIVE", "The service was not found for this provider."
+            )
         if delivery_mode is not None and delivery_mode not in service.delivery_modes:
             raise AppointmentError.for_code(
                 "APPOINTMENT_DELIVERY_MODE_INVALID", "This delivery mode is not supported by the selected service."
@@ -205,7 +210,9 @@ class AvailabilityRuleService:
             raise AppointmentError.for_code("AVAILABILITY_RULE_NOT_FOUND")
         return rule
 
-    async def update_rule(self, rule: ProviderAvailabilityRule, *, updates: dict, expected_version: int) -> ProviderAvailabilityRule:
+    async def update_rule(
+        self, rule: ProviderAvailabilityRule, *, updates: dict, expected_version: int
+    ) -> ProviderAvailabilityRule:
         if rule.version != expected_version:
             raise AppointmentError.for_code("APPOINTMENT_VERSION_CONFLICT")
         if rule.status == AvailabilityRuleStatus.ARCHIVED.value:
@@ -217,7 +224,9 @@ class AvailabilityRuleService:
         if rule.local_end_time <= rule.local_start_time:
             raise AppointmentError.for_code("AVAILABILITY_RULE_INVALID", "The end time must be after the start time.")
         if rule.effective_until is not None and rule.effective_until < rule.effective_from:
-            raise AppointmentError.for_code("AVAILABILITY_RULE_INVALID", "The effective end date cannot be before the start date.")
+            raise AppointmentError.for_code(
+                "AVAILABILITY_RULE_INVALID", "The effective end date cannot be before the start date."
+            )
 
         # Changes affecting future generation require regeneration (spec
         # 8.4) — booked/held slots are untouched (`slot_generation_service`
@@ -230,7 +239,9 @@ class AvailabilityRuleService:
         )
         return rule
 
-    async def deactivate_rule(self, rule: ProviderAvailabilityRule, *, now: datetime.datetime) -> ProviderAvailabilityRule:
+    async def deactivate_rule(
+        self, rule: ProviderAvailabilityRule, *, now: datetime.datetime
+    ) -> ProviderAvailabilityRule:
         rule.status = AvailabilityRuleStatus.INACTIVE.value
 
         future_slots = await self._slots.list_unbooked_future_for_rule(rule.id, after=now)

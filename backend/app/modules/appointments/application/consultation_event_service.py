@@ -74,7 +74,9 @@ class ConsultationEventService:
                 source_type="CONSULTATION_STARTED",
             )
         )
-        await self._outbox.enqueue(AppointmentEvent.STARTED, {"appointmentId": str(appointment.id)}, aggregate_id=appointment.id)
+        await self._outbox.enqueue(
+            AppointmentEvent.STARTED, {"appointmentId": str(appointment.id)}, aggregate_id=appointment.id
+        )
         await self._processed_events.mark_processed(event_id, "ConsultationStarted")
         return appointment
 
@@ -107,7 +109,9 @@ class ConsultationEventService:
             )
         )
         await self._reminders.schedule_follow_up(appointment, now=now)
-        await self._outbox.enqueue(AppointmentEvent.COMPLETED, {"appointmentId": str(appointment.id)}, aggregate_id=appointment.id)
+        await self._outbox.enqueue(
+            AppointmentEvent.COMPLETED, {"appointmentId": str(appointment.id)}, aggregate_id=appointment.id
+        )
         await self._processed_events.mark_processed(event_id, "ConsultationCompleted")
         return appointment
 

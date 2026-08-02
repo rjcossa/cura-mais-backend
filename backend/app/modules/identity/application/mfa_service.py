@@ -89,9 +89,7 @@ class MfaService:
         otpauth_uri = pyotp.TOTP(secret).provisioning_uri(
             name=user.email or user.mobile_number or str(user.id), issuer_name=_OTP_ISSUER
         )
-        await self._outbox.enqueue(
-            IdentityEvent.MFA_ENROLMENT_STARTED, {"userId": str(user.id)}, aggregate_id=user.id
-        )
+        await self._outbox.enqueue(IdentityEvent.MFA_ENROLMENT_STARTED, {"userId": str(user.id)}, aggregate_id=user.id)
         return method, secret, otpauth_uri
 
     def enrolment_expires_at(self, method: UserMfaMethod) -> datetime.datetime:
@@ -156,9 +154,7 @@ class MfaService:
 
     # --- Login-time challenge --------------------------------------------
 
-    async def issue_secondary_channel_codes(
-        self, user: User, enabled_methods: list[UserMfaMethod]
-    ) -> dict:
+    async def issue_secondary_channel_codes(self, user: User, enabled_methods: list[UserMfaMethod]) -> dict:
         """Called when a login MFA challenge is created. For any enabled
         SMS/EMAIL method, generates + "sends" (via outbox) a one-time code
         and returns the metadata to embed in the challenge token so it can
@@ -229,9 +225,7 @@ class MfaService:
         await self._verifications.add(token)
         return token
 
-    async def verify_login_challenge(
-        self, challenge_id: uuid.UUID, method: str, code: str
-    ) -> tuple[User, DeviceInfo]:
+    async def verify_login_challenge(self, challenge_id: uuid.UUID, method: str, code: str) -> tuple[User, DeviceInfo]:
         token = await self._verifications.get_by_id(challenge_id)
         if (
             token is None
@@ -276,9 +270,7 @@ class MfaService:
             await self._security_log.add_security_event(
                 IdentitySecurityEvent(user_id=user.id, event_type="RecoveryCodeUsed", severity="HIGH")
             )
-            await self._outbox.enqueue(
-                IdentityEvent.RECOVERY_CODE_USED, {"userId": str(user.id)}, aggregate_id=user.id
-            )
+            await self._outbox.enqueue(IdentityEvent.RECOVERY_CODE_USED, {"userId": str(user.id)}, aggregate_id=user.id)
             return True
 
         if method == MfaMethod.AUTHENTICATOR.value:
@@ -319,9 +311,7 @@ class MfaService:
             raise IdentityError.for_code("VERIFICATION_TOKEN_INVALID", "MFA method not found.")
 
         user_role_rows = await self._roles.list_active_user_roles(user.id)
-        has_mandatory_role = any(
-            role.code in {r.value for r in MANDATORY_MFA_ROLES} for _, role in user_role_rows
-        )
+        has_mandatory_role = any(role.code in {r.value for r in MANDATORY_MFA_ROLES} for _, role in user_role_rows)
         if has_mandatory_role:
             remaining = await self._mfa.list_enabled_methods(user.id)
             if len(remaining) <= 1:

@@ -20,6 +20,7 @@
 
 ### Register a new patient
 # @name registerPatient
+# Test Case: TC-AUTH-001
 POST {{apiPrefix}}/auth/register/patient
 Content-Type: application/json
 
@@ -37,6 +38,7 @@ Content-Type: application/json
 
 ### Register a new doctor applicant
 # @name registerDoctor
+# Test Case: TC-AUTH-002
 POST {{apiPrefix}}/auth/register/doctor
 Content-Type: application/json
 
@@ -53,6 +55,7 @@ Content-Type: application/json
 
 ### Log in with email and password
 # @name login
+# Test Case: TC-AUTH-003
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -73,8 +76,11 @@ Content-Type: application/json
 @accessToken = {{login.response.body.$.data.accessToken}}
 @refreshToken = {{login.response.body.$.data.refreshToken}}
 
+@challengeId = {{login.response.body.$.data.challengeId}}
+
 ### Rotate a refresh token for a new access/refresh token pair
 # @name refresh
+# Test Case: TC-AUTH-004
 POST {{apiPrefix}}/auth/refresh
 Content-Type: application/json
 
@@ -92,6 +98,7 @@ Content-Type: application/json
 @rotatedAccessToken = {{refresh.response.body.$.data.accessToken}}
 
 ### Log out the current session
+# Test Case: TC-AUTH-005
 POST {{apiPrefix}}/auth/logout
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -101,6 +108,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Log out of all devices/sessions
+# Test Case: TC-AUTH-006
 POST {{apiPrefix}}/auth/logout-all
 Authorization: Bearer {{accessToken}}
 
@@ -110,6 +118,7 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### Resend the email verification link
+# Test Case: TC-AUTH-007
 POST {{apiPrefix}}/auth/email/resend-verification
 Content-Type: application/json
 
@@ -119,14 +128,16 @@ Content-Type: application/json
 
 ### Verify an email address
 # Token is printed to the uvicorn console by the mock email adapter — paste it below.
+# Test Case: TC-AUTH-008
 POST {{apiPrefix}}/auth/email/verify
 Content-Type: application/json
 
 {
-  "token": "REPLACE_WITH_TOKEN_FROM_CONSOLE"
+  "token": "CsBhvTWT46JmiCxzbQ-4KRfDSs6Ffzw_e2PFXDmd9sY"
 }
 
 ### Send a one-time code to a mobile number
+# Test Case: TC-AUTH-009
 POST {{apiPrefix}}/auth/mobile/send-otp
 Content-Type: application/json
 
@@ -137,12 +148,13 @@ Content-Type: application/json
 
 ### Verify a mobile one-time code
 # Code is printed to the uvicorn console by the mock SMS adapter — paste it below.
+# Test Case: TC-AUTH-010
 POST {{apiPrefix}}/auth/mobile/verify-otp
 Content-Type: application/json
 
 {
   "mobileNumber": "{{patientMobile}}",
-  "code": "REPLACE_WITH_OTP_FROM_CONSOLE",
+  "code": "904578",
   "purpose": "MOBILE_VERIFICATION"
 }
 
@@ -152,6 +164,7 @@ Content-Type: application/json
 ###############################################################################
 
 ### Change the current user's password
+# Test Case: TC-AUTH-011
 POST {{apiPrefix}}/auth/password/change
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -162,6 +175,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Request a password reset link
+# Test Case: TC-AUTH-012
 POST {{apiPrefix}}/auth/password/forgot
 Content-Type: application/json
 
@@ -171,6 +185,7 @@ Content-Type: application/json
 
 ### Reset a password using a reset token
 # Token is printed to the uvicorn console by the mock email adapter — paste it below.
+# Test Case: TC-AUTH-013
 POST {{apiPrefix}}/auth/password/reset
 Content-Type: application/json
 
@@ -186,6 +201,7 @@ Content-Type: application/json
 
 ### Start authenticator-app (TOTP) enrolment
 # @name mfaEnrol
+# Test Case: TC-AUTH-014
 POST {{apiPrefix}}/auth/mfa/authenticator/enrol
 Authorization: Bearer {{accessToken}}
 
@@ -197,31 +213,43 @@ Authorization: Bearer {{accessToken}}
 ### Confirm authenticator enrolment with a TOTP code
 # Compute the code from {{totpSecret}}, e.g.:
 #   python3 -c "import pyotp; print(pyotp.TOTP('PASTE_SECRET').now())"
+# Test Case: TC-AUTH-015
+
 POST {{apiPrefix}}/auth/mfa/authenticator/confirm
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
 
 {
   "enrolmentId": "{{enrolmentId}}",
-  "code": "REPLACE_WITH_TOTP_CODE"
+  "code": "981397"
 }
 
 ### Complete login by verifying an MFA challenge
 # challengeId comes back on the /auth/login response when the account has MFA enabled.
+# Test Case: TC-AUTH-016
+# @name mfaConfirm
+
 POST {{apiPrefix}}/auth/mfa/verify
 Content-Type: application/json
 
 {
-  "challengeId": "REPLACE_WITH_CHALLENGE_ID_FROM_LOGIN_RESPONSE",
+  "challengeId": "{{challengeId}}",
   "method": "AUTHENTICATOR",
-  "code": "REPLACE_WITH_TOTP_CODE"
+  "code": "782025"
 }
 
+###
+@accessToken = {{mfaConfirm.response.body.$.data.accessToken}}
+
 ### Regenerate recovery codes (invalidates all unused prior codes)
+# Test Case: TC-AUTH-017
 POST {{apiPrefix}}/auth/mfa/recovery-codes/regenerate
+Content-Type:  application/application/json
 Authorization: Bearer {{accessToken}}
 
+
 ### Disable an MFA method
+# Test Case: TC-AUTH-018
 DELETE {{apiPrefix}}/auth/mfa/{{enrolmentId}}
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -237,6 +265,7 @@ Authorization: Bearer {{accessToken}}
 
 ### List active sessions
 # @name listSessions
+# Test Case: TC-AUTH-019
 GET {{apiPrefix}}/auth/sessions
 Authorization: Bearer {{accessToken}}
 
@@ -245,6 +274,7 @@ Authorization: Bearer {{accessToken}}
 @sessionId = {{listSessions.response.body.$.data[0].id}}
 
 ### Revoke a session
+# Test Case: TC-AUTH-020
 DELETE {{apiPrefix}}/auth/sessions/{{sessionId}}
 Authorization: Bearer {{accessToken}}
 
@@ -257,6 +287,7 @@ Authorization: Bearer {{accessToken}}
 # identityToken must be a real token issued by the provider's SDK — this
 # will 401 with a placeholder unless GOOGLE_CLIENT_ID / APPLE_CLIENT_ID /
 # FACEBOOK_APP_ID are configured and the token is genuine.
+# Test Case: TC-AUTH-021
 POST {{apiPrefix}}/auth/social/login
 Content-Type: application/json
 
@@ -273,6 +304,7 @@ Content-Type: application/json
 }
 
 ### Link an additional social provider to the current account
+# Test Case: TC-AUTH-022
 POST {{apiPrefix}}/auth/social/link
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -283,5 +315,6 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Unlink a social provider
+# Test Case: TC-AUTH-023
 DELETE {{apiPrefix}}/auth/social/GOOGLE
 Authorization: Bearer {{accessToken}}

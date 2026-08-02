@@ -21,7 +21,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "CONSULTATION_START_WINDOW_NOT_OPEN": (409, "The provider start window is not yet open."),
     "CONSULTATION_JOIN_WINDOW_NOT_OPEN": (409, "The join window is not yet open."),
     "CONSULTATION_JOIN_WINDOW_CLOSED": (410, "The join window for this consultation has closed."),
-    "CONSULTATION_PROVIDER_NOT_AUTHORISED": (403, "You are not authorised to perform this action for this consultation."),
+    "CONSULTATION_PROVIDER_NOT_AUTHORISED": (
+        403,
+        "You are not authorised to perform this action for this consultation.",
+    ),
     "CONSULTATION_PARTICIPANT_NOT_AUTHORISED": (403, "You are not authorised to access this consultation."),
     "CONSULTATION_PARTICIPANT_NOT_FOUND": (404, "The participant was not found."),
     "CONSULTATION_PARTICIPANT_TYPE_NOT_ALLOWED": (422, "This participant type is not allowed."),
@@ -44,7 +47,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "CONSULTATION_PROVISIONING_FAILED": (502, "The communication session could not be provisioned."),
     "CONSULTATION_COMMUNICATION_SESSION_NOT_FOUND": (404, "No communication session exists for this consultation."),
     "CONSULTATION_COMMUNICATION_SESSION_NOT_READY": (409, "The communication session is not yet ready."),
-    "CONSULTATION_COMMUNICATION_PROVIDER_UNAVAILABLE": (503, "The real-time communication provider is currently unavailable."),
+    "CONSULTATION_COMMUNICATION_PROVIDER_UNAVAILABLE": (
+        503,
+        "The real-time communication provider is currently unavailable.",
+    ),
     "CONSULTATION_WEBHOOK_SIGNATURE_INVALID": (401, "The webhook signature could not be verified."),
     "CONSULTATION_WEBHOOK_REPLAY_DETECTED": (409, "This webhook event has already been processed."),
     "CONSULTATION_PRESENCE_EVENT_INVALID": (422, "The presence event is invalid."),
@@ -80,9 +86,15 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "CONSULTATION_ATTACHMENT_PROCESSING": (409, "This attachment is still being processed."),
     "CONSULTATION_ATTACHMENT_REJECTED": (409, "This attachment was rejected."),
     "CONSULTATION_ATTACHMENT_MALWARE_DETECTED": (409, "This attachment failed a security scan."),
-    "CONSULTATION_ATTACHMENT_LOCKED": (409, "This attachment is part of a signed clinical record and cannot be removed."),
+    "CONSULTATION_ATTACHMENT_LOCKED": (
+        409,
+        "This attachment is part of a signed clinical record and cannot be removed.",
+    ),
     "CONSULTATION_RECORDING_NOT_ALLOWED": (403, "Recording is not permitted for this consultation."),
-    "CONSULTATION_RECORDING_CONSENT_REQUIRED": (409, "Recording consent has not been granted by every required participant."),
+    "CONSULTATION_RECORDING_CONSENT_REQUIRED": (
+        409,
+        "Recording consent has not been granted by every required participant.",
+    ),
     "CONSULTATION_RECORDING_ALREADY_ACTIVE": (409, "A recording is already active for this consultation."),
     "CONSULTATION_RECORDING_NOT_ACTIVE": (409, "No active recording exists for this consultation."),
     "CONSULTATION_RECORDING_PROVIDER_FAILED": (502, "The recording could not be started or stopped."),
@@ -94,7 +106,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "CONSULTATION_SCREENING_EMERGENCY_FLAG": (409, "The screening outcome flagged an emergency."),
     "CONSULTATION_PRESCRIPTION_REQUEST_FAILED": (502, "The prescription request could not be submitted."),
     "CONSULTATION_REFERRAL_REQUEST_FAILED": (502, "The referral request could not be submitted."),
-    "CONSULTATION_MEDICAL_RECORD_HANDOFF_FAILED": (502, "The signed record could not be handed off to Medical Records."),
+    "CONSULTATION_MEDICAL_RECORD_HANDOFF_FAILED": (
+        502,
+        "The signed record could not be handed off to Medical Records.",
+    ),
     # Incidents / back-office
     "CONSULTATION_INCIDENT_NOT_FOUND": (404, "The incident was not found."),
 }

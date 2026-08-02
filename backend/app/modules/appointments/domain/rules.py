@@ -143,8 +143,10 @@ def is_patient_age_allowed(
     if date_of_birth is None:
         return False  # can't verify eligibility without a birth date — fail closed, not open.
 
-    age = reference_date.year - date_of_birth.year - (
-        (reference_date.month, reference_date.day) < (date_of_birth.month, date_of_birth.day)
+    age = (
+        reference_date.year
+        - date_of_birth.year
+        - ((reference_date.month, reference_date.day) < (date_of_birth.month, date_of_birth.day))
     )
     if minimum_age is not None and age < minimum_age:
         return False

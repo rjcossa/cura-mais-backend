@@ -43,7 +43,9 @@ async def test_prescription_request_by_doctor_succeeds(client, session_factory):
     r = await client.post(
         f"/api/v1/provider/consultations/{consultation_id}/prescription-requests",
         json={
-            "medicationLines": [{"medicationName": "Amoxicillin", "dosage": "500mg", "frequency": "TID", "duration": "7 days"}],
+            "medicationLines": [
+                {"medicationName": "Amoxicillin", "dosage": "500mg", "frequency": "TID", "duration": "7 days"}
+            ],
             "clinicalJustification": "Bacterial infection.",
         },
         headers=await _provider_headers(appt),
@@ -74,8 +76,12 @@ async def test_prescription_request_idempotent_by_key(client, session_factory):
     headers = {**(await _provider_headers(appt)), "Idempotency-Key": "presc-key-1"}
     payload = {"medicationLines": [{"medicationName": "Ibuprofen"}]}
 
-    r1 = await client.post(f"/api/v1/provider/consultations/{consultation_id}/prescription-requests", json=payload, headers=headers)
-    r2 = await client.post(f"/api/v1/provider/consultations/{consultation_id}/prescription-requests", json=payload, headers=headers)
+    r1 = await client.post(
+        f"/api/v1/provider/consultations/{consultation_id}/prescription-requests", json=payload, headers=headers
+    )
+    r2 = await client.post(
+        f"/api/v1/provider/consultations/{consultation_id}/prescription-requests", json=payload, headers=headers
+    )
     assert r1.json()["data"]["prescriptionId"] == r2.json()["data"]["prescriptionId"]
 
 

@@ -56,7 +56,10 @@ async def list_reference_specialities(
 ):
     specialities = await service.list_reference(provider_type=provider_type, parent_code=parent_code, active=active)
     return success(
-        [SpecialityReferenceOut.model_validate(s, from_attributes=True).model_dump(by_alias=True, mode="json") for s in specialities]
+        [
+            SpecialityReferenceOut.model_validate(s, from_attributes=True).model_dump(by_alias=True, mode="json")
+            for s in specialities
+        ]
     )
 
 
@@ -82,7 +85,10 @@ async def add_speciality(
     _require_self_permission(auth, PermissionCode.PROVIDER_SPECIALITY_MANAGE_SELF.value)
     provider = await profile_service.require_by_user_id(auth.user.id)
     assignment = await speciality_service.add_speciality(
-        provider, speciality_id=body.speciality_id, is_primary=body.is_primary, years_of_experience=body.years_of_experience
+        provider,
+        speciality_id=body.speciality_id,
+        is_primary=body.is_primary,
+        years_of_experience=body.years_of_experience,
     )
     return success(_out(assignment))
 
@@ -99,7 +105,9 @@ async def update_speciality(
     _require_self_permission(auth, PermissionCode.PROVIDER_SPECIALITY_MANAGE_SELF.value)
     provider = await profile_service.require_by_user_id(auth.user.id)
     assignment = await speciality_service.get_owned(provider.id, provider_speciality_id)
-    assignment = await speciality_service.update_speciality(provider, assignment, years_of_experience=body.years_of_experience)
+    assignment = await speciality_service.update_speciality(
+        provider, assignment, years_of_experience=body.years_of_experience
+    )
     await flush_and_refresh(db, assignment)
     return success(_out(assignment))
 

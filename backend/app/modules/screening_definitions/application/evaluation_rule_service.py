@@ -80,11 +80,15 @@ class EvaluationRuleService:
         version = await self._get_editable_version(version_id)
 
         if rule_category not in _RULE_CATEGORIES:
-            raise ScreeningDefinitionError.for_code("SCREENING_EVALUATION_RULE_INVALID", f"Unknown rule category '{rule_category}'.")
+            raise ScreeningDefinitionError.for_code(
+                "SCREENING_EVALUATION_RULE_INVALID", f"Unknown rule category '{rule_category}'."
+            )
 
         existing = await self._rules.list_for_version(version.id)
         if any(r.code == code for r in existing):
-            raise ScreeningDefinitionError.for_code("SCREENING_EVALUATION_RULE_INVALID", f"A rule with code '{code}' already exists.")
+            raise ScreeningDefinitionError.for_code(
+                "SCREENING_EVALUATION_RULE_INVALID", f"A rule with code '{code}' already exists."
+            )
 
         shape_issues = validate_tree_shape(conditions, error_code="SCREENING_EVALUATION_RULE_INVALID")
         if shape_issues:
@@ -95,12 +99,18 @@ class EvaluationRuleService:
         for leaf, _ in iter_leaves(conditions):
             source_type = leaf.get("source_type") or ConditionSourceType.ANSWER.value
             if source_type not in _SOURCE_TYPES:
-                raise ScreeningDefinitionError.for_code("SCREENING_EVALUATION_RULE_INVALID", f"Unknown condition source type '{source_type}'.")
+                raise ScreeningDefinitionError.for_code(
+                    "SCREENING_EVALUATION_RULE_INVALID", f"Unknown condition source type '{source_type}'."
+                )
             code_ref = leaf.get("source_code") or leaf.get("source_question_code")
             if source_type == ConditionSourceType.ANSWER.value and code_ref not in questions:
-                raise ScreeningDefinitionError.for_code("SCREENING_EVALUATION_RULE_INVALID", f"Unknown question reference '{code_ref}'.")
+                raise ScreeningDefinitionError.for_code(
+                    "SCREENING_EVALUATION_RULE_INVALID", f"Unknown question reference '{code_ref}'."
+                )
             if source_type == ConditionSourceType.SCORE.value and code_ref not in dimensions:
-                raise ScreeningDefinitionError.for_code("SCREENING_EVALUATION_RULE_INVALID", f"Unknown scoring dimension reference '{code_ref}'.")
+                raise ScreeningDefinitionError.for_code(
+                    "SCREENING_EVALUATION_RULE_INVALID", f"Unknown scoring dimension reference '{code_ref}'."
+                )
             # PATIENT_CONTEXT / ASSIGNMENT_CONTEXT: accepted structurally
             # only — their field whitelist is Agent 3's concern at
             # evaluation time (spec 18.1), not authoring time.
@@ -108,29 +118,45 @@ class EvaluationRuleService:
         action_types = [a["action_type"] for a in actions]
         for action_type in action_types:
             if action_type not in _ACTION_TYPES:
-                raise ScreeningDefinitionError.for_code("SCREENING_EVALUATION_RULE_INVALID", f"Unknown action type '{action_type}'.")
+                raise ScreeningDefinitionError.for_code(
+                    "SCREENING_EVALUATION_RULE_INVALID", f"Unknown action type '{action_type}'."
+                )
 
         if rule_category == RuleCategory.EMERGENCY.value and not emergency_rule_has_acknowledgement(action_types):
             raise ScreeningDefinitionError.for_code("SCREENING_EMERGENCY_RULE_REQUIRED")
 
         rule = ScreeningEvaluationRule(
-            version_id=version.id, code=code, name=name, priority=priority, rule_category=rule_category,
-            stop_processing_on_match=stop_processing_on_match, enabled=True,
+            version_id=version.id,
+            code=code,
+            name=name,
+            priority=priority,
+            rule_category=rule_category,
+            stop_processing_on_match=stop_processing_on_match,
+            enabled=True,
         )
         await self._rules.add(rule)
 
         await self._conditions.add(ScreeningRuleCondition(rule_id=rule.id, condition_expression=conditions))
         for index, action in enumerate(actions):
             await self._actions.add(
-                ScreeningRuleAction(rule_id=rule.id, action_type=action["action_type"], configuration=action.get("configuration", {}), display_order=index)
+                ScreeningRuleAction(
+                    rule_id=rule.id,
+                    action_type=action["action_type"],
+                    configuration=action.get("configuration", {}),
+                    display_order=index,
+                )
             )
 
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.DEFINITION_CHANGED, {"versionId": str(version.id), "evaluationRuleId": str(rule.id)}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.DEFINITION_CHANGED,
+            {"versionId": str(version.id), "evaluationRuleId": str(rule.id)},
+            aggregate_id=version.template_id,
         )
         return rule
 
-    async def get_condition_and_actions(self, rule_id: uuid.UUID) -> tuple[ScreeningRuleCondition | None, list[ScreeningRuleAction]]:
+    async def get_condition_and_actions(
+        self, rule_id: uuid.UUID
+    ) -> tuple[ScreeningRuleCondition | None, list[ScreeningRuleAction]]:
         """The rule ORM object returned by `create_evaluation_rule` has no
         `conditions`/`actions` attributes (no `relationship()`, per this
         codebase's convention) — callers building a full response re-fetch

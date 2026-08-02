@@ -75,7 +75,9 @@ async def update_language(
     _require_self_permission(auth, PermissionCode.PROVIDER_LANGUAGE_MANAGE_SELF.value)
     provider = await profile_service.require_by_user_id(auth.user.id)
     language = await language_service.get_owned(provider.id, language_code)
-    language = await language_service.update_language(provider, language, proficiency=body.proficiency, can_consult=body.can_consult)
+    language = await language_service.update_language(
+        provider, language, proficiency=body.proficiency, can_consult=body.can_consult
+    )
     await flush_and_refresh(db, language)
     return success(_out(language))
 

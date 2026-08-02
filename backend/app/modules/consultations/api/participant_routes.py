@@ -38,7 +38,9 @@ def _to_out(participant) -> dict:
     ).model_dump(by_alias=True)
 
 
-@provider_router.post("/{consultation_id}/participants/invitations", summary="Invite an interpreter or additional provider")
+@provider_router.post(
+    "/{consultation_id}/participants/invitations", summary="Invite an interpreter or additional provider"
+)
 async def invite_participant(
     consultation_id: uuid.UUID,
     body: InviteParticipantRequest,
@@ -61,7 +63,9 @@ async def invite_participant(
     return success(_to_out(participant))
 
 
-@router.post("/{consultation_id}/participants/{participant_id}/accept", summary="Accept invitation and applicable policies")
+@router.post(
+    "/{consultation_id}/participants/{participant_id}/accept", summary="Accept invitation and applicable policies"
+)
 async def accept_participant_invitation(
     consultation_id: uuid.UUID,
     participant_id: uuid.UUID,

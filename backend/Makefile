@@ -1,4 +1,4 @@
-.PHONY: help install keys migrate seed run test lint openapi docker-up docker-down docker-logs
+.PHONY: help install keys migrate seed run test lint fmt check openapi docker-up docker-down docker-logs
 
 help:
 	@echo "Targets:"
@@ -8,7 +8,9 @@ help:
 	@echo "  seed          Seed roles and permissions"
 	@echo "  run           Run the API with auto-reload"
 	@echo "  test          Run the test suite"
-	@echo "  lint          Run ruff"
+	@echo "  lint          Run ruff lint + format check (the CI gate)"
+	@echo "  fmt           Apply ruff formatting"
+	@echo "  check         Run migration-drift check + lint (fast pre-commit gate)"
 	@echo "  openapi       Regenerate openapi/identity-api.{json,yaml}"
 	@echo "  docker-up     Start db + app + adminer via docker compose"
 	@echo "  docker-down   Stop docker compose services"
@@ -36,6 +38,14 @@ test:
 
 lint:
 	.venv/bin/ruff check app scripts tests
+	.venv/bin/ruff format --check app scripts tests
+
+fmt:
+	.venv/bin/ruff format app scripts tests
+	.venv/bin/ruff check app scripts tests --fix
+
+check: lint
+	.venv/bin/alembic check
 
 openapi:
 	.venv/bin/python -m scripts.export_openapi

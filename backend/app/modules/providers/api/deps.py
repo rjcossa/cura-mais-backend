@@ -124,7 +124,9 @@ def get_language_service(db: DbSession) -> LanguageService:
 
 def get_service_offering_service(db: DbSession) -> ServiceOfferingService:
     r = _repos(db)
-    return ServiceOfferingService(r["service"], r["speciality"], r["location"], get_completeness_service(db), r["outbox"])
+    return ServiceOfferingService(
+        r["service"], r["speciality"], r["location"], get_completeness_service(db), r["outbox"]
+    )
 
 
 def get_location_service(db: DbSession) -> LocationService:

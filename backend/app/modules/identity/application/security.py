@@ -44,10 +44,26 @@ _SPECIAL_CHARS = set("!@#$%^&*()-_=+[]{}|;:'\",.<>/?`~\\")
 # password ever leaves the server in that scheme) — omitted here so the
 # module has zero external network dependency for local development.
 _COMMON_PASSWORDS = {
-    "password", "password1", "password123", "123456789", "12345678",
-    "qwerty123", "letmein123", "admin1234", "welcome123", "iloveyou1",
-    "changeme1", "passw0rd1", "abc12345", "sunshine1", "princess1",
-    "football1", "baseball1", "dragon123", "monkey123", "trustno1",
+    "password",
+    "password1",
+    "password123",
+    "123456789",
+    "12345678",
+    "qwerty123",
+    "letmein123",
+    "admin1234",
+    "welcome123",
+    "iloveyou1",
+    "changeme1",
+    "passw0rd1",
+    "abc12345",
+    "sunshine1",
+    "princess1",
+    "football1",
+    "baseball1",
+    "dragon123",
+    "monkey123",
+    "trustno1",
 }
 
 
@@ -93,13 +109,9 @@ class PasswordPolicy:
         errors: list[ErrorField] = []
 
         if len(password) < self.min_length:
-            errors.append(
-                ErrorField("password", f"Password must be at least {self.min_length} characters.")
-            )
+            errors.append(ErrorField("password", f"Password must be at least {self.min_length} characters."))
         if len(password) > self.max_length:
-            errors.append(
-                ErrorField("password", f"Password must be at most {self.max_length} characters.")
-            )
+            errors.append(ErrorField("password", f"Password must be at most {self.max_length} characters."))
         if not re.search(r"[A-Z]", password):
             errors.append(ErrorField("password", "Password must contain an uppercase letter."))
         if not re.search(r"[a-z]", password):
@@ -114,9 +126,7 @@ class PasswordPolicy:
         lowered = password.lower()
         for candidate in filter(None, [email and email.split("@")[0], first_name, last_name]):
             if len(candidate) >= 4 and candidate.lower() in lowered:
-                errors.append(
-                    ErrorField("password", "Password must not contain your name or email address.")
-                )
+                errors.append(ErrorField("password", "Password must not contain your name or email address."))
                 break
 
         return errors

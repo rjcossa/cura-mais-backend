@@ -85,13 +85,23 @@ def _providers(db: AsyncSession) -> ProvidersAdapter:
 
 def get_assignment_service(db: DbSession) -> AssignmentService:
     r = _repos(db)
-    return AssignmentService(r["assignment"], r["status_history"], r["outbox"], _definitions(), _patients(db), _providers(db))
+    return AssignmentService(
+        r["assignment"], r["status_history"], r["outbox"], _definitions(), _patients(db), _providers(db)
+    )
 
 
 def get_session_service(db: DbSession, settings: SettingsDep) -> SessionService:
     r = _repos(db)
     return SessionService(
-        r["session"], r["assignment"], r["section"], r["answer"], r["status_history"], r["outbox"], _definitions(), _patients(db), settings
+        r["session"],
+        r["assignment"],
+        r["section"],
+        r["answer"],
+        r["status_history"],
+        r["outbox"],
+        _definitions(),
+        _patients(db),
+        settings,
     )
 
 
@@ -102,7 +112,15 @@ def get_answer_service(db: DbSession) -> AnswerService:
 
 def get_file_service(db: DbSession) -> FileService:
     r = _repos(db)
-    return FileService(r["assignment"], r["answer_file"], r["answer"], r["section"], r["outbox"], _definitions(), get_document_adapter())
+    return FileService(
+        r["assignment"],
+        r["answer_file"],
+        r["answer"],
+        r["section"],
+        r["outbox"],
+        _definitions(),
+        get_document_adapter(),
+    )
 
 
 def get_progress_service(db: DbSession) -> ProgressService:
@@ -112,7 +130,16 @@ def get_progress_service(db: DbSession) -> ProgressService:
 
 def get_submission_service(db: DbSession) -> SubmissionService:
     r = _repos(db)
-    return SubmissionService(r["answer"], r["answer_file"], r["section"], r["snapshot"], r["status_history"], r["outbox"], _definitions(), _patients(db))
+    return SubmissionService(
+        r["answer"],
+        r["answer_file"],
+        r["section"],
+        r["snapshot"],
+        r["status_history"],
+        r["outbox"],
+        _definitions(),
+        _patients(db),
+    )
 
 
 def get_screening_runtime_query_service(db: DbSession) -> ScreeningRuntimeQueryService:

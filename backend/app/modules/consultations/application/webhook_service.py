@@ -87,7 +87,9 @@ class WebhookService:
         the provider-signature check — see `api/webhook_routes.py`'s
         docstring for why.
         """
-        if not trust_internal and (not signature or not self._realtime.validate_webhook(signature=signature, body=body)):
+        if not trust_internal and (
+            not signature or not self._realtime.validate_webhook(signature=signature, body=body)
+        ):
             raise ConsultationError.for_code("CONSULTATION_WEBHOOK_SIGNATURE_INVALID")
 
         event = self._realtime.parse_webhook(body)
@@ -109,7 +111,9 @@ class WebhookService:
     async def _apply_session_event(self, event: WebhookEvent) -> None:
         if event.event_type == "SESSION_CREATED" or event.external_session_id is None:
             return
-        session_row = await self._sessions.get_by_provider_session(self._realtime.provider_code, event.external_session_id)
+        session_row = await self._sessions.get_by_provider_session(
+            self._realtime.provider_code, event.external_session_id
+        )
         if session_row is None:
             return
 
@@ -126,7 +130,9 @@ class WebhookService:
     async def _apply_recording_event(self, event: WebhookEvent) -> None:
         if event.external_session_id is None:
             return
-        session_row = await self._sessions.get_by_provider_session(self._realtime.provider_code, event.external_session_id)
+        session_row = await self._sessions.get_by_provider_session(
+            self._realtime.provider_code, event.external_session_id
+        )
         if session_row is None:
             return
         recording = await self._recordings.get_active_for_consultation(session_row.consultation_id)

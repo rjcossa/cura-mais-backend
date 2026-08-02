@@ -65,7 +65,11 @@ def _validation_result(issues: list[ValidationIssue]) -> dict:
     # No warning-level checks are implemented yet (spec 8.4's own example
     # shows one, "NO_STANDARD_OUTCOME_RULE") — every issue found today is
     # treated as blocking. Documented simplification, not an oversight.
-    return {"valid": not issues, "errors": [{"code": i.code, "message": i.message, "path": i.path} for i in issues], "warnings": []}
+    return {
+        "valid": not issues,
+        "errors": [{"code": i.code, "message": i.message, "path": i.path} for i in issues],
+        "warnings": [],
+    }
 
 
 class VersionService:
@@ -110,7 +114,9 @@ class VersionService:
             raise ScreeningDefinitionError.for_code("SCREENING_VERSION_NOT_FOUND")
         return version
 
-    async def update_content(self, version: ScreeningTemplateVersion, *, updates: dict, expected_version: int) -> ScreeningTemplateVersion:
+    async def update_content(
+        self, version: ScreeningTemplateVersion, *, updates: dict, expected_version: int
+    ) -> ScreeningTemplateVersion:
         ensure_version_editable(version)
         if version.version != expected_version:
             raise ScreeningDefinitionError.for_code("SCREENING_VERSION_CONFLICT")
@@ -118,7 +124,9 @@ class VersionService:
             if value is not None:
                 setattr(version, field, value)
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.DEFINITION_CHANGED, {"versionId": str(version.id)}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.DEFINITION_CHANGED,
+            {"versionId": str(version.id)},
+            aggregate_id=version.template_id,
         )
         return version
 
@@ -183,8 +191,12 @@ class VersionService:
         section_id_map: dict[uuid.UUID, uuid.UUID] = {}
         for section in graph["sections"]:
             clone = ScreeningSection(
-                version_id=new_version.id, code=section.code, title=section.title, description=section.description,
-                display_order=section.display_order, optional=section.optional,
+                version_id=new_version.id,
+                code=section.code,
+                title=section.title,
+                description=section.description,
+                display_order=section.display_order,
+                optional=section.optional,
             )
             await self._sections.add(clone)
             section_id_map[section.id] = clone.id
@@ -192,10 +204,16 @@ class VersionService:
         question_id_map: dict[uuid.UUID, uuid.UUID] = {}
         for question in graph["questions"]:
             clone = ScreeningQuestion(
-                version_id=new_version.id, section_id=section_id_map[question.section_id], code=question.code,
-                question_type=question.question_type, prompt=question.prompt, help_text=question.help_text,
-                required=question.required, display_order=question.display_order,
-                clinical_data_code=question.clinical_data_code, answer_configuration=question.answer_configuration,
+                version_id=new_version.id,
+                section_id=section_id_map[question.section_id],
+                code=question.code,
+                question_type=question.question_type,
+                prompt=question.prompt,
+                help_text=question.help_text,
+                required=question.required,
+                display_order=question.display_order,
+                clinical_data_code=question.clinical_data_code,
+                answer_configuration=question.answer_configuration,
                 active=question.active,
             )
             await self._questions.add(clone)
@@ -204,8 +222,12 @@ class VersionService:
         for option in graph["options"]:
             await self._options.add(
                 ScreeningQuestionOption(
-                    question_id=question_id_map[option.question_id], value_code=option.value_code, label=option.label,
-                    display_order=option.display_order, score_value=option.score_value, metadata_=option.metadata_,
+                    question_id=question_id_map[option.question_id],
+                    value_code=option.value_code,
+                    label=option.label,
+                    display_order=option.display_order,
+                    score_value=option.score_value,
+                    metadata_=option.metadata_,
                     active=option.active,
                 )
             )
@@ -222,14 +244,23 @@ class VersionService:
             if new_target_id is None:
                 continue
             await self._visibility.add(
-                ScreeningVisibilityRule(version_id=new_version.id, target_type=rule.target_type, target_id=new_target_id, expression=rule.expression)
+                ScreeningVisibilityRule(
+                    version_id=new_version.id,
+                    target_type=rule.target_type,
+                    target_id=new_target_id,
+                    expression=rule.expression,
+                )
             )
 
         dimension_id_map: dict[uuid.UUID, uuid.UUID] = {}
         for dimension in graph["scoring_dimensions"]:
             clone = ScreeningScoringDimension(
-                version_id=new_version.id, code=dimension.code, name=dimension.name, description=dimension.description,
-                minimum_score=dimension.minimum_score, maximum_score=dimension.maximum_score,
+                version_id=new_version.id,
+                code=dimension.code,
+                name=dimension.name,
+                description=dimension.description,
+                minimum_score=dimension.minimum_score,
+                maximum_score=dimension.maximum_score,
                 aggregation_method=dimension.aggregation_method,
             )
             await self._dimensions.add(clone)
@@ -238,8 +269,10 @@ class VersionService:
         for rule in graph["scoring_rules"]:
             await self._scoring_rules.add(
                 ScreeningScoringRule(
-                    dimension_id=dimension_id_map[rule.dimension_id], question_code=rule.question_code,
-                    answer_matcher=rule.answer_matcher, score=rule.score,
+                    dimension_id=dimension_id_map[rule.dimension_id],
+                    question_code=rule.question_code,
+                    answer_matcher=rule.answer_matcher,
+                    score=rule.score,
                 )
             )
 
@@ -250,27 +283,48 @@ class VersionService:
 
         for rule in graph["evaluation_rules"]:
             clone = ScreeningEvaluationRule(
-                version_id=new_version.id, code=rule.code, name=rule.name, priority=rule.priority,
-                rule_category=rule.rule_category, stop_processing_on_match=rule.stop_processing_on_match, enabled=rule.enabled,
+                version_id=new_version.id,
+                code=rule.code,
+                name=rule.name,
+                priority=rule.priority,
+                rule_category=rule.rule_category,
+                stop_processing_on_match=rule.stop_processing_on_match,
+                enabled=rule.enabled,
             )
             await self._evaluation.add(clone)
             condition = conditions_by_rule.get(rule.id)
             if condition is not None:
-                await self._conditions.add(ScreeningRuleCondition(rule_id=clone.id, condition_expression=condition.condition_expression))
+                await self._conditions.add(
+                    ScreeningRuleCondition(rule_id=clone.id, condition_expression=condition.condition_expression)
+                )
             for action in actions_by_rule.get(rule.id, []):
                 await self._actions.add(
-                    ScreeningRuleAction(rule_id=clone.id, action_type=action.action_type, configuration=action.configuration, display_order=action.display_order)
+                    ScreeningRuleAction(
+                        rule_id=clone.id,
+                        action_type=action.action_type,
+                        configuration=action.configuration,
+                        display_order=action.display_order,
+                    )
                 )
 
         await self._status_history.add(
             ScreeningTemplateStatusHistory(
-                version_id=new_version.id, previous_status=None, new_status=VersionStatus.DRAFT.value, changed_by=actor_id,
-                reason_code="CLONED", comments=f"Cloned from version {source.version_number}",
+                version_id=new_version.id,
+                previous_status=None,
+                new_status=VersionStatus.DRAFT.value,
+                changed_by=actor_id,
+                reason_code="CLONED",
+                comments=f"Cloned from version {source.version_number}",
             )
         )
         await self._outbox.enqueue(
             ScreeningDefinitionEvent.VERSION_CLONED,
-            {"templateId": str(source.template_id), "sourceVersionId": str(source.id), "newVersionId": str(new_version.id), "versionNumber": next_number},
+            {
+                "templateId": str(source.template_id),
+                "sourceVersionId": str(source.id),
+                "newVersionId": str(new_version.id),
+                "versionNumber": next_number,
+            },
             aggregate_id=source.template_id,
         )
         return new_version
@@ -289,7 +343,9 @@ class VersionService:
         issues = self._validate_graph(version, graph)
         if issues:
             await self._outbox.enqueue(
-                ScreeningDefinitionEvent.VALIDATION_FAILED, {"versionId": str(version.id), "issueCount": len(issues)}, aggregate_id=version.template_id
+                ScreeningDefinitionEvent.VALIDATION_FAILED,
+                {"versionId": str(version.id), "issueCount": len(issues)},
+                aggregate_id=version.template_id,
             )
             return version, _validation_result(issues)
 
@@ -302,10 +358,17 @@ class VersionService:
             version.clinical_rationale = clinical_rationale
 
         await self._status_history.add(
-            ScreeningTemplateStatusHistory(version_id=version.id, previous_status=previous_status, new_status=VersionStatus.IN_REVIEW.value, changed_by=actor_id)
+            ScreeningTemplateStatusHistory(
+                version_id=version.id,
+                previous_status=previous_status,
+                new_status=VersionStatus.IN_REVIEW.value,
+                changed_by=actor_id,
+            )
         )
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.SUBMITTED_FOR_REVIEW, {"templateId": str(version.template_id), "versionId": str(version.id)}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.SUBMITTED_FOR_REVIEW,
+            {"templateId": str(version.template_id), "versionId": str(version.id)},
+            aggregate_id=version.template_id,
         )
         return version, _validation_result([])
 
@@ -313,7 +376,9 @@ class VersionService:
         self, version: ScreeningTemplateVersion, *, actor_id: uuid.UUID, comments: str | None, now: datetime.datetime
     ) -> ScreeningTemplateVersion:
         if version.status != VersionStatus.IN_REVIEW.value:
-            raise ScreeningDefinitionError.for_code("SCREENING_PUBLICATION_NOT_ALLOWED", "Only a version in review may be approved.")
+            raise ScreeningDefinitionError.for_code(
+                "SCREENING_PUBLICATION_NOT_ALLOWED", "Only a version in review may be approved."
+            )
         if actor_id == version.created_by:
             raise ScreeningDefinitionError.for_code("SCREENING_MAKER_CHECKER_VIOLATION")
 
@@ -322,33 +387,70 @@ class VersionService:
         version.approved_at = now
 
         await self._approvals.add(
-            ScreeningTemplateApproval(version_id=version.id, reviewer_id=actor_id, decision=ApprovalDecision.APPROVED.value, comments=comments, decided_at=now)
+            ScreeningTemplateApproval(
+                version_id=version.id,
+                reviewer_id=actor_id,
+                decision=ApprovalDecision.APPROVED.value,
+                comments=comments,
+                decided_at=now,
+            )
         )
         await self._status_history.add(
-            ScreeningTemplateStatusHistory(version_id=version.id, previous_status=previous_status, new_status=VersionStatus.APPROVED.value, changed_by=actor_id, comments=comments)
+            ScreeningTemplateStatusHistory(
+                version_id=version.id,
+                previous_status=previous_status,
+                new_status=VersionStatus.APPROVED.value,
+                changed_by=actor_id,
+                comments=comments,
+            )
         )
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.APPROVED, {"templateId": str(version.template_id), "versionId": str(version.id)}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.APPROVED,
+            {"templateId": str(version.template_id), "versionId": str(version.id)},
+            aggregate_id=version.template_id,
         )
         return version
 
     async def reject_version(
-        self, version: ScreeningTemplateVersion, *, actor_id: uuid.UUID, reason_code: str, comments: str | None, now: datetime.datetime
+        self,
+        version: ScreeningTemplateVersion,
+        *,
+        actor_id: uuid.UUID,
+        reason_code: str,
+        comments: str | None,
+        now: datetime.datetime,
     ) -> ScreeningTemplateVersion:
         if version.status != VersionStatus.IN_REVIEW.value:
-            raise ScreeningDefinitionError.for_code("SCREENING_PUBLICATION_NOT_ALLOWED", "Only a version in review may be rejected.")
+            raise ScreeningDefinitionError.for_code(
+                "SCREENING_PUBLICATION_NOT_ALLOWED", "Only a version in review may be rejected."
+            )
 
         previous_status = version.status
         version.status = VersionStatus.REJECTED.value
 
         await self._approvals.add(
-            ScreeningTemplateApproval(version_id=version.id, reviewer_id=actor_id, decision=ApprovalDecision.REJECTED.value, comments=comments, decided_at=now)
+            ScreeningTemplateApproval(
+                version_id=version.id,
+                reviewer_id=actor_id,
+                decision=ApprovalDecision.REJECTED.value,
+                comments=comments,
+                decided_at=now,
+            )
         )
         await self._status_history.add(
-            ScreeningTemplateStatusHistory(version_id=version.id, previous_status=previous_status, new_status=VersionStatus.REJECTED.value, changed_by=actor_id, reason_code=reason_code, comments=comments)
+            ScreeningTemplateStatusHistory(
+                version_id=version.id,
+                previous_status=previous_status,
+                new_status=VersionStatus.REJECTED.value,
+                changed_by=actor_id,
+                reason_code=reason_code,
+                comments=comments,
+            )
         )
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.REJECTED, {"templateId": str(version.template_id), "versionId": str(version.id), "reasonCode": reason_code}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.REJECTED,
+            {"templateId": str(version.template_id), "versionId": str(version.id), "reasonCode": reason_code},
+            aggregate_id=version.template_id,
         )
         return version
 
@@ -392,12 +494,17 @@ class VersionService:
             previous_published.retired_at = now
             await self._status_history.add(
                 ScreeningTemplateStatusHistory(
-                    version_id=previous_published.id, previous_status=VersionStatus.PUBLISHED.value, new_status=VersionStatus.RETIRED.value,
-                    changed_by=actor_id, reason_code="SUPERSEDED",
+                    version_id=previous_published.id,
+                    previous_status=VersionStatus.PUBLISHED.value,
+                    new_status=VersionStatus.RETIRED.value,
+                    changed_by=actor_id,
+                    reason_code="SUPERSEDED",
                 )
             )
             await self._outbox.enqueue(
-                ScreeningDefinitionEvent.VERSION_RETIRED, {"versionId": str(previous_published.id), "reasonCode": "SUPERSEDED"}, aggregate_id=version.template_id
+                ScreeningDefinitionEvent.VERSION_RETIRED,
+                {"versionId": str(previous_published.id), "reasonCode": "SUPERSEDED"},
+                aggregate_id=version.template_id,
             )
 
         previous_status = version.status
@@ -410,18 +517,31 @@ class VersionService:
         template.current_published_version_id = version.id
 
         await self._status_history.add(
-            ScreeningTemplateStatusHistory(version_id=version.id, previous_status=previous_status, new_status=VersionStatus.PUBLISHED.value, changed_by=actor_id)
+            ScreeningTemplateStatusHistory(
+                version_id=version.id,
+                previous_status=previous_status,
+                new_status=VersionStatus.PUBLISHED.value,
+                changed_by=actor_id,
+            )
         )
         await self._outbox.enqueue(
             ScreeningDefinitionEvent.VERSION_PUBLISHED,
-            {"templateId": str(version.template_id), "versionId": str(version.id), "versionNumber": version.version_number},
+            {
+                "templateId": str(version.template_id),
+                "versionId": str(version.id),
+                "versionNumber": version.version_number,
+            },
             aggregate_id=version.template_id,
         )
         return version
 
-    async def retire_version(self, version: ScreeningTemplateVersion, *, actor_id: uuid.UUID, now: datetime.datetime) -> ScreeningTemplateVersion:
+    async def retire_version(
+        self, version: ScreeningTemplateVersion, *, actor_id: uuid.UUID, now: datetime.datetime
+    ) -> ScreeningTemplateVersion:
         if version.status != VersionStatus.PUBLISHED.value:
-            raise ScreeningDefinitionError.for_code("SCREENING_PUBLICATION_NOT_ALLOWED", "Only a published version may be retired.")
+            raise ScreeningDefinitionError.for_code(
+                "SCREENING_PUBLICATION_NOT_ALLOWED", "Only a published version may be retired."
+            )
 
         previous_status = version.status
         version.status = VersionStatus.RETIRED.value
@@ -432,9 +552,16 @@ class VersionService:
             template.current_published_version_id = None
 
         await self._status_history.add(
-            ScreeningTemplateStatusHistory(version_id=version.id, previous_status=previous_status, new_status=VersionStatus.RETIRED.value, changed_by=actor_id)
+            ScreeningTemplateStatusHistory(
+                version_id=version.id,
+                previous_status=previous_status,
+                new_status=VersionStatus.RETIRED.value,
+                changed_by=actor_id,
+            )
         )
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.VERSION_RETIRED, {"templateId": str(version.template_id), "versionId": str(version.id), "reasonCode": "MANUAL"}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.VERSION_RETIRED,
+            {"templateId": str(version.template_id), "versionId": str(version.id), "reasonCode": "MANUAL"},
+            aggregate_id=version.template_id,
         )
         return version

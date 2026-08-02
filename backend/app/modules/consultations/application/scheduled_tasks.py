@@ -57,7 +57,12 @@ async def run_once() -> None:
 
             # 1. Provisioning scan+retry.
             provisioning = ProvisioningService(
-                consultation_repo, communication_session_repo, status_history_repo, outbox_repo, get_realtime_adapter(), settings
+                consultation_repo,
+                communication_session_repo,
+                status_history_repo,
+                outbox_repo,
+                get_realtime_adapter(),
+                settings,
             )
             await provisioning.scan_and_provision(now=now)
 
@@ -79,7 +84,11 @@ async def run_once() -> None:
 
 
 async def run_polling_loop(interval_seconds: float | None = None, stop_event: asyncio.Event | None = None) -> None:
-    interval = interval_seconds if interval_seconds is not None else get_settings().consultation_scheduled_task_interval_seconds
+    interval = (
+        interval_seconds
+        if interval_seconds is not None
+        else get_settings().consultation_scheduled_task_interval_seconds
+    )
     logger.info("Consultations scheduled-task loop started (interval=%.0fs)", interval)
     while stop_event is None or not stop_event.is_set():
         try:

@@ -22,6 +22,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "ORDER_CHECKOUT_VERSION_CONFLICT": (409, "The checkout was modified elsewhere. Please refresh and try again."),
     "ORDER_CHECKOUT_EMPTY": (422, "The checkout has no valid items."),
     "ORDER_CHECKOUT_MODE_NOT_SUPPORTED": (422, "This checkout mode is not supported yet."),
+    "ORDER_CHECKOUT_ALL_OR_NOTHING_UNAVAILABLE": (
+        409,
+        "This checkout requires every item to be placeable, and at least one is not.",
+    ),
     "ORDER_CURRENCY_MISMATCH": (422, "All items in a checkout must use the same currency."),
     # Order / seller order / item (spec 23.2)
     "ORDER_NOT_FOUND": (404, "The order was not found."),
@@ -79,7 +83,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     # Cancellation (spec 23.6)
     "ORDER_CANCELLATION_NOT_FOUND": (404, "The cancellation record was not found."),
     "ORDER_CANCELLATION_NOT_ALLOWED": (409, "This seller order can no longer be cancelled."),
-    "ORDER_CANCELLATION_NOTHING_ELIGIBLE": (409, "No seller order on this order is currently eligible for cancellation."),
+    "ORDER_CANCELLATION_NOTHING_ELIGIBLE": (
+        409,
+        "No seller order on this order is currently eligible for cancellation.",
+    ),
     "ORDER_REFUND_FAILED": (502, "The refund could not be requested. Please retry or escalate."),
     # Seller and fulfilment actions (spec 23.2 / 12.4-12.9)
     "SELLER_ORDER_ACTION_NOT_ALLOWED": (409, "This action is not allowed in the seller order's current state."),
@@ -100,4 +107,6 @@ class OrderError(AppError):
         details: dict | None = None,
     ) -> OrderError:
         status_code, default_message = _REGISTRY.get(code, (400, "The request could not be completed."))
-        return cls(code=code, message=message or default_message, status_code=status_code, fields=fields, details=details)
+        return cls(
+            code=code, message=message or default_message, status_code=status_code, fields=fields, details=details
+        )

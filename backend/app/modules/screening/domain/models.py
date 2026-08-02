@@ -104,11 +104,24 @@ class ScreeningEvaluation(Base):
             "booking_eligibility IN ('ALLOWED','REVIEW_REQUIRED','BLOCKED','UNDETERMINED')",
             name="screening_booking_eligibility_check",
         ),
-        Index("ux_screening_current_evaluation", "response_snapshot_id", unique=True, postgresql_where=text("current = TRUE")),
         Index(
-            "ix_screening_evaluations_review_queue", "provider_id", "provider_review_required", "overall_priority", "status"
+            "ux_screening_current_evaluation",
+            "response_snapshot_id",
+            unique=True,
+            postgresql_where=text("current = TRUE"),
         ),
-        Index("ix_screening_evaluations_appointment", "appointment_id", postgresql_where=text("appointment_id IS NOT NULL")),
+        Index(
+            "ix_screening_evaluations_review_queue",
+            "provider_id",
+            "provider_review_required",
+            "overall_priority",
+            "status",
+        ),
+        Index(
+            "ix_screening_evaluations_appointment",
+            "appointment_id",
+            postgresql_where=text("appointment_id IS NOT NULL"),
+        ),
     )
 
 
@@ -117,7 +130,9 @@ class ScreeningScoreResult(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    evaluation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False)
+    evaluation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False
+    )
 
     dimension_code: Mapped[str] = mapped_column(String(120), nullable=False)
     raw_score: Mapped[float] = mapped_column(Numeric(14, 4), nullable=False)
@@ -138,7 +153,9 @@ class ScreeningRuleMatch(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    evaluation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False)
+    evaluation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False
+    )
 
     rule_code: Mapped[str] = mapped_column(String(120), nullable=False)
     rule_category: Mapped[str] = mapped_column(String(30), nullable=False)
@@ -157,7 +174,9 @@ class ScreeningOutcome(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    evaluation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False)
+    evaluation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False
+    )
 
     outcome_type: Mapped[str] = mapped_column(String(50), nullable=False)
     outcome_code: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -170,11 +189,13 @@ class ScreeningOutcome(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "outcome_type IN ('TRIAGE_PRIORITY','BOOKING_ELIGIBILITY','PROVIDER_REVIEW','PATIENT_GUIDANCE','FOLLOW_UP_REQUIREMENT')",
+            "outcome_type IN ('TRIAGE_PRIORITY','BOOKING_ELIGIBILITY','PROVIDER_REVIEW',"
+            "'PATIENT_GUIDANCE','FOLLOW_UP_REQUIREMENT')",
             name="screening_outcome_type_check",
         ),
         CheckConstraint(
-            "source_type IN ('AUTOMATED_RULE','PROVIDER_REVIEW','ADMINISTRATIVE')", name="screening_outcome_source_check"
+            "source_type IN ('AUTOMATED_RULE','PROVIDER_REVIEW','ADMINISTRATIVE')",
+            name="screening_outcome_source_check",
         ),
         Index("ix_screening_outcomes_evaluation", "evaluation_id", "outcome_type", "active"),
     )
@@ -185,7 +206,9 @@ class ScreeningFlag(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    evaluation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False)
+    evaluation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False
+    )
 
     flag_code: Mapped[str] = mapped_column(String(120), nullable=False)
     severity: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -209,7 +232,9 @@ class ScreeningRecommendation(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    evaluation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False)
+    evaluation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False
+    )
 
     recommendation_code: Mapped[str] = mapped_column(String(120), nullable=False)
     audience: Mapped[str] = mapped_column(String(30), nullable=False)
@@ -221,7 +246,9 @@ class ScreeningRecommendation(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint("audience IN ('PATIENT','PROVIDER','BACK_OFFICE')", name="screening_recommendation_audience_check"),
+        CheckConstraint(
+            "audience IN ('PATIENT','PROVIDER','BACK_OFFICE')", name="screening_recommendation_audience_check"
+        ),
         Index("ix_screening_recommendations_evaluation", "evaluation_id", "audience", "active"),
     )
 
@@ -231,7 +258,9 @@ class ScreeningProviderReview(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    evaluation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False)
+    evaluation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False
+    )
     provider_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     assigned_reviewer_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
 
@@ -273,7 +302,9 @@ class ScreeningProviderReviewHistory(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    review_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_provider_reviews.id"), nullable=False)
+    review_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_provider_reviews.id"), nullable=False
+    )
 
     action: Mapped[str] = mapped_column(String(50), nullable=False)
     actor_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
@@ -291,7 +322,9 @@ class ScreeningEmergencyAcknowledgement(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    evaluation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False)
+    evaluation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False
+    )
 
     acknowledged_by_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     respondent_type: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -311,7 +344,9 @@ class ScreeningEvaluationStatusHistory(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    evaluation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False)
+    evaluation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_evaluations.id"), nullable=False
+    )
 
     previous_status: Mapped[str | None] = mapped_column(String(40))
     new_status: Mapped[str] = mapped_column(String(40), nullable=False)

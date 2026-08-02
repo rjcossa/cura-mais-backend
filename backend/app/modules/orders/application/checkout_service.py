@@ -4,7 +4,12 @@
 Scope for this build — see ORDERS_MODULE_HANDOFF.md for the full list of
 deferred iterations:
 
-- `checkoutMode` must be `BEST_EFFORT`; `ALL_OR_NOTHING` is rejected.
+- Both `checkoutMode`s are supported. `BEST_EFFORT` places whatever it can
+  and records the rest as `REJECTED` seller orders; `ALL_OR_NOTHING` places
+  the whole basket or none of it, failing with
+  `ORDER_CHECKOUT_ALL_OR_NOTHING_UNAVAILABLE` and releasing every
+  reservation it had taken. Stock reservation therefore runs for all branch
+  groups *before* the first order row is written — see `_reserve_groups`.
 - `fulfilmentMode` must be `COLLECTION`; `DELIVERY` is rejected (no
   Delivery integration exists yet).
 - Every requested `listingId` must resolve to a currently sellable offer
@@ -65,6 +70,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from dataclasses import dataclass
 from decimal import Decimal
 
 from app.modules.orders.application.parent_status import derive_parent_status
@@ -106,6 +112,20 @@ from app.modules.orders.infrastructure.pharmacies_adapter import PharmaciesAdapt
 from app.modules.orders.infrastructure.prescriptions_adapter import PrescriptionsAdapter
 
 _MUTABLE_CHECKOUT_STATUSES = frozenset({CheckoutStatus.ACTION_REQUIRED.value, CheckoutStatus.READY.value})
+
+
+@dataclass(slots=True)
+class _GroupReservation:
+    """One branch group's placement outcome, decided before any order row
+    exists so ALL_OR_NOTHING can abort with nothing to unwind but stock."""
+
+    offers_valid: bool
+    inventory_ok: bool
+    reserved: list[tuple[uuid.UUID, Decimal]]
+
+    @property
+    def group_valid(self) -> bool:
+        return self.offers_valid and self.inventory_ok
 
 
 class CheckoutService:
@@ -158,8 +178,8 @@ class CheckoutService:
         items: list,
         now: datetime.datetime,
     ) -> OrderCheckoutSession:
-        if checkout_mode != CheckoutMode.BEST_EFFORT.value:
-            raise OrderError.for_code("ORDER_CHECKOUT_MODE_NOT_SUPPORTED")
+        if checkout_mode not in {CheckoutMode.BEST_EFFORT.value, CheckoutMode.ALL_OR_NOTHING.value}:
+            raise OrderError.for_code("ORDER_CHECKOUT_MODE_NOT_SUPPORTED", details={"checkoutMode": checkout_mode})
 
         checkout = OrderCheckoutSession(
             checkout_number=await self._checkouts.next_number(now=now),
@@ -337,9 +357,11 @@ class CheckoutService:
         if all(candidate.status == CheckoutItemStatus.VALID.value for candidate in remaining):
             checkout.status = CheckoutStatus.READY.value
         checkout.calculated_subtotal = sum(
-            ((candidate.unit_price or Decimal("0")) * Decimal(candidate.requested_quantity)
-             for candidate in remaining
-             if candidate.status == CheckoutItemStatus.VALID.value),
+            (
+                (candidate.unit_price or Decimal("0")) * Decimal(candidate.requested_quantity)
+                for candidate in remaining
+                if candidate.status == CheckoutItemStatus.VALID.value
+            ),
             Decimal("0"),
         )
         checkout.calculated_total = checkout.calculated_subtotal
@@ -379,10 +401,46 @@ class CheckoutService:
         if not sellable:
             raise OrderError.for_code("ORDER_CHECKOUT_EMPTY")
 
+        all_or_nothing = checkout.checkout_mode == CheckoutMode.ALL_OR_NOTHING.value
+        if all_or_nothing and len(sellable) != len(items):
+            # Placement otherwise silently drops every non-VALID line. Under
+            # BEST_EFFORT that is the mode's whole point; under ALL_OR_NOTHING
+            # it would deliver a partial basket to a customer who asked for
+            # exactly the opposite. Nothing is reserved yet at this point, so
+            # there is nothing to compensate.
+            raise OrderError.for_code(
+                "ORDER_CHECKOUT_ALL_OR_NOTHING_UNAVAILABLE",
+                details={
+                    "reason": "CHECKOUT_ITEM_NOT_PLACEABLE",
+                    "checkoutItemIds": [str(i.id) for i in items if i.status != CheckoutItemStatus.VALID.value],
+                },
+            )
+
         groups: dict[uuid.UUID, list[tuple[OrderCheckoutItem, object]]] = {}
         for checkout_item in sellable:
             offer = await self._pharmacies.get_active_offer(checkout_item.listing_id, currency=checkout.currency)
             groups.setdefault(checkout_item.branch_id, []).append((checkout_item, offer))
+
+        # Reservation runs for every group *before* any order row is written,
+        # so that ALL_OR_NOTHING can still abort with nothing but released
+        # reservations behind it. `get_db` commits rather than rolls back on
+        # an `AppError` (services routinely stage side effects alongside an
+        # expected rejection), so an abort cannot rely on a rollback to undo
+        # a reservation — it has to release explicitly.
+        reservations = await self._reserve_groups(checkout, groups)
+
+        if all_or_nothing and not all(outcome.group_valid for outcome in reservations.values()):
+            for outcome in reservations.values():
+                await self._release_reserved(checkout, outcome.reserved)
+            raise OrderError.for_code(
+                "ORDER_CHECKOUT_ALL_OR_NOTHING_UNAVAILABLE",
+                details={
+                    "reason": "SELLER_GROUP_NOT_PLACEABLE",
+                    "branchIds": [
+                        str(branch_id) for branch_id, outcome in reservations.items() if not outcome.group_valid
+                    ],
+                },
+            )
 
         order = Order(
             order_number=await self._orders.next_number(now=now),
@@ -402,7 +460,11 @@ class CheckoutService:
         )
         await self._orders.add(order)
         await self._parties.add_many(
-            [OrderParty(order_id=order.id, party_type=PartyType.PURCHASER.value, party_reference=checkout.customer_user_id)]
+            [
+                OrderParty(
+                    order_id=order.id, party_type=PartyType.PURCHASER.value, party_reference=checkout.customer_user_id
+                )
+            ]
         )
 
         order_subtotal = Decimal("0")
@@ -412,30 +474,13 @@ class CheckoutService:
         for branch_id, group in groups.items():
             first_item, _ = group[0]
             snapshot = first_item.offer_snapshot or {}
-            offers_valid = all(offer is not None for _, offer in group)
 
             seller_order_number = await self._seller_orders.next_number(now=now)
 
-            reserved_so_far: list[tuple[uuid.UUID, Decimal]] = []
-            inventory_ok = offers_valid
-            if offers_valid:
-                for checkout_item, _offer in group:
-                    ok = await self._pharmacies.reserve_stock(
-                        checkout_item.listing_id,
-                        quantity=checkout_item.requested_quantity,
-                        source_reference=f"checkout:{checkout.id}",
-                    )
-                    if not ok:
-                        inventory_ok = False
-                        break
-                    reserved_so_far.append((checkout_item.listing_id, checkout_item.requested_quantity))
-                if not inventory_ok:
-                    for listing_id, qty in reserved_so_far:
-                        await self._pharmacies.release_stock(
-                            listing_id, quantity=qty, source_reference=f"checkout:{checkout.id}"
-                        )
-
-            group_valid = offers_valid and inventory_ok
+            outcome = reservations[branch_id]
+            offers_valid = outcome.offers_valid
+            reserved_so_far = outcome.reserved
+            group_valid = outcome.group_valid
             # A group is a prescription group if *any* line in it is
             # prescribed: the pharmacist has to review the order before any
             # of it is payable, and splitting the OTC lines into a second
@@ -510,7 +555,8 @@ class CheckoutService:
                     seller_order_id=seller_order.id,
                     status=inventory_status,
                     requested_quantities={
-                        str(checkout_item.listing_id): str(checkout_item.requested_quantity) for checkout_item, _ in group
+                        str(checkout_item.listing_id): str(checkout_item.requested_quantity)
+                        for checkout_item, _ in group
                     },
                     reserved_quantities=(
                         {str(listing_id): str(qty) for listing_id, qty in reserved_so_far} if group_valid else None
@@ -543,7 +589,9 @@ class CheckoutService:
                         listing_version=checkout_item.listing_version,
                         medication_catalogue_item_id=checkout_item.medication_catalogue_item_id,
                         catalogue_version=checkout_item.catalogue_version,
-                        seller_sku=(offer.seller_sku if offer is not None else item_snapshot.get("sellerSku", "UNKNOWN")),
+                        seller_sku=(
+                            offer.seller_sku if offer is not None else item_snapshot.get("sellerSku", "UNKNOWN")
+                        ),
                         status=(ItemStatus.APPROVED.value if group_valid else ItemStatus.REJECTED.value),
                         prescription_classification=checkout_item.prescription_classification,
                         prescription_required=checkout_item.prescription_required,
@@ -690,6 +738,49 @@ class CheckoutService:
             aggregate_type="Order",
         )
         return order
+
+    async def _reserve_groups(
+        self, checkout: OrderCheckoutSession, groups: dict[uuid.UUID, list[tuple[OrderCheckoutItem, object]]]
+    ) -> dict[uuid.UUID, _GroupReservation]:
+        """Re-validate offers and reserve stock for every branch group.
+
+        A group is all-or-nothing *within itself* in both checkout modes —
+        that predates ALL_OR_NOTHING and is unchanged: one line that cannot
+        be reserved rejects its whole group and releases whatever that group
+        had already taken, because partial-group splitting needs the
+        change-request machinery Iteration 4+ owns.
+        """
+        outcomes: dict[uuid.UUID, _GroupReservation] = {}
+        for branch_id, group in groups.items():
+            offers_valid = all(offer is not None for _, offer in group)
+            reserved: list[tuple[uuid.UUID, Decimal]] = []
+            inventory_ok = offers_valid
+            if offers_valid:
+                for checkout_item, _offer in group:
+                    ok = await self._pharmacies.reserve_stock(
+                        checkout_item.listing_id,
+                        quantity=checkout_item.requested_quantity,
+                        source_reference=f"checkout:{checkout.id}",
+                    )
+                    if not ok:
+                        inventory_ok = False
+                        break
+                    reserved.append((checkout_item.listing_id, checkout_item.requested_quantity))
+                if not inventory_ok:
+                    await self._release_reserved(checkout, reserved)
+                    reserved = []
+            outcomes[branch_id] = _GroupReservation(
+                offers_valid=offers_valid, inventory_ok=inventory_ok, reserved=reserved
+            )
+        return outcomes
+
+    async def _release_reserved(
+        self, checkout: OrderCheckoutSession, reserved: list[tuple[uuid.UUID, Decimal]]
+    ) -> None:
+        for listing_id, quantity in reserved:
+            await self._pharmacies.release_stock(
+                listing_id, quantity=quantity, source_reference=f"checkout:{checkout.id}"
+            )
 
     async def _allocate_prescriptions(
         self,

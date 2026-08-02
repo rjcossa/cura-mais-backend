@@ -189,7 +189,10 @@ class ProfessionalRegistrationService:
         """
         now = datetime.datetime.now(datetime.UTC)
         for registration in await self._registrations.list_for_provider(provider_id):
-            if registration.verification_status in ("UNVERIFIED", "PENDING") and registration.registration_status == "ACTIVE":
+            if (
+                registration.verification_status in ("UNVERIFIED", "PENDING")
+                and registration.registration_status == "ACTIVE"
+            ):
                 registration.verification_status = "VERIFIED"
                 registration.verified_at = now
                 registration.verified_by = verified_by

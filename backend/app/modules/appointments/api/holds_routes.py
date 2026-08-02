@@ -23,7 +23,9 @@ from app.modules.appointments.application.slot_hold_service import SlotHoldServi
 from app.modules.appointments.infrastructure.repositories import SqlAlchemySlotRepository
 from app.modules.identity.domain.enums import PermissionCode
 
-router = APIRouter(prefix="/appointments/holds", tags=["Appointments — Holds"], responses={401: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/appointments/holds", tags=["Appointments — Holds"], responses={401: {"model": ErrorEnvelope}}
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:

@@ -40,9 +40,7 @@ async def test_losing_writer_gets_conflict_and_is_fully_rolled_back(session_fact
         # the same not-yet-committed transaction as the idempotency save.
         from app.modules.identity.domain.models import IdentitySecurityEvent
 
-        sentinel = IdentitySecurityEvent(
-            user_id=None, event_type="RaceTestSentinel", severity="INFO", details={}
-        )
+        sentinel = IdentitySecurityEvent(user_id=None, event_type="RaceTestSentinel", severity="INFO", details={})
         session_b.add(sentinel)
         await session_b.flush()
         sentinel_id = sentinel.id
@@ -67,12 +65,16 @@ async def test_losing_writer_gets_conflict_and_is_fully_rolled_back(session_fact
     # Only the winner's row exists.
     async with session_factory() as session_c:
         rows = (
-            await session_c.execute(
-                select(IdempotencyKey).where(
-                    IdempotencyKey.endpoint == endpoint, IdempotencyKey.idempotency_key == key
+            (
+                await session_c.execute(
+                    select(IdempotencyKey).where(
+                        IdempotencyKey.endpoint == endpoint, IdempotencyKey.idempotency_key == key
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
     assert len(rows) == 1
     assert rows[0].response_body == {"winner": True}
 

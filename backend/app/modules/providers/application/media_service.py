@@ -40,7 +40,9 @@ class MediaService:
         self, provider: Provider, *, file_name: str, mime_type: str, file_size: int
     ):
         if mime_type not in _ALLOWED_PHOTO_MIME_TYPES:
-            raise ProviderError.for_code("PROVIDER_MEDIA_INVALID", "Only JPEG/PNG images are accepted for profile photos.")
+            raise ProviderError.for_code(
+                "PROVIDER_MEDIA_INVALID", "Only JPEG/PNG images are accepted for profile photos."
+            )
         if file_size > _MAX_PHOTO_SIZE_BYTES:
             raise ProviderError.for_code("PROVIDER_MEDIA_INVALID", "The file exceeds the maximum allowed size.")
 

@@ -47,7 +47,8 @@ async def test_search_finds_by_consultation_number_and_masks_patient_id(client, 
         patient_id = str(consultation.patient_id)
 
     r = await client.get(
-        f"/api/v1/back-office/consultations?consultationNumber={consultation_number}", headers=await _reviewer_headers(session_factory)
+        f"/api/v1/back-office/consultations?consultationNumber={consultation_number}",
+        headers=await _reviewer_headers(session_factory),
     )
     assert r.status_code == 200, r.text
     data = r.json()["data"]
@@ -67,7 +68,8 @@ async def test_search_filters_by_provider_id(client, session_factory):
     await create_consultation_via_adapter(session_factory, other_appt.appointment_id)
 
     r = await client.get(
-        f"/api/v1/back-office/consultations?providerId={appt.provider_id}", headers=await _reviewer_headers(session_factory)
+        f"/api/v1/back-office/consultations?providerId={appt.provider_id}",
+        headers=await _reviewer_headers(session_factory),
     )
     assert r.status_code == 200, r.text
     ids = [row["id"] for row in r.json()["data"]["content"]]
@@ -87,7 +89,9 @@ async def test_operational_detail_includes_status_history_and_conceals_clinical_
     appt = await make_confirmed_appointment(session_factory)
     consultation_id = await create_consultation_via_adapter(session_factory, appt.appointment_id)
 
-    r = await client.get(f"/api/v1/back-office/consultations/{consultation_id}", headers=await _reviewer_headers(session_factory))
+    r = await client.get(
+        f"/api/v1/back-office/consultations/{consultation_id}", headers=await _reviewer_headers(session_factory)
+    )
     assert r.status_code == 200, r.text
     data = r.json()["data"]
     assert data["id"] == str(consultation_id)
@@ -109,7 +113,9 @@ async def test_operational_detail_rejects_without_permission(client, session_fac
 async def test_operational_detail_404_for_unknown_consultation(client, session_factory):
     import uuid
 
-    r = await client.get(f"/api/v1/back-office/consultations/{uuid.uuid4()}", headers=await _reviewer_headers(session_factory))
+    r = await client.get(
+        f"/api/v1/back-office/consultations/{uuid.uuid4()}", headers=await _reviewer_headers(session_factory)
+    )
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "CONSULTATION_NOT_FOUND"
 
@@ -119,7 +125,8 @@ async def test_provisioning_retry_requires_approver_permission(client, session_f
     consultation_id = await create_consultation_via_adapter(session_factory, appt.appointment_id)
 
     r = await client.post(
-        f"/api/v1/back-office/consultations/{consultation_id}/provisioning/retry", headers=await _reviewer_headers(session_factory)
+        f"/api/v1/back-office/consultations/{consultation_id}/provisioning/retry",
+        headers=await _reviewer_headers(session_factory),
     )
     assert r.status_code == 403
 
@@ -143,8 +150,14 @@ async def test_provisioning_retry_is_idempotent(client, session_factory):
 
     async with session_factory() as session:
         sessions = (
-            await session.execute(
-                select(ConsultationCommunicationSession).where(ConsultationCommunicationSession.consultation_id == consultation_id)
+            (
+                await session.execute(
+                    select(ConsultationCommunicationSession).where(
+                        ConsultationCommunicationSession.consultation_id == consultation_id
+                    )
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(sessions) == 1

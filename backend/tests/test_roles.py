@@ -16,9 +16,7 @@ async def _make_admin_token(session_factory, permissions: list[str]):
     from app.core.config import get_settings
 
     async with session_factory() as session:
-        admin = User(
-            email="admin@example.com", password_hash="x", account_status="ACTIVE", email_verified=True
-        )
+        admin = User(email="admin@example.com", password_hash="x", account_status="ACTIVE", email_verified=True)
         session.add(admin)
         await session.flush()
         role = (await session.execute(select(Role).where(Role.code == "PLATFORM_ADMIN"))).scalar_one()
@@ -28,8 +26,14 @@ async def _make_admin_token(session_factory, permissions: list[str]):
 
     codec = AccessTokenCodec(get_settings())
     token, _ = codec.build_and_sign(
-        user_id=admin_id, session_id=admin_id, roles=["PLATFORM_ADMIN"], permissions=permissions,
-        email_verified=True, mobile_verified=False, mfa_verified=False, token_version=1,
+        user_id=admin_id,
+        session_id=admin_id,
+        roles=["PLATFORM_ADMIN"],
+        permissions=permissions,
+        email_verified=True,
+        mobile_verified=False,
+        mfa_verified=False,
+        token_version=1,
     )
     return token, admin_id
 
@@ -93,9 +97,7 @@ async def test_suspend_user_revokes_sessions_and_blocks_login(client, session_fa
     )
     assert r.status_code == 200
 
-    r2 = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r2 = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     assert r2.status_code == 403
     assert r2.json()["error"]["code"] == "ACCOUNT_SUSPENDED"
 
@@ -103,9 +105,7 @@ async def test_suspend_user_revokes_sessions_and_blocks_login(client, session_fa
 async def test_activate_user_restores_access(client, session_factory):
     await client.post("/api/v1/auth/register/patient", json=patient_payload())
     target_id = await _get_user_id(session_factory, EMAIL)
-    admin_token, _ = await _make_admin_token(
-        session_factory, ["USER_ADMIN_SUSPEND", "USER_ADMIN_ACTIVATE"]
-    )
+    admin_token, _ = await _make_admin_token(session_factory, ["USER_ADMIN_SUSPEND", "USER_ADMIN_ACTIVATE"])
 
     await client.post(
         f"/api/v1/admin/users/{target_id}/suspend",
@@ -117,7 +117,5 @@ async def test_activate_user_restores_access(client, session_factory):
     )
     assert r.status_code == 200
 
-    r2 = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r2 = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     assert r2.status_code == 200

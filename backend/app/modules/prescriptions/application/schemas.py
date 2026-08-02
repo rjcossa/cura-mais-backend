@@ -8,8 +8,6 @@ from __future__ import annotations
 import datetime
 import uuid
 
-from pydantic import Field
-
 from app.core.schema_base import CamelModel
 
 # --- Prescriber: draft & items ---------------------------------------------
@@ -490,6 +488,53 @@ class DispensationOut(CamelModel):
     prescription_id: uuid.UUID
     fulfilment_mode: str
     dispensed_at: datetime.datetime
+
+
+# --- Fulfilment history (spec 12.8 patient-facing, 13.10 pharmacy-facing) ---
+
+
+class FulfilmentItemOut(CamelModel):
+    prescription_item_id: uuid.UUID
+    medication_snapshot: dict
+    item_status: str
+    quantity_unit_code: str
+    authorised_quantity: float
+    dispensed_quantity: float
+    claimed_quantity: float
+    remaining_quantity: float
+    authorised_fills: int
+    consumed_fills: int
+    remaining_fills: int
+
+
+class FulfilmentDispensationItemOut(CamelModel):
+    id: uuid.UUID
+    prescription_item_id: uuid.UUID
+    dispensed_medication_snapshot: dict
+    dispensed_quantity: float
+    quantity_unit_code: str
+    reversed_quantity: float
+    net_quantity: float
+    batch_number: str | None
+    substituted: bool
+
+
+class FulfilmentDispensationOut(CamelModel):
+    id: uuid.UUID
+    dispensation_number: str
+    pharmacy_id: uuid.UUID
+    pharmacy_branch_id: uuid.UUID
+    fulfilment_mode: str
+    dispensed_at: datetime.datetime
+    items: list[FulfilmentDispensationItemOut]
+
+
+class FulfilmentHistoryOut(CamelModel):
+    prescription_id: uuid.UUID
+    prescription_number: str | None
+    fulfilment_status: str
+    items: list[FulfilmentItemOut]
+    dispensations: list[FulfilmentDispensationOut]
 
 
 class ReversalItemIn(CamelModel):

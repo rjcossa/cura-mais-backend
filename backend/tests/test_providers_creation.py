@@ -34,9 +34,7 @@ async def test_doctor_registration_creates_provider(client, session_factory):
             break
 
     async with session_factory() as session:
-        provider = (
-            await session.execute(select(Provider).where(Provider.user_id == uuid.UUID(user_id)))
-        ).scalar_one()
+        provider = (await session.execute(select(Provider).where(Provider.user_id == uuid.UUID(user_id)))).scalar_one()
         assert provider.provider_type == "DOCTOR"
         assert provider.verification_status == "NOT_VERIFIED"
         assert provider.profile_status == "DRAFT"
@@ -51,8 +49,14 @@ async def test_doctor_registration_creates_provider(client, session_factory):
         assert visibility is not None
 
         history = (
-            await session.execute(select(ProviderStatusHistory).where(ProviderStatusHistory.provider_id == provider.id))
-        ).scalars().all()
+            (
+                await session.execute(
+                    select(ProviderStatusHistory).where(ProviderStatusHistory.provider_id == provider.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert {h.status_type for h in history} == {"VERIFICATION_STATUS", "PROFILE_STATUS", "PUBLICATION_STATUS"}
 
 
@@ -77,7 +81,9 @@ async def test_slug_collision_generates_unique_variant(session_factory):
     async with session_factory() as session:
         adapter = ProviderPortAdapter(session)
         await adapter.create_provider(uuid.uuid4(), provider_type="DOCTOR", first_name="Paulo", last_name="Mucavele")
-        await adapter.create_provider(uuid.uuid4(), provider_type="NUTRITIONIST", first_name="Paulo", last_name="Mucavele")
+        await adapter.create_provider(
+            uuid.uuid4(), provider_type="NUTRITIONIST", first_name="Paulo", last_name="Mucavele"
+        )
         await session.commit()
 
     async with session_factory() as session:

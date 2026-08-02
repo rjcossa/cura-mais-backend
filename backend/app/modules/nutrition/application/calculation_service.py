@@ -407,9 +407,7 @@ class NutritionCalculationService:
         await access.require_read_access(engagement, self._members, actor_user_id)
         return await self._calculations.list_for_engagement(engagement_id, calculation_type=calculation_type)
 
-    async def macro_reconciliation(
-        self, engagement_id: uuid.UUID, *, actor_user_id: uuid.UUID
-    ) -> dict:
+    async def macro_reconciliation(self, engagement_id: uuid.UUID, *, actor_user_id: uuid.UUID) -> dict:
         """Checks that the engagement's current protein/carbohydrate/fat
         targets account for its energy target within tolerance (spec 21.6).
 

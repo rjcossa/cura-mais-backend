@@ -33,6 +33,7 @@
 
 ### Log in as the pharmacist
 # @name pharmacistLogin
+# Test Case: TC-RX-PH-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -47,6 +48,7 @@ Content-Type: application/json
 
 ### Verify prescription
 # @name verify
+# Test Case: TC-RX-PH-002
 POST {{apiPrefix}}/pharmacy/prescriptions/verify
 Authorization: Bearer {{pharmacistToken}}
 Content-Type: application/json
@@ -65,6 +67,7 @@ Content-Type: application/json
 
 ### Create pharmacy review
 # @name createReview
+# Test Case: TC-RX-PH-003
 POST {{apiPrefix}}/pharmacy/prescriptions/{{prescriptionId}}/reviews
 Authorization: Bearer {{pharmacistToken}}
 Content-Type: application/json
@@ -82,6 +85,7 @@ Content-Type: application/json
 @reviewId = {{createReview.response.body.$.data.id}}
 
 ### Approve review
+# Test Case: TC-RX-PH-004
 POST {{apiPrefix}}/pharmacy/prescriptions/{{prescriptionId}}/reviews/{{reviewId}}/approve
 Authorization: Bearer {{pharmacistToken}}
 Content-Type: application/json
@@ -95,6 +99,7 @@ Content-Type: application/json
 
 ### Create dispense claim
 # @name createClaim
+# Test Case: TC-RX-PH-005
 POST {{apiPrefix}}/pharmacy/prescriptions/{{prescriptionId}}/dispense-claims
 Authorization: Bearer {{pharmacistToken}}
 Content-Type: application/json
@@ -116,6 +121,7 @@ Idempotency-Key: {{$guid}}
 
 ### Record dispensation
 # @name dispense
+# Test Case: TC-RX-PH-006
 POST {{apiPrefix}}/pharmacy/prescriptions/{{prescriptionId}}/dispensations
 Authorization: Bearer {{pharmacistToken}}
 Content-Type: application/json
@@ -139,3 +145,17 @@ Idempotency-Key: {{$guid}}
     }
   ]
 }
+
+###
+
+### Fulfilment history within this pharmacy's scope (spec 13.10)
+### Two gates, because `pharmacyId` is caller-supplied: the caller must be
+### an active PHARMACIST at that pharmacy, and that pharmacy must hold a
+### live access grant on the prescription. Either failure returns 404, so
+### the endpoint can't be used to enumerate prescriptions.
+### The `dispensations` list is filtered to this pharmacy's own records;
+### the per-item balances are not — a pharmacist about to dispense needs the
+### prescription's true remaining quantity, not their own branch's share.
+# Test Case: TC-RX-PH-007
+GET {{apiPrefix}}/pharmacy/prescriptions/{{prescriptionId}}/fulfilments?pharmacyId={{pharmacyId}}
+Authorization: Bearer {{pharmacistToken}}

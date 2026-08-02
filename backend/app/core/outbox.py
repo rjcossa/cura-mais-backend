@@ -101,9 +101,7 @@ class OutboxDispatcher:
             await session.commit()
             return len(rows)
 
-    async def run_polling_loop(
-        self, interval_seconds: float = 2.0, stop_event: asyncio.Event | None = None
-    ) -> None:
+    async def run_polling_loop(self, interval_seconds: float = 2.0, stop_event: asyncio.Event | None = None) -> None:
         logger.info("[%s] outbox dispatcher started (interval=%.1fs)", self._name, interval_seconds)
         while stop_event is None or not stop_event.is_set():
             try:

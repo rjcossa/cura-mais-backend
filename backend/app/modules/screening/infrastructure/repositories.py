@@ -52,7 +52,9 @@ class SqlAlchemyEvaluationRepository:
     async def get_current_by_snapshot_for_update(self, response_snapshot_id: uuid.UUID) -> ScreeningEvaluation | None:
         stmt = (
             select(ScreeningEvaluation)
-            .where(ScreeningEvaluation.response_snapshot_id == response_snapshot_id, ScreeningEvaluation.current.is_(True))
+            .where(
+                ScreeningEvaluation.response_snapshot_id == response_snapshot_id, ScreeningEvaluation.current.is_(True)
+            )
             .with_for_update()
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
@@ -150,7 +152,9 @@ class SqlAlchemyOutcomeRepository:
         self._session.add(outcome)
         await self._session.flush()
 
-    async def list_for_evaluation(self, evaluation_id: uuid.UUID, *, active_only: bool = False) -> list[ScreeningOutcome]:
+    async def list_for_evaluation(
+        self, evaluation_id: uuid.UUID, *, active_only: bool = False
+    ) -> list[ScreeningOutcome]:
         conditions = [ScreeningOutcome.evaluation_id == evaluation_id]
         if active_only:
             conditions.append(ScreeningOutcome.active.is_(True))
@@ -304,7 +308,9 @@ class SqlAlchemyEmergencyAcknowledgementRepository:
         await self._session.flush()
 
     async def list_for_evaluation(self, evaluation_id: uuid.UUID) -> list[ScreeningEmergencyAcknowledgement]:
-        stmt = select(ScreeningEmergencyAcknowledgement).where(ScreeningEmergencyAcknowledgement.evaluation_id == evaluation_id)
+        stmt = select(ScreeningEmergencyAcknowledgement).where(
+            ScreeningEmergencyAcknowledgement.evaluation_id == evaluation_id
+        )
         return list((await self._session.execute(stmt)).scalars().all())
 
 
@@ -351,6 +357,8 @@ class SqlAlchemyOutboxRepository:
         aggregate_type: str = "ScreeningEvaluation",
     ) -> None:
         self._session.add(
-            EventOutbox(event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload)
+            EventOutbox(
+                event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload
+            )
         )
         await self._session.flush()

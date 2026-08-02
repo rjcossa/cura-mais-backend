@@ -83,7 +83,8 @@ class MarketplaceQueryService:
             price_currency=price.currency if price else None,
             price_tax_included=price.tax_included if price else None,
             availability=_availability_bucket(
-                float(balance.available_quantity) if balance else None, float(balance.reorder_level) if balance and balance.reorder_level is not None else None
+                float(balance.available_quantity) if balance else None,
+                float(balance.reorder_level) if balance and balance.reorder_level is not None else None,
             ),
         )
 

@@ -10,14 +10,23 @@ from app.core.exceptions import AppError, ErrorField
 _REGISTRY: dict[str, tuple[int, str]] = {
     # 26.1 Application
     "ONBOARDING_APPLICATION_NOT_FOUND": (404, "The application was not found."),
-    "ONBOARDING_APPLICATION_ALREADY_EXISTS": (409, "An open application already exists for this applicant type and purpose."),
+    "ONBOARDING_APPLICATION_ALREADY_EXISTS": (
+        409,
+        "An open application already exists for this applicant type and purpose.",
+    ),
     "ONBOARDING_APPLICANT_TYPE_INVALID": (422, "This is not a supported applicant type."),
     "ONBOARDING_APPLICATION_PURPOSE_INVALID": (422, "This is not a supported application purpose."),
     "ONBOARDING_APPLICATION_STATE_INVALID": (409, "The application is not in a state that allows this action."),
     "ONBOARDING_APPLICATION_NOT_EDITABLE": (409, "The application can no longer be edited."),
     "ONBOARDING_APPLICATION_ALREADY_SUBMITTED": (409, "The application has already been submitted."),
-    "ONBOARDING_APPLICATION_INCOMPLETE": (422, "The application cannot be submitted because mandatory requirements are outstanding."),
-    "ONBOARDING_APPLICATION_VERSION_CONFLICT": (409, "The application was modified elsewhere. Please refresh and try again."),
+    "ONBOARDING_APPLICATION_INCOMPLETE": (
+        422,
+        "The application cannot be submitted because mandatory requirements are outstanding.",
+    ),
+    "ONBOARDING_APPLICATION_VERSION_CONFLICT": (
+        409,
+        "The application was modified elsewhere. Please refresh and try again.",
+    ),
     "ONBOARDING_APPLICATION_WITHDRAWAL_NOT_ALLOWED": (409, "The application can no longer be withdrawn."),
     # 26.2 Document
     "ONBOARDING_DOCUMENT_TYPE_NOT_ALLOWED": (422, "This document type is not accepted for this application."),
@@ -41,8 +50,14 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "ONBOARDING_VERIFICATION_INCOMPLETE": (409, "Required verification checks have not completed successfully."),
     "ONBOARDING_UNRESOLVED_RISK_FLAG": (409, "An unresolved high or critical risk flag is blocking this action."),
     # 26.4 Decision
-    "ONBOARDING_APPROVAL_PRECONDITION_FAILED": (409, "The application does not meet the preconditions for this decision."),
-    "ONBOARDING_MAKER_CHECKER_VIOLATION": (403, "The approver must be different from the reviewer(s) on this application."),
+    "ONBOARDING_APPROVAL_PRECONDITION_FAILED": (
+        409,
+        "The application does not meet the preconditions for this decision.",
+    ),
+    "ONBOARDING_MAKER_CHECKER_VIOLATION": (
+        403,
+        "The approver must be different from the reviewer(s) on this application.",
+    ),
     "ONBOARDING_DECISION_ALREADY_EXISTS": (409, "A final decision already exists for this application."),
     "ONBOARDING_APPROVER_NOT_AUTHORISED": (403, "You are not authorised to approve this application."),
     "ONBOARDING_REJECTION_REASON_REQUIRED": (422, "A rejection reason is required."),
@@ -50,8 +65,14 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     # 26.5 Information request
     "ONBOARDING_INFORMATION_REQUEST_NOT_FOUND": (404, "The information request was not found."),
     "ONBOARDING_INFORMATION_REQUEST_CLOSED": (409, "This information request is closed."),
-    "ONBOARDING_INFORMATION_REQUEST_INCOMPLETE": (409, "Not all mandatory information request items have been satisfied."),
-    "ONBOARDING_INFORMATION_REQUEST_RESPONSE_OVERDUE": (409, "The response window for this information request has passed."),
+    "ONBOARDING_INFORMATION_REQUEST_INCOMPLETE": (
+        409,
+        "Not all mandatory information request items have been satisfied.",
+    ),
+    "ONBOARDING_INFORMATION_REQUEST_RESPONSE_OVERDUE": (
+        409,
+        "The response window for this information request has passed.",
+    ),
     # Misc / cross-cutting
     "ONBOARDING_PARTY_NOT_FOUND": (404, "The application party was not found."),
     "ONBOARDING_RISK_FLAG_NOT_FOUND": (404, "The risk flag was not found."),

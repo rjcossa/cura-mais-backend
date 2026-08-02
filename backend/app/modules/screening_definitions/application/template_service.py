@@ -105,7 +105,9 @@ class TemplateService:
         await self._versions.add(version)
 
         await self._status_history.add(
-            ScreeningTemplateStatusHistory(version_id=version.id, previous_status=None, new_status=VersionStatus.DRAFT.value, changed_by=actor_id)
+            ScreeningTemplateStatusHistory(
+                version_id=version.id, previous_status=None, new_status=VersionStatus.DRAFT.value, changed_by=actor_id
+            )
         )
 
         await self._outbox.enqueue(
@@ -131,13 +133,17 @@ class TemplateService:
                 raise ScreeningDefinitionError.for_code("SCREENING_TEMPLATE_OWNER_INVALID")
             provider = await self._providers.get_provider(owner_provider_id)
             if provider is None:
-                raise ScreeningDefinitionError.for_code("SCREENING_TEMPLATE_OWNER_INVALID", "The owning provider was not found.")
+                raise ScreeningDefinitionError.for_code(
+                    "SCREENING_TEMPLATE_OWNER_INVALID", "The owning provider was not found."
+                )
         elif owner_type == OwnerType.INSTITUTION.value:
             if owner_institution_id is None:
                 raise ScreeningDefinitionError.for_code("SCREENING_TEMPLATE_OWNER_INVALID")
             profile = await self._institutions.get_institution_profile(owner_institution_id)
             if not profile.exists:
-                raise ScreeningDefinitionError.for_code("SCREENING_TEMPLATE_OWNER_INVALID", "The owning institution was not found.")
+                raise ScreeningDefinitionError.for_code(
+                    "SCREENING_TEMPLATE_OWNER_INVALID", "The owning institution was not found."
+                )
         else:
             raise ScreeningDefinitionError.for_code("SCREENING_TEMPLATE_OWNER_INVALID", "Unrecognised owner type.")
 
@@ -199,7 +205,9 @@ class TemplateService:
                 setattr(template, field, value)
 
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.TEMPLATE_METADATA_UPDATED, {"templateId": str(template.id)}, aggregate_id=template.id
+            ScreeningDefinitionEvent.TEMPLATE_METADATA_UPDATED,
+            {"templateId": str(template.id)},
+            aggregate_id=template.id,
         )
         return template
 

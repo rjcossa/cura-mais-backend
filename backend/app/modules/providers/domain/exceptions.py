@@ -19,8 +19,14 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "PROVIDER_ALREADY_EXISTS": (409, "A provider already exists for this user and provider type."),
     "PROVIDER_TYPE_INVALID": (422, "This provider type is not supported."),
     "PROVIDER_PROFILE_NOT_EDITABLE": (409, "The provider profile can no longer be edited."),
-    "PROVIDER_PROFILE_INCOMPLETE": (422, "The provider profile cannot be published because mandatory requirements are outstanding."),
-    "PROVIDER_PROFILE_VERSION_CONFLICT": (409, "The provider profile was modified elsewhere. Please refresh and try again."),
+    "PROVIDER_PROFILE_INCOMPLETE": (
+        422,
+        "The provider profile cannot be published because mandatory requirements are outstanding.",
+    ),
+    "PROVIDER_PROFILE_VERSION_CONFLICT": (
+        409,
+        "The provider profile was modified elsewhere. Please refresh and try again.",
+    ),
     "PROVIDER_NOT_ACTIVE": (409, "The provider profile is not active."),
     "PROVIDER_NOT_VERIFIED": (409, "The provider is not verified."),
     "PROVIDER_SUSPENDED": (409, "The provider is suspended."),
@@ -29,23 +35,35 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "PROVIDER_NOT_PUBLISHED": (409, "The provider profile is not published."),
     # 33.2 Registration
     "PROVIDER_REGISTRATION_NOT_FOUND": (404, "The professional registration was not found."),
-    "PROVIDER_REGISTRATION_ALREADY_EXISTS": (409, "A registration with this number, authority, and country already exists."),
+    "PROVIDER_REGISTRATION_ALREADY_EXISTS": (
+        409,
+        "A registration with this number, authority, and country already exists.",
+    ),
     "PROVIDER_REGISTRATION_INVALID": (422, "The professional registration is invalid."),
     "PROVIDER_REGISTRATION_EXPIRED": (422, "The professional registration has expired."),
     "PROVIDER_REGISTRATION_LOCKED": (409, "This registration is locked by a completed decision and cannot be changed."),
     "PROVIDER_PRIMARY_REGISTRATION_REQUIRED": (422, "At least one primary professional registration is required."),
-    "PROVIDER_REGISTRATION_REVERIFICATION_REQUIRED": (409, "This change to a verified registration requires re-verification."),
+    "PROVIDER_REGISTRATION_REVERIFICATION_REQUIRED": (
+        409,
+        "This change to a verified registration requires re-verification.",
+    ),
     # 33.3 Qualification
     "PROVIDER_QUALIFICATION_NOT_FOUND": (404, "The qualification was not found."),
     "PROVIDER_QUALIFICATION_INVALID": (422, "The qualification is invalid."),
-    "PROVIDER_QUALIFICATION_LOCKED": (409, "This qualification is locked by a completed decision and cannot be changed."),
+    "PROVIDER_QUALIFICATION_LOCKED": (
+        409,
+        "This qualification is locked by a completed decision and cannot be changed.",
+    ),
     "PROVIDER_QUALIFICATION_REQUIRED": (422, "At least one qualification is required."),
     # 33.4 Speciality
     "PROVIDER_SPECIALITY_NOT_FOUND": (404, "The speciality was not found."),
     "PROVIDER_SPECIALITY_NOT_ALLOWED": (422, "This speciality is not available for this provider type."),
     "PROVIDER_SPECIALITY_ALREADY_ASSIGNED": (409, "This speciality is already assigned to the provider."),
     "PROVIDER_PRIMARY_SPECIALITY_REQUIRED": (422, "At least one primary speciality is required."),
-    "PROVIDER_SPECIALITY_QUALIFICATION_REQUIRED": (422, "This speciality requires a verified supporting qualification."),
+    "PROVIDER_SPECIALITY_QUALIFICATION_REQUIRED": (
+        422,
+        "This speciality requires a verified supporting qualification.",
+    ),
     # 33.5 Service
     "PROVIDER_SERVICE_NOT_FOUND": (404, "The service was not found."),
     "PROVIDER_SERVICE_ALREADY_EXISTS": (409, "A service with this code already exists."),
@@ -61,10 +79,16 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "PROVIDER_LOCATION_INVALID": (422, "The location is invalid."),
     "PROVIDER_LOCATION_IN_USE": (409, "This location is used by an active service and cannot be deactivated directly."),
     "PROVIDER_PRIMARY_LOCATION_REQUIRED": (422, "At least one primary location is required."),
-    "PROVIDER_INSTITUTION_LOCATION_NOT_EDITABLE": (403, "Institution-owned location details cannot be edited directly."),
+    "PROVIDER_INSTITUTION_LOCATION_NOT_EDITABLE": (
+        403,
+        "Institution-owned location details cannot be edited directly.",
+    ),
     # 33.7 Affiliation
     "PROVIDER_AFFILIATION_NOT_FOUND": (404, "The affiliation was not found."),
-    "PROVIDER_AFFILIATION_ALREADY_EXISTS": (409, "An active affiliation with this institution, department, and type already exists."),
+    "PROVIDER_AFFILIATION_ALREADY_EXISTS": (
+        409,
+        "An active affiliation with this institution, department, and type already exists.",
+    ),
     "PROVIDER_AFFILIATION_STATE_INVALID": (409, "The affiliation is not in a state that allows this action."),
     "PROVIDER_AFFILIATION_INSTITUTION_INVALID": (422, "The institution does not exist or is not active."),
     "PROVIDER_AFFILIATION_CONFIRMATION_REQUIRED": (409, "This affiliation has not yet been confirmed."),

@@ -155,9 +155,7 @@ class TokenService:
 
     # --- Access tokens -----------------------------------------------
 
-    async def create_access_token(
-        self, user: User, session_id: uuid.UUID, *, mfa_verified: bool
-    ) -> tuple[str, int]:
+    async def create_access_token(self, user: User, session_id: uuid.UUID, *, mfa_verified: bool) -> tuple[str, int]:
         roles_and_role_rows = await self._roles.list_active_user_roles(user.id)
         roles = [role.code for _, role in roles_and_role_rows]
         permissions = sorted(await self._roles.get_effective_permissions(user.id))
@@ -206,9 +204,7 @@ class TokenService:
         )
         await self._sessions.add(session)
 
-        access_token, expires_in = await self.create_access_token(
-            user, session.id, mfa_verified=False
-        )
+        access_token, expires_in = await self.create_access_token(user, session.id, mfa_verified=False)
         await self._outbox.enqueue(
             IdentityEvent.SESSION_CREATED,
             {"userId": str(user.id), "sessionId": str(session.id)},
@@ -221,9 +217,7 @@ class TokenService:
             access_token_expires_in=expires_in,
         )
 
-    async def rotate_refresh_token(
-        self, raw_refresh_token: str, device: DeviceInfo
-    ) -> IssuedSession:
+    async def rotate_refresh_token(self, raw_refresh_token: str, device: DeviceInfo) -> IssuedSession:
         """Validates + rotates a refresh token (spec section 9.3), detecting
         reuse of an already-rotated token as probable theft (section 9.4).
         """
@@ -272,9 +266,7 @@ class TokenService:
         existing.revoke_reason = "ROTATED"
         existing.replaced_by_session_id = new_session.id
 
-        access_token, expires_in = await self.create_access_token(
-            user, new_session.id, mfa_verified=False
-        )
+        access_token, expires_in = await self.create_access_token(user, new_session.id, mfa_verified=False)
         return IssuedSession(
             session=new_session,
             raw_refresh_token=raw_refresh,

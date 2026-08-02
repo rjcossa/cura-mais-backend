@@ -79,8 +79,8 @@ async def send_message(
 async def list_messages(
     consultation_id: uuid.UUID,
     auth: CurrentAuth,
-    after_sequence: int = Query(0, alias="afterSequence"),
-    size: int = Query(100),
+    after_sequence: int = Query(0, alias="afterSequence", ge=0),
+    size: int = Query(100, ge=1, le=200),
     service: MessageService = Depends(get_message_service),
 ):
     if not _MESSAGE_PERMISSIONS & set(auth.claims.permissions):

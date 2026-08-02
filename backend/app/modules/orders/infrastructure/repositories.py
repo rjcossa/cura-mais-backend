@@ -13,7 +13,6 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.orders.infrastructure import numbering
 from app.modules.orders.domain.enums import UNRESOLVED_REQUIRED_ACTION_STATUSES
 from app.modules.orders.domain.models import (
     EventOutbox,
@@ -35,6 +34,7 @@ from app.modules.orders.domain.models import (
     SellerOrder,
     SellerOrderStatusHistory,
 )
+from app.modules.orders.infrastructure import numbering
 
 
 class SqlAlchemyOrderCheckoutSessionRepository:
@@ -82,7 +82,11 @@ class SqlAlchemyOrderCheckoutItemRepository:
         await self._session.flush()
 
     async def list_for_checkout(self, checkout_id: uuid.UUID) -> list[OrderCheckoutItem]:
-        stmt = select(OrderCheckoutItem).where(OrderCheckoutItem.checkout_id == checkout_id).order_by(OrderCheckoutItem.created_at)
+        stmt = (
+            select(OrderCheckoutItem)
+            .where(OrderCheckoutItem.checkout_id == checkout_id)
+            .order_by(OrderCheckoutItem.created_at)
+        )
         return list((await self._session.execute(stmt)).scalars().all())
 
 
@@ -179,9 +183,7 @@ class SqlAlchemySellerOrderRepository:
         )
         return list((await self._session.execute(stmt)).scalars().all())
 
-    async def list_seller_response_expired_candidates(
-        self, *, now: datetime.datetime, limit: int
-    ) -> list[SellerOrder]:
+    async def list_seller_response_expired_candidates(self, *, now: datetime.datetime, limit: int) -> list[SellerOrder]:
         """Prescription orders nobody at the pharmacy ever answered, past
         their `action_deadline` (Iteration 4).
 
@@ -441,7 +443,9 @@ class SqlAlchemyOrderExternalReferenceRepository:
         )
         return list((await self._session.execute(stmt)).scalars().all())
 
-    async def get(self, *, external_system: str, reference_type: str, external_reference: str) -> OrderExternalReference | None:
+    async def get(
+        self, *, external_system: str, reference_type: str, external_reference: str
+    ) -> OrderExternalReference | None:
         stmt = select(OrderExternalReference).where(
             OrderExternalReference.external_system == external_system,
             OrderExternalReference.reference_type == reference_type,
@@ -541,6 +545,8 @@ class SqlAlchemyOutboxRepository:
         self, event_type: str, payload: dict, *, aggregate_id: uuid.UUID | None = None, aggregate_type: str = "Order"
     ) -> None:
         self._session.add(
-            EventOutbox(event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload)
+            EventOutbox(
+                event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload
+            )
         )
         await self._session.flush()

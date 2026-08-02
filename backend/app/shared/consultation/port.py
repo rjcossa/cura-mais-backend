@@ -108,13 +108,22 @@ class RealConsultationAdapter:
                 SqlAlchemyLocationRepository(session),
             )
         )
-        identity = IdentityAdapter(IdentityQueryService(SqlAlchemyUserRepository(session), SqlAlchemyRoleRepository(session)))
+        identity = IdentityAdapter(
+            IdentityQueryService(SqlAlchemyUserRepository(session), SqlAlchemyRoleRepository(session))
+        )
 
         self._creation = CreationService(
             self._consultations, participants, status_history, outbox, appointments, providers, identity, settings
         )
         self._appointment_events = AppointmentEventService(
-            self._consultations, participants, access_grants, communication_sessions, status_history, incidents, outbox, settings
+            self._consultations,
+            participants,
+            access_grants,
+            communication_sessions,
+            status_history,
+            incidents,
+            outbox,
+            settings,
         )
 
     async def request_consultation_session(

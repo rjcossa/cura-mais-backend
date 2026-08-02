@@ -6,6 +6,69 @@
 
 ---
 
+## 0b. Session 4 update (2026-08-02) — fulfilment reads, and a real status bug
+
+A cross-module session working the four handoffs' outstanding lists (see
+`OUTSTANDING_WORK_REPORT_2026-08-02.md`). Three things changed here. **No
+migration, no new permission code, no new setting** — the two permissions
+this needed (`PRESCRIPTION_FULFILMENT_READ_SELF`,
+`PRESCRIPTION_FULFILMENT_READ`) were declared and seeded in session 1 and
+had been unreachable ever since.
+
+1. **A real bug: unblocking erased dispensing history.**
+   `BackOfficeService.unblock_dispensing` set `fulfilment_status` to
+   `NOT_DISPENSED` unconditionally — literally `new_status =
+   "NOT_DISPENSED" if items else "NOT_DISPENSED"` — and
+   `RecallService.lift_recall` copied it (§7.8 flagged the copy but not
+   its severity). Unblocking a *partially dispensed* prescription therefore
+   announced that nothing had been dispensed, while its balances still
+   said otherwise. Every existing test blocked a prescription that had
+   never been dispensed, where the wrong answer and the right one coincide.
+
+   Fixed by extracting the rule `DispensingService` already had into
+   `application/fulfilment_status.py::derive_fulfilment_status` — a pure
+   function over the balance counters, following
+   `app.modules.orders.application.parent_status`'s precedent — and calling
+   it from all three sites. `BackOfficeService` and `RecallService` each
+   gained an `ItemBalanceRepository` constructor argument (wired in
+   `api/deps.py`).
+
+2. **Patient fulfilment history (§7.10) and dispensation reads (§7.11) —
+   both closed.** New `application/fulfilment_query_service.py` +
+   `api/dto.py`, and one shape served to three audiences:
+   - `GET /patients/me/prescriptions/{id}/fulfilments` — spec 12.8, the
+     documented scope cut from session 1.
+   - `GET /pharmacy/prescriptions/{id}/fulfilments?pharmacyId=...` — spec
+     13.10, dispensations filtered to that pharmacy.
+   - `GET /back-office/prescriptions/{id}/fulfilments` — unscoped, for
+     dispute investigation.
+
+   Remaining quantity comes from the balance counters, never from
+   re-summing dispensation items: the balance is the row the concurrency
+   control protects, and re-summing would be a second, unlocked opinion of
+   the same number.
+
+3. **The pharmacy-facing read takes two gates, not one**, and the second
+   one was added *because writing the test exposed the hole*: `pharmacyId`
+   is caller-supplied, so `require_pharmacy_access` checks both that the
+   caller is an active PHARMACIST at that pharmacy (via `PharmaciesAdapter`)
+   **and** that the pharmacy holds a live access grant on the prescription.
+   Checking only the grant would have let anyone holding
+   `PRESCRIPTION_FULFILMENT_READ` name a competitor's pharmacy id and read
+   its dispensing activity. Both failures return
+   `PRESCRIPTION_NOT_FOUND`, never 403.
+
+**Tests:** new `tests/test_prescriptions_fulfilment.py`, 10 tests (1 pure
+unit test of the derivation, 3 on status restoration, 6 on the endpoints
+including both BOLA paths). `_create_issued_prescription` gained an
+`authorised_fills` keyword (default 1, unchanged behaviour) so a two-
+pharmacy scenario is expressible.
+
+§7.8's "worth fixing in the same pass" note and §7.10/§7.11 are all closed;
+§11's priority list is renumbered at the bottom of this document.
+
+---
+
 ## 0a. Session 3 update (2026-07-26) — read this first if anything below mentions the pharmacy mock
 
 This session was actually a **Pharmacies-module handoff continuation** (see `backend/PHARMACIES_MODULE_HANDOFF.md`) that also closed Pharmacies' own last open integration gap: Prescriptions' pharmacy checks used to run against `app.shared.pharmacy.port.MockPharmacyAdapter`, an in-memory stand-in. **That mock, the HTTP directory-registration router built around it in session 2 (§0.2 below), and the `app/shared/pharmacy/` package itself are all now deleted** — everything in this document that references any of them describes removed code, kept here only as historical context for *why* things were built that way, not as a description of current state.
@@ -208,8 +271,8 @@ Documented here so a future session doesn't waste time rediscovering these:
 7. **Scheduled jobs implement 3 of spec 23's 13 listed jobs**: prescription expiry, dispense-claim expiry, access-grant expiry. **Not implemented**: expiry reminders, pharmacy-review expiry, substitution-request expiry, signature-attempt recovery, document-generation retry, medication-recall evaluation, outbox publishing (handled generically by the shared dispatcher instead), failed-event retries, audit export retention, abandoned-draft archival. Same "implement the highest-priority subset, document the rest" precedent Consultations' own scheduled-tasks handoff entry already set.
 8. **[Narrowed session 2] Medication-recall handling exists but is manually-triggered, not event-driven** — `RecallService.apply_recall`/`lift_recall` (§0.3) do the actual blocking/unblocking work spec 9.3 asks for, callable via `POST /back-office/prescriptions/medication-recalls/{catalogueItemId}/apply|lift`. What's still missing: there is no real Medication Catalogue module publishing `MedicationRecalled`/`MedicationRecallLifted` events (spec 16.2) for this to consume automatically — a back-office operator (or an eventual real event consumer calling the same service methods) has to trigger it. Also note: `lift_recall` restores `fulfilment_status` to `NOT_DISPENSED` unconditionally rather than recomputing `PARTIALLY_DISPENSED`/`FULLY_DISPENSED` from balances — a pre-existing simplification `BackOfficeService.unblock_dispensing` already had, not introduced by `RecallService`, but worth fixing in the same pass if someone addresses it.
 9. **No metrics, tracing, or alerting** — structured logging only, same as every other module.
-10. **Patient fulfilment-history endpoint (spec 12.8) was not built** — a documented scope cut made under time pressure, not a bug. `GET /patients/me/prescriptions/{id}/fulfilments` doesn't exist. The prescriber-facing `GET /prescriptions/{id}` does return full item detail, and back-office search/detail exist, so fulfilment history is visible to *some* roles, just not the patient-facing summary spec 12.8 describes.
-11. **No `prescription_dispensations`/`prescription_dispensation_items` read endpoint** — dispensation records are created and correctly drive balance/fulfilment-status changes, but nothing exposes them for listing/detail. The one test that needs a dispensation-item id (`test_full_pharmacy_verify_review_claim_dispense_flow`) fetches it directly via the DB session, documented inline in the test as a stand-in for a real endpoint.
+10. ~~**Patient fulfilment-history endpoint (spec 12.8) was not built**~~ — **closed session 4**, see §0b. `GET /patients/me/prescriptions/{id}/fulfilments` exists.
+11. ~~**No `prescription_dispensations`/`prescription_dispensation_items` read endpoint**~~ — **closed session 4**, see §0b: pharmacy-scoped and back-office fulfilment reads both exist now. (`test_full_pharmacy_verify_review_claim_dispense_flow` still fetches a dispensation-item id through the DB session — reversal takes an *item* id, which the new read does expose, so that test could be simplified next time it is touched.)
 12. **Event consumption (spec 16.2's "events consumed" list) is entirely unbuilt** — `ConsultationCompleted`, `ProviderSuspended`, `PharmacySuspended`, `MedicationRecalled`, etc. `prescription_processed_events`/`SqlAlchemyProcessedEventRepository` exist (idempotency infrastructure is ready) but nothing calls `mark_processed`/`has_processed` yet — no consumer was built. (Medication recall specifically is now narrowed per item 8 above, but the general event-consumption infrastructure gap remains for all the others.)
 13. **[Updated session 2] Test coverage is wider but still not exhaustive.** 18 tests total now (`test_prescriptions_lifecycle.py`'s original 7 + `test_prescriptions_lifecycle_extra.py`'s 11) cover the critical end-to-end path, the four real bugs from session 1, amendment-after-partial-dispensing, renewal, expiry (fixed clock), substitution rejection, reversal-exceeds-original, back-office void/block/unblock, two security/IDOR checks, and the three session-2 features. Spec §27 still lists ~150 individual test scenarios — **most are still uncovered**: every finding-severity combination, clarification-case flow, substitution *approval* (only rejection is tested), controlled-medicine rejection, document-access-grant edge cases, and more. Treat every service method as "implemented and spot-checked," not "verified against spec."
 14. **[New, session 2] `ClinicalStatus.DISCARDED` has no dedicated HTTP endpoint.** It's only reachable via `PrescriptionPort.cancel_prescription_draft` (i.e., only when a consultation-originated draft is cancelled from the Consultations side). There is no prescriber-facing "delete/discard my own draft" route, and spec doesn't define one either — worth deciding whether one should exist, or whether this status should stay a pure integration-plumbing detail.
@@ -257,6 +320,13 @@ Both sessions' bugs were caught by the test suite on first run — it keeps doin
 ---
 
 ## 11. Outstanding tasks for a future session, in priority order
+
+**Updated after session 4 (2026-08-02):** items 3 and 4 below are unchanged;
+the fulfilment-history and dispensation-read gaps that used to sit under
+item 5 are closed (§0b), as is §7.8's fulfilment-status recompute note.
+Item 2 (applying migrations to the dev container) is stale only in that
+session 4 added no migration of its own — `f4c9c4edb6b0` still needs
+applying if it hasn't been.
 
 Session 1's four priorities are now three-quarters resolved (see §0). Updated priority order for session 3:
 

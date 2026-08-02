@@ -41,7 +41,13 @@ ORDER_SELLER_PERMISSIONS = [
     "SELLER_ORDER_RETURN_REVIEW",
     "SELLER_ORDER_TIMELINE_READ",
 ]
-ORDER_BACKOFFICE_PERMISSIONS = ["ORDER_SEARCH", "ORDER_READ", "ORDER_TIMELINE_READ", "ORDER_SAGA_READ", "ORDER_AUDIT_READ"]
+ORDER_BACKOFFICE_PERMISSIONS = [
+    "ORDER_SEARCH",
+    "ORDER_READ",
+    "ORDER_TIMELINE_READ",
+    "ORDER_SAGA_READ",
+    "ORDER_AUDIT_READ",
+]
 
 
 async def _bootstrap_pharmacy_with_listing(
@@ -174,7 +180,9 @@ def _checkout_request(listing_id: uuid.UUID, *, quantity: str = "2", currency: s
 
 async def test_create_and_submit_single_seller_otc_checkout(client, session_factory):
     customer_id, headers = await _customer_headers(session_factory, email="buyer1@example.com")
-    _, branch_id, listing_id = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id, unit_price="50.00")
+    _, branch_id, listing_id = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="50.00"
+    )
 
     create_resp = await client.post(
         "/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="3"), headers=headers
@@ -220,8 +228,12 @@ async def test_create_and_submit_single_seller_otc_checkout(client, session_fact
 
 async def test_multi_seller_checkout_creates_one_order_two_seller_orders(client, session_factory):
     customer_id, headers = await _customer_headers(session_factory, email="buyer2@example.com")
-    _, branch_a, listing_a = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id, unit_price="20.00")
-    _, branch_b, listing_b = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id, unit_price="30.00")
+    _, branch_a, listing_a = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="20.00"
+    )
+    _, branch_b, listing_b = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="30.00"
+    )
 
     body = {
         "countryCode": "MZ",
@@ -268,7 +280,9 @@ async def test_prescription_required_item_is_flagged_and_excluded(client, sessio
 
 async def test_quantity_over_maximum_is_invalid_not_silently_capped(client, session_factory):
     customer_id, headers = await _customer_headers(session_factory, email="buyer4@example.com")
-    _, _, listing_id = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id, maximum_quantity_per_order=1)
+    _, _, listing_id = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, maximum_quantity_per_order=1
+    )
 
     create_resp = await client.post(
         "/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="5"), headers=headers
@@ -304,7 +318,9 @@ async def test_customer_cannot_read_or_submit_another_customers_checkout(client,
     _, other_headers = await _customer_headers(session_factory, email="intruder@example.com")
     _, _, listing_id = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=owner_id)
 
-    create_resp = await client.post("/api/v1/order-checkouts", json=_checkout_request(listing_id), headers=owner_headers)
+    create_resp = await client.post(
+        "/api/v1/order-checkouts", json=_checkout_request(listing_id), headers=owner_headers
+    )
     checkout_id = create_resp.json()["data"]["id"]
 
     read_as_intruder = await client.get(f"/api/v1/order-checkouts/{checkout_id}", headers=other_headers)
@@ -320,7 +336,9 @@ async def test_customer_cannot_read_another_customers_order(client, session_fact
     _, other_headers = await _customer_headers(session_factory, email="intruder2@example.com")
     _, _, listing_id = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=owner_id)
 
-    create_resp = await client.post("/api/v1/order-checkouts", json=_checkout_request(listing_id), headers=owner_headers)
+    create_resp = await client.post(
+        "/api/v1/order-checkouts", json=_checkout_request(listing_id), headers=owner_headers
+    )
     checkout_id = create_resp.json()["data"]["id"]
     submit_resp = await client.post(f"/api/v1/order-checkouts/{checkout_id}/submit", headers=owner_headers)
     order_id = submit_resp.json()["data"]["orderId"]
@@ -332,8 +350,12 @@ async def test_customer_cannot_read_another_customers_order(client, session_fact
 
 async def test_seller_can_read_own_seller_order_but_not_anothers(client, session_factory):
     customer_id, customer_headers = await _customer_headers(session_factory, email="buyer6@example.com")
-    pharmacy_a, _, listing_a = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id, unit_price="10.00")
-    pharmacy_b, _, _ = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id, unit_price="10.00")
+    pharmacy_a, _, listing_a = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="10.00"
+    )
+    pharmacy_b, _, _ = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="10.00"
+    )
 
     staff_a_id = await make_user_with_role(session_factory, "PHARMACY_ADMIN", email="staff-a@example.com")
     await _assign_pharmacy_staff(session_factory, pharmacy_id=pharmacy_a, user_id=staff_a_id)
@@ -343,7 +365,9 @@ async def test_seller_can_read_own_seller_order_but_not_anothers(client, session
     await _assign_pharmacy_staff(session_factory, pharmacy_id=pharmacy_b, user_id=staff_b_id)
     staff_b_token = await token_for(staff_b_id, roles=["PHARMACY_ADMIN"], permissions=ORDER_SELLER_PERMISSIONS)
 
-    create_resp = await client.post("/api/v1/order-checkouts", json=_checkout_request(listing_a, quantity="1"), headers=customer_headers)
+    create_resp = await client.post(
+        "/api/v1/order-checkouts", json=_checkout_request(listing_a, quantity="1"), headers=customer_headers
+    )
     checkout_id = create_resp.json()["data"]["id"]
     submit_resp = await client.post(f"/api/v1/order-checkouts/{checkout_id}/submit", headers=customer_headers)
     seller_order_id = submit_resp.json()["data"]["sellerOrders"][0]["id"]
@@ -364,13 +388,17 @@ async def test_back_office_can_search_and_read_any_order(client, session_factory
     customer_id, customer_headers = await _customer_headers(session_factory, email="buyer7@example.com")
     _, _, listing_id = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id)
 
-    create_resp = await client.post("/api/v1/order-checkouts", json=_checkout_request(listing_id), headers=customer_headers)
+    create_resp = await client.post(
+        "/api/v1/order-checkouts", json=_checkout_request(listing_id), headers=customer_headers
+    )
     checkout_id = create_resp.json()["data"]["id"]
     submit_resp = await client.post(f"/api/v1/order-checkouts/{checkout_id}/submit", headers=customer_headers)
     order = submit_resp.json()["data"]
 
     reviewer_id = await make_user_with_role(session_factory, "BACK_OFFICE_REVIEWER", email="reviewer@example.com")
-    reviewer_token = await token_for(reviewer_id, roles=["BACK_OFFICE_REVIEWER"], permissions=ORDER_BACKOFFICE_PERMISSIONS)
+    reviewer_token = await token_for(
+        reviewer_id, roles=["BACK_OFFICE_REVIEWER"], permissions=ORDER_BACKOFFICE_PERMISSIONS
+    )
     reviewer_headers = auth_header(reviewer_token)
 
     search_resp = await client.get("/api/v1/back-office/orders", headers=reviewer_headers)
@@ -384,15 +412,20 @@ async def test_back_office_can_search_and_read_any_order(client, session_factory
 
 async def test_seller_or_branch_no_longer_active_rejects_that_seller_order_at_submit(client, session_factory):
     customer_id, headers = await _customer_headers(session_factory, email="buyer8@example.com")
-    _, branch_id, listing_id = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id, unit_price="15.00")
+    _, branch_id, listing_id = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="15.00"
+    )
 
-    create_resp = await client.post("/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="1"), headers=headers)
+    create_resp = await client.post(
+        "/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="1"), headers=headers
+    )
     checkout_id = create_resp.json()["data"]["id"]
 
     # Branch is suspended after checkout creation but before submission —
     # a real race, not a hypothetical one.
-    from app.modules.pharmacies.domain.models import PharmacyBranch
     from sqlalchemy import select
+
+    from app.modules.pharmacies.domain.models import PharmacyBranch
 
     async with session_factory() as session:
         branch = (await session.execute(select(PharmacyBranch).where(PharmacyBranch.id == branch_id))).scalar_one()
@@ -410,9 +443,13 @@ async def test_seller_or_branch_no_longer_active_rejects_that_seller_order_at_su
 
 async def test_full_otc_payment_flow_reaches_confirmed(client, session_factory):
     customer_id, headers = await _customer_headers(session_factory, email="payer1@example.com")
-    _, _, listing_id = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id, unit_price="25.00")
+    _, _, listing_id = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="25.00"
+    )
 
-    create_resp = await client.post("/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="4"), headers=headers)
+    create_resp = await client.post(
+        "/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="4"), headers=headers
+    )
     checkout_id = create_resp.json()["data"]["id"]
     submit_resp = await client.post(f"/api/v1/order-checkouts/{checkout_id}/submit", headers=headers)
     order = submit_resp.json()["data"]
@@ -420,12 +457,15 @@ async def test_full_otc_payment_flow_reaches_confirmed(client, session_factory):
     assert seller_order["commercialStatus"] == "AWAITING_PAYMENT"
     assert seller_order["inventoryStatus"] == "RESERVED"
 
-    from app.modules.pharmacies.domain.models import PharmacyInventoryBalance
     from sqlalchemy import select
+
+    from app.modules.pharmacies.domain.models import PharmacyInventoryBalance
 
     async with session_factory() as session:
         balance = (
-            await session.execute(select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id))
+            await session.execute(
+                select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id)
+            )
         ).scalar_one()
         assert balance.reserved_quantity == Decimal("4")
         assert balance.available_quantity == Decimal("96")
@@ -444,7 +484,12 @@ async def test_full_otc_payment_flow_reaches_confirmed(client, session_factory):
 
     simulate_resp = await client.post(
         f"/api/v1/back-office/orders/{order['orderId']}/seller-orders/{seller_order['id']}/simulate-payment",
-        json={"outcome": "COMPLETED", "paymentReference": f"PAY-{seller_order['id']}", "amount": "100.00", "currency": "MZN"},
+        json={
+            "outcome": "COMPLETED",
+            "paymentReference": f"PAY-{seller_order['id']}",
+            "amount": "100.00",
+            "currency": "MZN",
+        },
         headers=admin_headers,
     )
     assert simulate_resp.status_code == 200, simulate_resp.text
@@ -453,7 +498,9 @@ async def test_full_otc_payment_flow_reaches_confirmed(client, session_factory):
 
     async with session_factory() as session:
         balance = (
-            await session.execute(select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id))
+            await session.execute(
+                select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id)
+            )
         ).scalar_one()
         assert balance.on_hand_quantity == Decimal("96")
         assert balance.reserved_quantity == Decimal("0")
@@ -469,22 +516,33 @@ async def test_full_otc_payment_flow_reaches_confirmed(client, session_factory):
     # the aggregate is already in its terminal state).
     replay_resp = await client.post(
         f"/api/v1/back-office/orders/{order['orderId']}/seller-orders/{seller_order['id']}/simulate-payment",
-        json={"outcome": "COMPLETED", "paymentReference": f"PAY-{seller_order['id']}", "amount": "100.00", "currency": "MZN"},
+        json={
+            "outcome": "COMPLETED",
+            "paymentReference": f"PAY-{seller_order['id']}",
+            "amount": "100.00",
+            "currency": "MZN",
+        },
         headers=admin_headers,
     )
     assert replay_resp.status_code == 200
     async with session_factory() as session:
         balance = (
-            await session.execute(select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id))
+            await session.execute(
+                select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id)
+            )
         ).scalar_one()
         assert balance.on_hand_quantity == Decimal("96")  # unchanged — not double-committed
 
 
 async def test_payment_failure_releases_stock_and_cancels_seller_order(client, session_factory):
     customer_id, headers = await _customer_headers(session_factory, email="payer2@example.com")
-    _, _, listing_id = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id, unit_price="10.00")
+    _, _, listing_id = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="10.00"
+    )
 
-    create_resp = await client.post("/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="2"), headers=headers)
+    create_resp = await client.post(
+        "/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="2"), headers=headers
+    )
     checkout_id = create_resp.json()["data"]["id"]
     submit_resp = await client.post(f"/api/v1/order-checkouts/{checkout_id}/submit", headers=headers)
     order = submit_resp.json()["data"]
@@ -508,12 +566,15 @@ async def test_payment_failure_releases_stock_and_cancels_seller_order(client, s
     assert simulate_resp.json()["data"]["commercialStatus"] == "CANCELLED"
     assert simulate_resp.json()["data"]["paymentStatus"] == "FAILED"
 
-    from app.modules.pharmacies.domain.models import PharmacyInventoryBalance
     from sqlalchemy import select
+
+    from app.modules.pharmacies.domain.models import PharmacyInventoryBalance
 
     async with session_factory() as session:
         balance = (
-            await session.execute(select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id))
+            await session.execute(
+                select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id)
+            )
         ).scalar_one()
         assert balance.reserved_quantity == Decimal("0")
         assert balance.available_quantity == Decimal("100")
@@ -521,9 +582,13 @@ async def test_payment_failure_releases_stock_and_cancels_seller_order(client, s
 
 async def test_insufficient_stock_rejects_seller_order_at_submit(client, session_factory):
     customer_id, headers = await _customer_headers(session_factory, email="buyer9@example.com")
-    _, _, listing_id = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id, unit_price="10.00", stock_on_hand="2")
+    _, _, listing_id = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="10.00", stock_on_hand="2"
+    )
 
-    create_resp = await client.post("/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="5"), headers=headers)
+    create_resp = await client.post(
+        "/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="5"), headers=headers
+    )
     checkout_id = create_resp.json()["data"]["id"]
     submit_resp = await client.post(f"/api/v1/order-checkouts/{checkout_id}/submit", headers=headers)
     assert submit_resp.status_code == 200, submit_resp.text
@@ -536,9 +601,13 @@ async def test_insufficient_stock_rejects_seller_order_at_submit(client, session
 
 async def test_cannot_initiate_payment_for_rejected_seller_order(client, session_factory):
     customer_id, headers = await _customer_headers(session_factory, email="buyer10@example.com")
-    _, _, listing_id = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id, stock_on_hand="1")
+    _, _, listing_id = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, stock_on_hand="1"
+    )
 
-    create_resp = await client.post("/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="5"), headers=headers)
+    create_resp = await client.post(
+        "/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="5"), headers=headers
+    )
     checkout_id = create_resp.json()["data"]["id"]
     submit_resp = await client.post(f"/api/v1/order-checkouts/{checkout_id}/submit", headers=headers)
     order = submit_resp.json()["data"]
@@ -661,7 +730,9 @@ async def test_customer_cancel_before_payment_releases_reservation(client, sessi
 
     async with session_factory() as session:
         balance = (
-            await session.execute(select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id))
+            await session.execute(
+                select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id)
+            )
         ).scalar_one()
         assert balance.reserved_quantity == Decimal("3")
 
@@ -685,7 +756,9 @@ async def test_customer_cancel_before_payment_releases_reservation(client, sessi
 
     async with session_factory() as session:
         balance = (
-            await session.execute(select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id))
+            await session.execute(
+                select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id)
+            )
         ).scalar_one()
         assert balance.reserved_quantity == Decimal("0")
         assert balance.available_quantity == Decimal("50")
@@ -698,9 +771,9 @@ async def test_customer_cancel_before_payment_releases_reservation(client, sessi
     assert get_resp.json()["data"]["reasonCode"] == "CUSTOMER_CHANGED_MIND"
 
     # The open PAYMENT_REQUIRED action is closed, not left dangling.
-    actions = (
-        await client.get(f"/api/v1/orders/{order['orderId']}/required-actions", headers=headers)
-    ).json()["data"]["requiredActions"]
+    actions = (await client.get(f"/api/v1/orders/{order['orderId']}/required-actions", headers=headers)).json()["data"][
+        "requiredActions"
+    ]
     assert [a["status"] for a in actions] == ["CANCELLED"]
 
 
@@ -720,7 +793,9 @@ async def test_customer_cancel_after_payment_refunds_and_restocks(client, sessio
 
     async with session_factory() as session:
         balance = (
-            await session.execute(select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id))
+            await session.execute(
+                select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id)
+            )
         ).scalar_one()
         assert balance.on_hand_quantity == Decimal("38")  # sold
         assert balance.reserved_quantity == Decimal("0")
@@ -746,7 +821,9 @@ async def test_customer_cancel_after_payment_refunds_and_restocks(client, sessio
 
     async with session_factory() as session:
         balance = (
-            await session.execute(select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id))
+            await session.execute(
+                select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id)
+            )
         ).scalar_one()
         assert balance.on_hand_quantity == Decimal("40")  # returned to stock
 
@@ -756,7 +833,9 @@ async def test_customer_cancel_after_payment_refunds_and_restocks(client, sessio
 
     # A REFUND external reference now exists for the back office to audit.
     reviewer_id = await make_user_with_role(session_factory, "BACK_OFFICE_REVIEWER", email="reviewer-c2@example.com")
-    reviewer_token = await token_for(reviewer_id, roles=["BACK_OFFICE_REVIEWER"], permissions=ORDER_BACKOFFICE_PERMISSIONS)
+    reviewer_token = await token_for(
+        reviewer_id, roles=["BACK_OFFICE_REVIEWER"], permissions=ORDER_BACKOFFICE_PERMISSIONS
+    )
     timeline = (
         await client.get(f"/api/v1/back-office/orders/{order['orderId']}/timeline", headers=auth_header(reviewer_token))
     ).json()["data"]
@@ -919,16 +998,16 @@ async def test_seller_reject_releases_stock_and_cannot_touch_another_pharmacys_o
 
     async with session_factory() as session:
         balance = (
-            await session.execute(select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_a))
+            await session.execute(
+                select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_a)
+            )
         ).scalar_one()
         assert balance.reserved_quantity == Decimal("0")
         assert balance.available_quantity == Decimal("10")
 
     # The internal comment must not leak to the customer's view.
     customer_view = (
-        await client.get(
-            f"/api/v1/orders/{order['orderId']}/seller-orders/{seller_order['id']}", headers=headers
-        )
+        await client.get(f"/api/v1/orders/{order['orderId']}/seller-orders/{seller_order['id']}", headers=headers)
     ).json()["data"]
     assert "Batch failed final quality inspection." not in str(customer_view)
 
@@ -1065,7 +1144,9 @@ async def test_scheduled_tasks_expire_unpaid_orders_and_release_stock(client, se
         assert row.commercial_status == "EXPIRED"
         assert row.inventory_status == "RELEASED"
         balance = (
-            await session.execute(select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id))
+            await session.execute(
+                select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id)
+            )
         ).scalar_one()
         assert balance.reserved_quantity == Decimal("0")
         assert balance.available_quantity == Decimal("25")
@@ -1073,9 +1154,9 @@ async def test_scheduled_tasks_expire_unpaid_orders_and_release_stock(client, se
     detail = (await client.get(f"/api/v1/orders/{order['orderId']}", headers=headers)).json()["data"]
     assert detail["status"] == "CANCELLED"
 
-    actions = (
-        await client.get(f"/api/v1/orders/{order['orderId']}/required-actions", headers=headers)
-    ).json()["data"]["requiredActions"]
+    actions = (await client.get(f"/api/v1/orders/{order['orderId']}/required-actions", headers=headers)).json()["data"][
+        "requiredActions"
+    ]
     assert [a["status"] for a in actions] == ["CANCELLED"]
 
     # Idempotent: a second tick finds nothing left to do.
@@ -1296,9 +1377,9 @@ async def test_prescription_order_runs_the_full_attach_accept_claim_dispense_flo
     assert seller_order["prescriptionStatus"] == "PENDING_REVIEW"
     assert seller_order["inventoryStatus"] == "RESERVED"
 
-    actions = (
-        await client.get(f"/api/v1/orders/{order['orderId']}/required-actions", headers=headers)
-    ).json()["data"]["requiredActions"]
+    actions = (await client.get(f"/api/v1/orders/{order['orderId']}/required-actions", headers=headers)).json()["data"][
+        "requiredActions"
+    ]
     assert [a["actionType"] for a in actions] == ["SELLER_RESPONSE_REQUIRED"]
     assert actions[0]["audience"] == "PHARMACIST"
     assert actions[0]["actionPayload"]["prescriptionNumbers"] == [placed["prescription_number"]]
@@ -1330,16 +1411,14 @@ async def test_prescription_order_runs_the_full_attach_accept_claim_dispense_flo
     assert accepted["prescriptionStatus"] == "APPROVED"
 
     # Acceptance closes the pharmacist's action and opens the customer's.
-    actions = (
-        await client.get(f"/api/v1/orders/{order['orderId']}/required-actions", headers=headers)
-    ).json()["data"]["requiredActions"]
+    actions = (await client.get(f"/api/v1/orders/{order['orderId']}/required-actions", headers=headers)).json()["data"][
+        "requiredActions"
+    ]
     by_type = {a["actionType"]: a for a in actions}
     assert by_type["SELLER_RESPONSE_REQUIRED"]["status"] == "RESOLVED"
     assert by_type["PAYMENT_REQUIRED"]["status"] == "OPEN"
 
-    await _pay_for(
-        client, headers, session_factory, order, seller_order, amount="80.00", email="rxadmin1@example.com"
-    )
+    await _pay_for(client, headers, session_factory, order, seller_order, amount="80.00", email="rxadmin1@example.com")
 
     from sqlalchemy import select
 
@@ -1458,9 +1537,7 @@ async def test_attach_prescription_rejects_quantity_over_what_is_authorised(clie
     )
 
     checkout = (
-        await client.post(
-            "/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="5"), headers=headers
-        )
+        await client.post("/api/v1/order-checkouts", json=_checkout_request(listing_id, quantity="5"), headers=headers)
     ).json()["data"]
     resp = await client.post(
         f"/api/v1/order-checkouts/{checkout['id']}/items/{checkout['items'][0]['id']}/prescription",
@@ -1750,3 +1827,210 @@ async def test_accept_is_not_available_for_an_otc_order(client, session_factory)
     assert resp.status_code == 409
     assert resp.json()["error"]["code"] == "SELLER_ORDER_ACTION_NOT_ALLOWED"
     assert resp.json()["error"]["details"]["allowedFrom"] == ["AWAITING_SELLER"]
+
+
+# --- Outbox delivery (P1-3) ---------------------------------------------------
+#
+# `_deliver` was `return None` until 2026-08-01: rows were marked PROCESSED and
+# no customer was ever notified. These assert the notification actually reaches
+# the mock adapter, so a regression to a silent dispatcher fails the suite.
+
+
+async def test_outbox_delivers_order_placed_notification_to_the_customer(client, session_factory):
+    from app.core.notifications import get_email_adapter
+    from app.modules.orders.application.outbox_dispatcher import dispatch_once
+
+    customer_id, headers = await _customer_headers(session_factory, email="notify-placed@example.com")
+    _, _, listing_id = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="30.00"
+    )
+    order = await _place_order(client, headers, listing_id, quantity="2")
+
+    sent_before = len(get_email_adapter().sent)
+    processed = await dispatch_once()
+    assert processed > 0
+
+    delivered = get_email_adapter().sent[sent_before:]
+    placed = [m for m in delivered if m.template_code == "ORDER_PLACED"]
+    assert placed, f"no ORDER_PLACED email delivered; got {[m.template_code for m in delivered]}"
+    assert placed[0].destination == "notify-placed@example.com"
+    assert placed[0].parameters["orderNumber"] == order["orderNumber"]
+
+
+async def test_outbox_resolves_the_customer_from_a_seller_order_only_payload(client, session_factory):
+    """`SellerOrderConfirmed` carries no `orderId`/`customerUserId` — the
+    dispatcher has to walk seller_order -> order -> customer to address it.
+    """
+    from app.core.notifications import get_email_adapter
+    from app.modules.orders.application.outbox_dispatcher import dispatch_once
+
+    customer_id, headers = await _customer_headers(session_factory, email="notify-confirmed@example.com")
+    _, _, listing_id = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="30.00"
+    )
+    order = await _place_order(client, headers, listing_id, quantity="2")
+    seller_order = order["sellerOrders"][0]
+
+    await _pay_for(
+        client,
+        headers,
+        session_factory,
+        order,
+        seller_order,
+        amount="60.00",
+        email="notify-confirmed-admin@example.com",
+    )
+
+    sent_before = len(get_email_adapter().sent)
+    await dispatch_once()
+
+    delivered = get_email_adapter().sent[sent_before:]
+    confirmed = [m for m in delivered if m.template_code == "ORDER_CONFIRMED"]
+    assert confirmed, f"no ORDER_CONFIRMED email delivered; got {[m.template_code for m in delivered]}"
+    assert confirmed[0].destination == "notify-confirmed@example.com"
+
+
+async def test_outbox_stays_silent_for_audit_only_events(client, session_factory):
+    """`OrderCheckoutCreated` has no customer-facing template — it must be
+    processed successfully without sending anything.
+    """
+    from app.core.notifications import get_email_adapter
+    from app.modules.orders.application.outbox_dispatcher import dispatch_once
+
+    customer_id, headers = await _customer_headers(session_factory, email="notify-silent@example.com")
+    _, _, listing_id = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="30.00"
+    )
+    create_resp = await client.post("/api/v1/order-checkouts", json=_checkout_request(listing_id), headers=headers)
+    assert create_resp.status_code == 200, create_resp.text
+
+    sent_before = len(get_email_adapter().sent)
+    await dispatch_once()
+
+    delivered = [m for m in get_email_adapter().sent[sent_before:] if m.destination == "notify-silent@example.com"]
+    assert delivered == []
+
+
+# --- ALL_OR_NOTHING checkout mode -------------------------------------------
+
+
+async def _reserved_quantity(session_factory, listing_id) -> Decimal:
+    from app.modules.pharmacies.domain.models import PharmacyInventoryBalance
+
+    async with session_factory() as session:
+        balance = await session.get(PharmacyInventoryBalance, listing_id)
+        return Decimal(str(balance.reserved_quantity))
+
+
+async def test_all_or_nothing_checkout_places_every_seller_order(client, session_factory):
+    customer_id, headers = await _customer_headers(session_factory, email="aon1@example.com")
+    _, branch_a, listing_a = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="20.00"
+    )
+    _, branch_b, listing_b = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="30.00"
+    )
+
+    body = {
+        "countryCode": "MZ",
+        "currency": "MZN",
+        "checkoutMode": "ALL_OR_NOTHING",
+        "items": [
+            {"listingId": str(listing_a), "quantity": "1", "fulfilmentMode": "COLLECTION"},
+            {"listingId": str(listing_b), "quantity": "2", "fulfilmentMode": "COLLECTION"},
+        ],
+    }
+    create_resp = await client.post("/api/v1/order-checkouts", json=body, headers=headers)
+    assert create_resp.status_code == 200, create_resp.text
+    checkout = create_resp.json()["data"]
+    assert checkout["checkoutMode"] == "ALL_OR_NOTHING"
+
+    submit_resp = await client.post(f"/api/v1/order-checkouts/{checkout['id']}/submit", headers=headers)
+    assert submit_resp.status_code == 200, submit_resp.text
+    order = submit_resp.json()["data"]
+    assert {so["branchId"] for so in order["sellerOrders"]} == {str(branch_a), str(branch_b)}
+    assert {so["commercialStatus"] for so in order["sellerOrders"]} == {"AWAITING_PAYMENT"}
+
+
+async def test_all_or_nothing_places_nothing_when_one_seller_cannot_be_stocked(client, session_factory):
+    """The mode's whole point: BEST_EFFORT would place branch A and record
+    branch B as REJECTED. ALL_OR_NOTHING must place neither, and must not
+    leave A's stock reserved for an order that does not exist.
+    """
+    customer_id, headers = await _customer_headers(session_factory, email="aon2@example.com")
+    _, _, listing_a = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="20.00", stock_on_hand="100"
+    )
+    _, _, listing_b = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, unit_price="30.00", stock_on_hand="1"
+    )
+
+    body = {
+        "countryCode": "MZ",
+        "currency": "MZN",
+        "checkoutMode": "ALL_OR_NOTHING",
+        "items": [
+            {"listingId": str(listing_a), "quantity": "2", "fulfilmentMode": "COLLECTION"},
+            {"listingId": str(listing_b), "quantity": "5", "fulfilmentMode": "COLLECTION"},
+        ],
+    }
+    create_resp = await client.post("/api/v1/order-checkouts", json=body, headers=headers)
+    assert create_resp.status_code == 200, create_resp.text
+    checkout = create_resp.json()["data"]
+
+    submit_resp = await client.post(f"/api/v1/order-checkouts/{checkout['id']}/submit", headers=headers)
+    assert submit_resp.status_code == 409, submit_resp.text
+    assert submit_resp.json()["error"]["code"] == "ORDER_CHECKOUT_ALL_OR_NOTHING_UNAVAILABLE"
+
+    # No order at all, and the healthy branch's stock is back on the shelf —
+    # `get_db` commits on an expected `AppError`, so the release has to be
+    # explicit rather than relying on a rollback.
+    orders = await client.get("/api/v1/orders/me", headers=headers)
+    assert orders.json()["data"]["meta"]["total"] == 0
+    assert await _reserved_quantity(session_factory, listing_a) == Decimal("0")
+    assert await _reserved_quantity(session_factory, listing_b) == Decimal("0")
+
+    # The checkout survives, so the customer can adjust and retry.
+    fetched = await client.get(f"/api/v1/order-checkouts/{checkout['id']}", headers=headers)
+    assert fetched.status_code == 200, fetched.text
+    assert fetched.json()["data"]["status"] in {"READY", "ACTION_REQUIRED"}
+
+
+async def test_all_or_nothing_refuses_to_place_while_any_line_is_unplaceable(client, session_factory):
+    """A prescription-required line with nothing attached is silently dropped
+    under BEST_EFFORT. Dropping it here would hand the customer a partial
+    basket, which is exactly what the mode forbids."""
+    customer_id, headers = await _customer_headers(session_factory, email="aon3@example.com")
+    _, _, listing_otc = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id)
+    _, _, listing_pom = await _bootstrap_pharmacy_with_listing(
+        session_factory, owner_user_id=customer_id, prescription_classification="PRESCRIPTION_ONLY"
+    )
+
+    body = {
+        "countryCode": "MZ",
+        "currency": "MZN",
+        "checkoutMode": "ALL_OR_NOTHING",
+        "items": [
+            {"listingId": str(listing_otc), "quantity": "1", "fulfilmentMode": "COLLECTION"},
+            {"listingId": str(listing_pom), "quantity": "1", "fulfilmentMode": "COLLECTION"},
+        ],
+    }
+    create_resp = await client.post("/api/v1/order-checkouts", json=body, headers=headers)
+    assert create_resp.status_code == 200, create_resp.text
+    checkout = create_resp.json()["data"]
+    assert checkout["status"] == "ACTION_REQUIRED"
+
+    submit_resp = await client.post(f"/api/v1/order-checkouts/{checkout['id']}/submit", headers=headers)
+    assert submit_resp.status_code == 409, submit_resp.text
+    assert submit_resp.json()["error"]["code"] == "ORDER_CHECKOUT_ALL_OR_NOTHING_UNAVAILABLE"
+    assert await _reserved_quantity(session_factory, listing_otc) == Decimal("0")
+
+
+async def test_unknown_checkout_mode_is_still_rejected(client, session_factory):
+    customer_id, headers = await _customer_headers(session_factory, email="aon4@example.com")
+    _, _, listing_id = await _bootstrap_pharmacy_with_listing(session_factory, owner_user_id=customer_id)
+
+    body = _checkout_request(listing_id) | {"checkoutMode": "SOMETHING_ELSE"}
+    resp = await client.post("/api/v1/order-checkouts", json=body, headers=headers)
+    assert resp.status_code == 422, resp.text
+    assert resp.json()["error"]["code"] == "ORDER_CHECKOUT_MODE_NOT_SUPPORTED"

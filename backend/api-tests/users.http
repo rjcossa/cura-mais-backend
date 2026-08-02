@@ -20,6 +20,7 @@
 
 ### Log in as the account under test
 # @name login
+# Test Case: TC-USER-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -34,6 +35,7 @@ Content-Type: application/json
 
 ### Log in as an admin (for the Back-Office Administration section below)
 # @name adminLogin
+# Test Case: TC-USER-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -52,10 +54,12 @@ Content-Type: application/json
 ###############################################################################
 
 ### Get the current user's profile
+# Test Case: TC-USER-003
 GET {{apiPrefix}}/users/me
 Authorization: Bearer {{accessToken}}
 
 ### Update preferred language / timezone
+# Test Case: TC-USER-004
 PATCH {{apiPrefix}}/users/me
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -66,6 +70,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Request an email address change
+# Test Case: TC-USER-005
 POST {{apiPrefix}}/users/me/email/change-request
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -77,6 +82,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Confirm an email address change
 # Token is printed to the uvicorn console by the mock email adapter — paste it below.
+# Test Case: TC-USER-006
 POST {{apiPrefix}}/users/me/email/confirm
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -86,6 +92,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Request a mobile number change
+# Test Case: TC-USER-007
 POST {{apiPrefix}}/users/me/mobile/change-request
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -97,6 +104,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Confirm a mobile number change with the OTP
 # Code is printed to the uvicorn console by the mock SMS adapter — paste it below.
+# Test Case: TC-USER-008
 POST {{apiPrefix}}/users/me/mobile/confirm
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -107,6 +115,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Deactivate the current user's account
+# Test Case: TC-USER-009
 POST {{apiPrefix}}/users/me/deactivate
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -121,6 +130,7 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### Assign a role to a user
+# Test Case: TC-USER-010
 POST {{apiPrefix}}/admin/users/{{targetUserId}}/roles
 Content-Type: application/json
 Authorization: Bearer {{adminAccessToken}}
@@ -131,18 +141,22 @@ Authorization: Bearer {{adminAccessToken}}
 }
 
 ### Revoke a role from a user
+# Test Case: TC-USER-011
 DELETE {{apiPrefix}}/admin/users/{{targetUserId}}/roles/BACK_OFFICE_REVIEWER
 Authorization: Bearer {{adminAccessToken}}
 
 ### Suspend a user account
 # `reason` is a query parameter, not a JSON body.
+# Test Case: TC-USER-012
 POST {{apiPrefix}}/admin/users/{{targetUserId}}/suspend?reason=Suspicious%20login%20activity%20reported%20by%20user
 Authorization: Bearer {{adminAccessToken}}
 
 ### Reactivate a suspended/locked user account
+# Test Case: TC-USER-013
 POST {{apiPrefix}}/admin/users/{{targetUserId}}/activate
 Authorization: Bearer {{adminAccessToken}}
 
 ### Revoke every active session for a user
+# Test Case: TC-USER-014
 POST {{apiPrefix}}/admin/users/{{targetUserId}}/sessions/revoke-all
 Authorization: Bearer {{adminAccessToken}}

@@ -121,7 +121,9 @@ class ServiceOfferingService:
         )
         return service
 
-    async def update_service(self, service: ProviderService, *, updates: dict, delivery_modes: list[str] | None) -> ProviderService:
+    async def update_service(
+        self, service: ProviderService, *, updates: dict, delivery_modes: list[str] | None
+    ) -> ProviderService:
         for field, value in updates.items():
             if hasattr(service, field):
                 setattr(service, field, value)

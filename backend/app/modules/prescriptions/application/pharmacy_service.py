@@ -123,7 +123,9 @@ class PharmacyReviewService:
         grant = await self._grants.get_by_token_hash(token_hash)
         if grant is None or grant.prescription_id != prescription.id:
             raise PrescriptionError.for_code("PRESCRIPTION_VERIFICATION_TOKEN_INVALID")
-        if grant.pharmacy_id != pharmacy_id or (grant.pharmacy_branch_id and grant.pharmacy_branch_id != pharmacy_branch_id):
+        if grant.pharmacy_id != pharmacy_id or (
+            grant.pharmacy_branch_id and grant.pharmacy_branch_id != pharmacy_branch_id
+        ):
             raise PrescriptionError.for_code("PRESCRIPTION_VERIFICATION_TOKEN_INVALID")
         if grant.status == "REVOKED":
             raise PrescriptionError.for_code("PRESCRIPTION_ACCESS_GRANT_REVOKED")
@@ -148,7 +150,9 @@ class PharmacyReviewService:
             # Computed from base counters, not the generated column — see
             # `dispensing_service._recalculate_fulfilment_status`'s comment.
             available = (
-                float(balance.authorised_quantity) - float(balance.active_claimed_quantity) - float(balance.net_dispensed_quantity)
+                float(balance.authorised_quantity)
+                - float(balance.active_claimed_quantity)
+                - float(balance.net_dispensed_quantity)
                 if balance is not None
                 else float(item.authorised_quantity)
             )
@@ -165,7 +169,11 @@ class PharmacyReviewService:
 
         await self._outbox.enqueue(
             PrescriptionEvent.VERIFIED_BY_PHARMACY,
-            {"prescriptionId": str(prescription.id), "pharmacyId": str(pharmacy_id), "pharmacyBranchId": str(pharmacy_branch_id)},
+            {
+                "prescriptionId": str(prescription.id),
+                "pharmacyId": str(pharmacy_id),
+                "pharmacyBranchId": str(pharmacy_branch_id),
+            },
             aggregate_id=prescription.id,
         )
         return VerificationResult(
@@ -192,7 +200,9 @@ class PharmacyReviewService:
             raise PrescriptionError.for_code("PRESCRIPTION_NOT_FOUND")
         if prescription.clinical_status != "ISSUED":
             raise PrescriptionError.for_code("PRESCRIPTION_STATE_INVALID")
-        if not await self._pharmacy.is_pharmacist_authorised(pharmacist_user_id, pharmacy_id=pharmacy_id, branch_id=pharmacy_branch_id):
+        if not await self._pharmacy.is_pharmacist_authorised(
+            pharmacist_user_id, pharmacy_id=pharmacy_id, branch_id=pharmacy_branch_id
+        ):
             raise PrescriptionError.for_code("PRESCRIPTION_PHARMACIST_NOT_AUTHORISED")
 
         grant = await self._grants.get_by_id(access_grant_id)
@@ -219,7 +229,13 @@ class PharmacyReviewService:
         return review
 
     async def approve_review(
-        self, review_id: uuid.UUID, *, pharmacist_user_id: uuid.UUID, comments: str | None, pharmacist_attestation: bool, now: datetime.datetime
+        self,
+        review_id: uuid.UUID,
+        *,
+        pharmacist_user_id: uuid.UUID,
+        comments: str | None,
+        pharmacist_attestation: bool,
+        now: datetime.datetime,
     ) -> PrescriptionPharmacyReview:
         review = await self._reviews.get_by_id_for_update(review_id)
         if review is None:
@@ -227,7 +243,9 @@ class PharmacyReviewService:
         if review.status not in {"PENDING", "IN_REVIEW"}:
             raise PrescriptionError.for_code("PRESCRIPTION_PHARMACY_REVIEW_STATE_INVALID")
         if not pharmacist_attestation or not review.patient_identity_confirmed or not review.signature_confirmed:
-            raise PrescriptionError.for_code("PRESCRIPTION_PHARMACY_REVIEW_STATE_INVALID", "Attestation and confirmations are required.")
+            raise PrescriptionError.for_code(
+                "PRESCRIPTION_PHARMACY_REVIEW_STATE_INVALID", "Attestation and confirmations are required."
+            )
 
         review.status = "APPROVED"
         review.comments = comments
@@ -241,7 +259,13 @@ class PharmacyReviewService:
         return review
 
     async def reject_review(
-        self, review_id: uuid.UUID, *, pharmacist_user_id: uuid.UUID, reason_code: str, comments: str | None, now: datetime.datetime
+        self,
+        review_id: uuid.UUID,
+        *,
+        pharmacist_user_id: uuid.UUID,
+        reason_code: str,
+        comments: str | None,
+        now: datetime.datetime,
     ) -> PrescriptionPharmacyReview:
         review = await self._reviews.get_by_id_for_update(review_id)
         if review is None:
@@ -305,7 +329,13 @@ class PharmacyReviewService:
         return case
 
     async def resolve_clarification(
-        self, case_id: uuid.UUID, *, actor_user_id: uuid.UUID, resolution_code: str, resolution_summary: str, now: datetime.datetime
+        self,
+        case_id: uuid.UUID,
+        *,
+        actor_user_id: uuid.UUID,
+        resolution_code: str,
+        resolution_summary: str,
+        now: datetime.datetime,
     ) -> PrescriptionClarificationCase:
         case = await self._clarifications.get_by_id_for_update(case_id)
         if case is None:
@@ -352,7 +382,11 @@ class PharmacyReviewService:
         proposed = await self._catalogue.get_medication(proposed_medication_catalogue_item_id)
         if proposed is None:
             raise PrescriptionError.for_code("PRESCRIPTION_MEDICATION_NOT_FOUND")
-        if original is None or not original.substitution_group or original.substitution_group != proposed.substitution_group:
+        if (
+            original is None
+            or not original.substitution_group
+            or original.substitution_group != proposed.substitution_group
+        ):
             raise PrescriptionError.for_code("PRESCRIPTION_SUBSTITUTION_NOT_EQUIVALENT")
 
         request = PrescriptionSubstitutionRequest(
@@ -440,8 +474,14 @@ class PharmacyReviewService:
         request.prescriber_clinical_rationale = clinical_rationale
         request.status = "APPROVED" if decision == "APPROVED" else "REJECTED"
 
-        event = PrescriptionEvent.SUBSTITUTION_APPROVED if decision == "APPROVED" else PrescriptionEvent.SUBSTITUTION_REJECTED
+        event = (
+            PrescriptionEvent.SUBSTITUTION_APPROVED
+            if decision == "APPROVED"
+            else PrescriptionEvent.SUBSTITUTION_REJECTED
+        )
         await self._outbox.enqueue(
-            event, {"prescriptionId": str(request.prescription_id), "substitutionId": str(request.id)}, aggregate_id=request.prescription_id
+            event,
+            {"prescriptionId": str(request.prescription_id), "substitutionId": str(request.id)},
+            aggregate_id=request.prescription_id,
         )
         return request

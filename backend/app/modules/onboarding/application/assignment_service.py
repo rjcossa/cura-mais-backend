@@ -76,9 +76,7 @@ class AssignmentService:
         )
         return assignment
 
-    async def claim(
-        self, application_id: uuid.UUID, *, reviewer_id: uuid.UUID
-    ) -> OnboardingApplicationAssignment:
+    async def claim(self, application_id: uuid.UUID, *, reviewer_id: uuid.UUID) -> OnboardingApplicationAssignment:
         """Uses `SELECT ... FOR UPDATE` (spec 28's example) so two
         reviewers racing to claim the same application can't both
         succeed — the loser's transaction blocks until the winner

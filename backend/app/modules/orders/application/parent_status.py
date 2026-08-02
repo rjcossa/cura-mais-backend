@@ -91,7 +91,11 @@ def derive_parent_status(seller_commercial_statuses: list[str]) -> str:
     has_completed = SellerCommercialStatus.COMPLETED.value in statuses
 
     if has_confirmed_or_beyond and (has_unconfirmed or has_failure):
-        return ParentOrderStatus.PARTIALLY_FULFILLED.value if has_completed else ParentOrderStatus.PARTIALLY_CONFIRMED.value
+        return (
+            ParentOrderStatus.PARTIALLY_FULFILLED.value
+            if has_completed
+            else ParentOrderStatus.PARTIALLY_CONFIRMED.value
+        )
 
     if has_confirmed_or_beyond:
         # No unconfirmed, no failure: everything is CONFIRMED/PROCESSING/

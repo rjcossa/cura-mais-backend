@@ -207,9 +207,7 @@ def _bmi(i: CalculationInputs) -> Decimal:
 
 
 def _bmr_mifflin(i: CalculationInputs) -> Decimal:
-    base = (
-        Decimal("10") * i.weight_kg + Decimal("6.25") * i.height_cm - Decimal("5") * i.age_years
-    )
+    base = Decimal("10") * i.weight_kg + Decimal("6.25") * i.height_cm - Decimal("5") * i.age_years
     return base + (Decimal("5") if i.biological_sex == SEX_MALE else Decimal("-161"))
 
 
@@ -524,11 +522,7 @@ def macro_energy_residual(
     a reviewer needs flagged, and why this is exposed separately rather than
     asserted internally.
     """
-    accounted = (
-        protein_g * _KCAL_PER_G_PROTEIN
-        + carbohydrate_g * _KCAL_PER_G_CARBOHYDRATE
-        + fat_g * _KCAL_PER_G_FAT
-    )
+    accounted = protein_g * _KCAL_PER_G_PROTEIN + carbohydrate_g * _KCAL_PER_G_CARBOHYDRATE + fat_g * _KCAL_PER_G_FAT
     return _quantize(energy_target_kcal - accounted, 2)
 
 

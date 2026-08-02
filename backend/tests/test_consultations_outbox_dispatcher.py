@@ -68,8 +68,14 @@ async def test_medical_record_handoff_creates_artifact_on_sign(client, session_f
 
     async with session_factory() as session:
         rows = (
-            await session.execute(select(EventOutbox).where(EventOutbox.event_type == "MedicalRecordArtifactRequested"))
-        ).scalars().all()
+            (
+                await session.execute(
+                    select(EventOutbox).where(EventOutbox.event_type == "MedicalRecordArtifactRequested")
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert len(rows) == 1
         assert rows[0].status == "PROCESSED"
         assert rows[0].payload["consultationId"] == str(consultation_id)

@@ -27,6 +27,7 @@
 
 ### Log in as the patient
 # @name patientLogin
+# Test Case: TC-SCR-EVAL-SS-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -41,6 +42,7 @@ Content-Type: application/json
 
 ### Get my own profile (copy the "id" field into @patientId below)
 # @name patientMe
+# Test Case: TC-SCR-EVAL-SS-002
 GET {{apiPrefix}}/users/me
 Authorization: Bearer {{patientToken}}
 
@@ -50,6 +52,7 @@ Authorization: Bearer {{patientToken}}
 
 ### Log in as the provider
 # @name providerLogin
+# Test Case: TC-SCR-EVAL-SS-003
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -64,6 +67,7 @@ Content-Type: application/json
 
 ### Log in as a back-office account (one-time setup below only)
 # @name adminLogin
+# Test Case: TC-SCR-EVAL-SS-004
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -85,6 +89,7 @@ Content-Type: application/json
 
 ### Get my own provider id (as the provider) — copy into @providerId below
 # @name providerMe
+# Test Case: TC-SCR-EVAL-SS-005
 GET {{apiPrefix}}/providers/me
 Authorization: Bearer {{providerToken}}
 
@@ -94,6 +99,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Register the definition
 # @name registerDefinition
+# Test Case: TC-SCR-EVAL-SS-006
 POST {{apiPrefix}}/back-office/screening-evaluations/definitions
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -129,6 +135,7 @@ Authorization: Bearer {{adminToken}}
 
 ### Simulate the emergency response submission
 # @name simulate
+# Test Case: TC-SCR-EVAL-SS-007
 POST {{apiPrefix}}/back-office/screening-evaluations/simulate-response-submitted
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -152,15 +159,18 @@ Authorization: Bearer {{adminToken}}
 ###############################################################################
 
 ### Get my screening result
+# Test Case: TC-SCR-EVAL-SS-008
 GET {{apiPrefix}}/screenings/results/{{evaluationId}}
 Authorization: Bearer {{patientToken}}
 
 ### Get my screening result by response snapshot id
+# Test Case: TC-SCR-EVAL-SS-009
 GET {{apiPrefix}}/screenings/results/by-snapshot/66666666-6666-6666-6666-666666666666
 Authorization: Bearer {{patientToken}}
 
 ### Acknowledge the emergency guidance
 # @name acknowledge
+# Test Case: TC-SCR-EVAL-SS-010
 POST {{apiPrefix}}/screenings/results/{{evaluationId}}/emergency-acknowledgements
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -172,6 +182,7 @@ Authorization: Bearer {{patientToken}}
 }
 
 ### Acknowledging a second time is rejected (already recorded)
+# Test Case: TC-SCR-EVAL-SS-011
 POST {{apiPrefix}}/screenings/results/{{evaluationId}}/emergency-acknowledgements
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -187,6 +198,7 @@ Authorization: Bearer {{patientToken}}
 
 ### My screening review queue
 # @name reviewQueue
+# Test Case: TC-SCR-EVAL-SS-012
 GET {{apiPrefix}}/providers/me/screening-reviews?status=PENDING&page=0&size=20
 Authorization: Bearer {{providerToken}}
 
@@ -196,11 +208,13 @@ Authorization: Bearer {{providerToken}}
 
 ### Review detail (scores, rule matches, flags, automated outcome,
 ### minimised patient summary)
+# Test Case: TC-SCR-EVAL-SS-013
 GET {{apiPrefix}}/providers/me/screening-reviews/{{reviewId}}
 Authorization: Bearer {{providerToken}}
 
 ### Start the review
 # @name startReview
+# Test Case: TC-SCR-EVAL-SS-014
 POST {{apiPrefix}}/providers/me/screening-reviews/{{reviewId}}/start
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -212,6 +226,7 @@ Authorization: Bearer {{providerToken}}
 @reviewVersion = {{startReview.response.body.$.data.version}}
 
 ### Complete the review — accept the automated outcome
+# Test Case: TC-SCR-EVAL-SS-015
 POST {{apiPrefix}}/providers/me/screening-reviews/{{reviewId}}/complete
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -226,6 +241,7 @@ Authorization: Bearer {{providerToken}}
 ### (only DOCTOR / BACK_OFFICE_APPROVER / PLATFORM_ADMIN hold this by
 ### default) and mandatory comments — this example will 403 for a
 ### NUTRITIONIST or an account without that elevated permission.
+# Test Case: TC-SCR-EVAL-SS-016
 POST {{apiPrefix}}/providers/me/screening-reviews/{{reviewId}}/complete
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -240,6 +256,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Request more information instead of completing (triggers a follow-up
 ### assignment through the Agent 2 stand-in)
+# Test Case: TC-SCR-EVAL-SS-017
 POST {{apiPrefix}}/providers/me/screening-reviews/{{reviewId}}/request-information
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -255,4 +272,5 @@ Authorization: Bearer {{providerToken}}
 ###############################################################################
 
 ### Approved patient guidance message catalog
+# Test Case: TC-SCR-EVAL-SS-018
 GET {{apiPrefix}}/screenings/reference/guidance-messages

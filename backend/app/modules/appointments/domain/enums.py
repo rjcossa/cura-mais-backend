@@ -1,5 +1,5 @@
 """Enum value sets for the Appointments module (spec sections 4-5, 15,
-28). Plain `str, Enum` classes, same convention as every other module's
+28). Plain `StrEnum` classes, same convention as every other module's
 `domain/enums.py` — values are transcribed directly from the spec's CHECK
 constraints (section 28) so the Python-side and database-side
 vocabularies never drift apart.
@@ -12,10 +12,10 @@ same boundary discipline Providers/Onboarding already keep.
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class DeliveryMode(str, Enum):
+class DeliveryMode(StrEnum):
     """Spec section 1 / 28.1 `delivery_mode` check."""
 
     VIDEO = "VIDEO"
@@ -31,7 +31,7 @@ VIRTUAL_DELIVERY_MODES: frozenset[str] = frozenset(
 )
 
 
-class AvailabilityRuleStatus(str, Enum):
+class AvailabilityRuleStatus(StrEnum):
     """Spec 5.1."""
 
     DRAFT = "DRAFT"
@@ -41,7 +41,7 @@ class AvailabilityRuleStatus(str, Enum):
     ARCHIVED = "ARCHIVED"
 
 
-class AvailabilityExceptionType(str, Enum):
+class AvailabilityExceptionType(StrEnum):
     """Spec 4.2 / 28.2 `exception_type` check."""
 
     UNAVAILABLE = "UNAVAILABLE"
@@ -59,7 +59,7 @@ class AvailabilityExceptionType(str, Enum):
 ADDITIVE_EXCEPTION_TYPES: frozenset[str] = frozenset({AvailabilityExceptionType.AVAILABLE_OVERRIDE.value})
 
 
-class SlotStatus(str, Enum):
+class SlotStatus(StrEnum):
     """Spec 5.2. A slot with capacity > 1 may stay AVAILABLE while some of
     its capacity is booked — see `domain/rules.py::compute_slot_status`.
     """
@@ -74,7 +74,7 @@ class SlotStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class HoldStatus(str, Enum):
+class HoldStatus(StrEnum):
     """Spec 5.3."""
 
     ACTIVE = "ACTIVE"
@@ -84,7 +84,7 @@ class HoldStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class AppointmentStatus(str, Enum):
+class AppointmentStatus(StrEnum):
     """Spec 5.4."""
 
     PENDING_PAYMENT = "PENDING_PAYMENT"
@@ -203,7 +203,7 @@ def is_transition_allowed(current: str, target: str) -> bool:
     return target in APPOINTMENT_STATUS_TRANSITIONS.get(current, frozenset())
 
 
-class PaymentStatus(str, Enum):
+class PaymentStatus(StrEnum):
     """Spec 5.5."""
 
     NOT_REQUIRED = "NOT_REQUIRED"
@@ -217,7 +217,7 @@ class PaymentStatus(str, Enum):
     PAYMENT_ADJUSTMENT_REQUIRED = "PAYMENT_ADJUSTMENT_REQUIRED"
 
 
-class ParticipantType(str, Enum):
+class ParticipantType(StrEnum):
     """Spec 4.6 / 28.6 `participant_type` check."""
 
     PATIENT = "PATIENT"
@@ -228,7 +228,7 @@ class ParticipantType(str, Enum):
     GROUP_ATTENDEE = "GROUP_ATTENDEE"
 
 
-class AttendanceStatus(str, Enum):
+class AttendanceStatus(StrEnum):
     """Spec 5.6."""
 
     EXPECTED = "EXPECTED"
@@ -239,7 +239,7 @@ class AttendanceStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class ReminderStatus(str, Enum):
+class ReminderStatus(StrEnum):
     """Spec 5.7."""
 
     SCHEDULED = "SCHEDULED"
@@ -250,7 +250,7 @@ class ReminderStatus(str, Enum):
     SKIPPED = "SKIPPED"
 
 
-class ReminderChannel(str, Enum):
+class ReminderChannel(StrEnum):
     """Spec 28.10 `channel` check."""
 
     EMAIL = "EMAIL"
@@ -266,7 +266,7 @@ class ReminderChannel(str, Enum):
 DEFAULT_REMINDER_OFFSETS_MINUTES: tuple[int, ...] = (1440, 120, 15)
 
 
-class WaitlistStatus(str, Enum):
+class WaitlistStatus(StrEnum):
     """Spec 28.11 `status` check."""
 
     ACTIVE = "ACTIVE"
@@ -276,7 +276,7 @@ class WaitlistStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class CancellerType(str, Enum):
+class CancellerType(StrEnum):
     """Spec 28.9 `canceller_type` check — also reused for reschedule
     history's `requester_type` (28.8), which has the identical value set.
     """
@@ -287,7 +287,7 @@ class CancellerType(str, Enum):
     SYSTEM = "SYSTEM"
 
 
-class CalendarProvider(str, Enum):
+class CalendarProvider(StrEnum):
     """Spec 28.12 `calendar_provider` check."""
 
     GOOGLE = "GOOGLE"
@@ -296,7 +296,7 @@ class CalendarProvider(str, Enum):
     HOSPITAL_SYSTEM = "HOSPITAL_SYSTEM"
 
 
-class CalendarSyncStatus(str, Enum):
+class CalendarSyncStatus(StrEnum):
     """Spec 28.12 `sync_status` check."""
 
     PENDING = "PENDING"

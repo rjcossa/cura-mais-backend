@@ -27,14 +27,20 @@ async def _published_version(client, headers, session_factory, user_id):
     """
     template_id, version_id = await make_screening_template(session_factory, actor_id=user_id)
     await add_minimal_valid_content(session_factory, version_id)
-    submit = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=headers)
+    submit = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=headers
+    )
     assert submit.status_code == 200, submit.text
 
     _approver_id, approver_headers = await _admin(session_factory)
-    approve = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/approve", json={}, headers=approver_headers)
+    approve = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/approve", json={}, headers=approver_headers
+    )
     assert approve.status_code == 200, approve.text
 
-    publish = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=headers)
+    publish = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=headers
+    )
     assert publish.status_code == 200, publish.text
     return template_id, version_id
 
@@ -43,7 +49,11 @@ async def test_clone_published_version(client, session_factory):
     user_id, headers = await _admin(session_factory)
     template_id, version_id = await _published_version(client, headers, session_factory, user_id)
 
-    r = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/clone", json={"changeSummary": "Add red-flag question."}, headers=headers)
+    r = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/clone",
+        json={"changeSummary": "Add red-flag question."},
+        headers=headers,
+    )
     assert r.status_code == 200, r.text
     clone = r.json()["data"]
     assert clone["versionNumber"] == 2
@@ -86,11 +96,20 @@ async def test_clone_remaps_visibility_rule_target_id(client, session_factory):
     ).json()["data"]["id"]
     await client.post(
         f"/api/v1/screening-definitions/versions/{version_id}/visibility-rules",
-        json={"targetType": "QUESTION", "targetId": q2, "expression": {"operator": "AND", "conditions": [{"sourceQuestionCode": "Q1", "comparison": "EQUALS", "value": True}]}},
+        json={
+            "targetType": "QUESTION",
+            "targetId": q2,
+            "expression": {
+                "operator": "AND",
+                "conditions": [{"sourceQuestionCode": "Q1", "comparison": "EQUALS", "value": True}],
+            },
+        },
         headers=headers,
     )
 
-    clone = (await client.post(f"/api/v1/screening-definitions/versions/{version_id}/clone", json={}, headers=headers)).json()["data"]
+    clone = (
+        await client.post(f"/api/v1/screening-definitions/versions/{version_id}/clone", json={}, headers=headers)
+    ).json()["data"]
     detail = (await client.get(f"/api/v1/screening-definitions/versions/{clone['id']}", headers=headers)).json()["data"]
 
     cloned_q2_id = detail["sections"][0]["questions"][1]["id"]

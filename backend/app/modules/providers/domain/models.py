@@ -131,7 +131,13 @@ class Provider(Base):
             name="providers_experience_check",
         ),
         CheckConstraint("profile_completion_percentage BETWEEN 0 AND 100", name="providers_completion_check"),
-        Index("ux_providers_user_type", "user_id", "provider_type", unique=True, postgresql_where=text("deleted_at IS NULL")),
+        Index(
+            "ux_providers_user_type",
+            "user_id",
+            "provider_type",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         Index("ux_providers_slug", "slug", unique=True, postgresql_where=text("deleted_at IS NULL")),
         Index("ix_providers_status", "verification_status", "profile_status", "publication_status"),
         Index("ix_providers_type", "provider_type"),
@@ -331,7 +337,13 @@ class ProviderSpeciality(Base):
             "years_of_experience IS NULL OR years_of_experience BETWEEN 0 AND 80",
             name="provider_speciality_experience_check",
         ),
-        Index("ux_provider_speciality", "provider_id", "speciality_id", unique=True, postgresql_where=text("deleted_at IS NULL")),
+        Index(
+            "ux_provider_speciality",
+            "provider_id",
+            "speciality_id",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         Index(
             "ux_provider_primary_speciality",
             "provider_id",
@@ -557,7 +569,8 @@ class ProviderAffiliation(Base):
             name="provider_affiliation_type_check",
         ),
         CheckConstraint(
-            "affiliation_source IN ('SELF_DECLARED','INSTITUTION_REGISTERED','BACK_OFFICE_CREATED','ONBOARDING_VERIFIED')",
+            "affiliation_source IN "
+            "('SELF_DECLARED','INSTITUTION_REGISTERED','BACK_OFFICE_CREATED','ONBOARDING_VERIFIED')",
             name="provider_affiliation_source_check",
         ),
         CheckConstraint(

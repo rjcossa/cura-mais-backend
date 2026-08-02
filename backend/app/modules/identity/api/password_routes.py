@@ -34,9 +34,7 @@ async def change_password(
     auth: CurrentAuth,
     service: Annotated[PasswordService, Depends(get_password_service)],
 ):
-    await service.change_password(
-        auth.user, body.current_password, body.new_password, auth.claims.session_id
-    )
+    await service.change_password(auth.user, body.current_password, body.new_password, auth.claims.session_id)
     return success({"passwordChanged": True})
 
 

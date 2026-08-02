@@ -80,7 +80,10 @@ async def start_consultation(
         return cached
 
     consultation = await service.start(
-        consultation_id, provider_id=provider_id, expected_version=body.expected_version, now=datetime.datetime.now(datetime.UTC)
+        consultation_id,
+        provider_id=provider_id,
+        expected_version=body.expected_version,
+        now=datetime.datetime.now(datetime.UTC),
     )
     body_out = success(_to_out(consultation))
     await _remember(db, "consultations.start", idempotency_key, raw_body, body_out)
@@ -135,7 +138,10 @@ async def resume_consultation(
         return cached
 
     consultation = await service.resume(
-        consultation_id, provider_id=provider_id, expected_version=body.expected_version, now=datetime.datetime.now(datetime.UTC)
+        consultation_id,
+        provider_id=provider_id,
+        expected_version=body.expected_version,
+        now=datetime.datetime.now(datetime.UTC),
     )
     body_out = success(_to_out(consultation))
     await _remember(db, "consultations.resume", idempotency_key, raw_body, body_out)

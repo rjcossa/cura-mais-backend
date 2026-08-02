@@ -27,7 +27,11 @@ from app.modules.screening_definitions.application.scoring_service import Scorin
 from app.modules.screening_definitions.application.template_service import TemplateService
 from app.modules.screening_definitions.application.version_service import VersionService
 
-router = APIRouter(prefix="/screening-definitions", tags=["Screening Definitions — Scoring"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screening-definitions",
+    tags=["Screening Definitions — Scoring"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 @router.post("/versions/{version_id}/scoring-dimensions", summary="Create a scoring dimension")
@@ -45,11 +49,18 @@ async def create_scoring_dimension(
     await require_template_write_access(auth, db, template)
 
     dimension = await service.create_dimension(
-        version_id, code=body.code, name=body.name, description=body.description,
-        minimum_score=body.minimum_score, maximum_score=body.maximum_score, aggregation_method=body.aggregation_method,
+        version_id,
+        code=body.code,
+        name=body.name,
+        description=body.description,
+        minimum_score=body.minimum_score,
+        maximum_score=body.maximum_score,
+        aggregation_method=body.aggregation_method,
     )
     await flush_and_refresh(db, dimension)
-    return success(ScoringDimensionOut.model_validate(dimension, from_attributes=True).model_dump(by_alias=True, mode="json"))
+    return success(
+        ScoringDimensionOut.model_validate(dimension, from_attributes=True).model_dump(by_alias=True, mode="json")
+    )
 
 
 @router.post("/scoring-dimensions/{dimension_id}/rules", summary="Add a scoring rule to a dimension")
@@ -67,6 +78,11 @@ async def add_scoring_rule(
     template = await template_service.get_template(version.template_id)
     await require_template_write_access(auth, db, template)
 
-    rule = await service.add_scoring_rule(dimension_id, question_code=body.question_code, answer_matcher=body.answer_matcher.model_dump(), score=body.score)
+    rule = await service.add_scoring_rule(
+        dimension_id,
+        question_code=body.question_code,
+        answer_matcher=body.answer_matcher.model_dump(),
+        score=body.score,
+    )
     await flush_and_refresh(db, rule)
     return success(ScoringRuleOut.model_validate(rule, from_attributes=True).model_dump(by_alias=True, mode="json"))

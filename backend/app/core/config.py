@@ -26,6 +26,7 @@ _PRODUCTION_REQUIRED_SECRETS = (
     "token_hash_pepper",
     "mfa_encryption_key",
     "consultation_content_encryption_key",
+    "nutrition_content_encryption_key",
     "internal_service_token",
 )
 
@@ -48,18 +49,13 @@ class Settings(BaseSettings):
     # --- Database ------------------------------------------------------
     # Async DSN used by the application at runtime, e.g.:
     # postgresql+asyncpg://user:password@localhost:5432/health_platform
-    database_url: str = (
-        "postgresql+asyncpg://health_platform:health_platform_dev"
-        "@localhost:5432/health_platform"
-    )
+    database_url: str = "postgresql+asyncpg://health_platform:health_platform_dev@localhost:5432/health_platform"
     database_echo: bool = False
     database_pool_size: int = 10
     database_max_overflow: int = 10
 
     # --- CORS ------------------------------------------------------------
-    cors_origins: Annotated[list[str], NoDecode] = Field(
-        default_factory=lambda: ["http://localhost:3000"]
-    )
+    cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["http://localhost:3000"])
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -248,6 +244,18 @@ class Settings(BaseSettings):
     order_seller_response_deadline_minutes: int = 1440
     order_scheduled_task_interval_seconds: float = 60.0
     order_scheduled_task_batch_size: int = 100
+
+    # --- Nutrition -----------------------------------------------------------
+    # Fernet key (32 url-safe base64-encoded bytes) encrypting the module's
+    # clinical free-text at rest: engagement closure comments, assessment
+    # interpreted summaries, and goal descriptions. Same shape and
+    # dev-only-default posture as `consultation_content_encryption_key`.
+    #
+    # Added 2026-08-01. Those three columns were named `*_encrypted` but
+    # stored plaintext, because no key was provisioned for this module — a
+    # name that promised protection the data did not have. See
+    # `app/modules/nutrition/infrastructure/crypto.py`.
+    nutrition_content_encryption_key: str = "CHANGE_ME_dev_only_fernet_key_44_chars_______="
 
     @property
     def is_production(self) -> bool:

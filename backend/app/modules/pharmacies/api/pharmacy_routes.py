@@ -26,7 +26,6 @@ from app.modules.pharmacies.api.deps import (
 )
 from app.modules.pharmacies.application.branch_service import BranchService
 from app.modules.pharmacies.application.pharmacy_profile_service import PharmacyProfileService
-from app.modules.pharmacies.application.staff_service import StaffService
 from app.modules.pharmacies.application.schemas import (
     BranchOut,
     CreateBranchRequest,
@@ -37,6 +36,7 @@ from app.modules.pharmacies.application.schemas import (
     UpdateBranchRequest,
     UpdatePharmacyProfileRequest,
 )
+from app.modules.pharmacies.application.staff_service import StaffService
 from app.modules.pharmacies.domain.exceptions import PharmacyError
 
 router = APIRouter(prefix="/pharmacies", tags=["Pharmacies — Self-Service"], responses={401: {"model": ErrorEnvelope}})
@@ -136,7 +136,9 @@ async def update_branch(
 ):
     require_permission(auth, PermissionCode.PHARMACY_BRANCH_MANAGE_SELF.value)
     branch = await get_branch_scoped(branch_id, pharmacy_id, db)
-    branch = await service.update_branch(branch, updates=body.model_dump(exclude={"version"}, exclude_unset=True), expected_version=body.version)
+    branch = await service.update_branch(
+        branch, updates=body.model_dump(exclude={"version"}, exclude_unset=True), expected_version=body.version
+    )
     await flush_and_refresh(db, branch)
     return success(_branch_out(branch))
 
@@ -153,7 +155,10 @@ async def set_operating_hours(
     require_permission(auth, PermissionCode.PHARMACY_BRANCH_MANAGE_SELF.value)
     branch = await get_branch_scoped(branch_id, pharmacy_id, db)
     branch = await service.set_operating_hours(
-        branch, timezone=body.timezone, weekly_hours=[h.model_dump(by_alias=True) for h in body.weekly_hours], exceptions=body.exceptions
+        branch,
+        timezone=body.timezone,
+        weekly_hours=[h.model_dump(by_alias=True) for h in body.weekly_hours],
+        exceptions=body.exceptions,
     )
     await flush_and_refresh(db, branch)
     return success(_branch_out(branch))
@@ -197,7 +202,9 @@ async def temporarily_close_branch(
 
 
 @router.get("/me/staff", summary="List staff assignments")
-async def list_staff(auth: CurrentAuth, pharmacy_id: CurrentPharmacyId, service: Annotated[StaffService, Depends(get_staff_service)]):
+async def list_staff(
+    auth: CurrentAuth, pharmacy_id: CurrentPharmacyId, service: Annotated[StaffService, Depends(get_staff_service)]
+):
     require_permission(auth, PermissionCode.PHARMACY_STAFF_READ_SELF.value)
     assignments = await service.list_for_pharmacy(pharmacy_id)
     return success([_staff_out(a) for a in assignments])
@@ -240,5 +247,7 @@ async def revoke_staff(
     assignment = await service.get_assignment(assignment_id)
     if assignment.pharmacy_id != pharmacy_id:
         raise PharmacyError.for_code("PHARMACY_STAFF_NOT_FOUND")
-    await service.revoke_assignment(assignment, ended_by=auth.user.id, reason=None, now=datetime.datetime.now(datetime.UTC))
+    await service.revoke_assignment(
+        assignment, ended_by=auth.user.id, reason=None, now=datetime.datetime.now(datetime.UTC)
+    )
     await db.flush()

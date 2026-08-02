@@ -62,7 +62,13 @@ async def list_queue(
 ):
     _require(auth, PermissionCode.SCREENING_REVIEW_QUEUE_READ_SELF.value)
     rows, total = await service.list_queue(
-        provider_id, status=status, priority=priority, appointment_id=appointment_id, due_before=due_before, page=page, size=size
+        provider_id,
+        status=status,
+        priority=priority,
+        appointment_id=appointment_id,
+        due_before=due_before,
+        page=page,
+        size=size,
     )
     items = []
     for r in rows:
@@ -82,9 +88,7 @@ async def list_queue(
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
-async def _build_detail(
-    review, evaluation, query_service: ScreeningQueryService
-) -> ProviderReviewDetailOut:
+async def _build_detail(review, evaluation, query_service: ScreeningQueryService) -> ProviderReviewDetailOut:
     _, scores, rule_matches, flags, _ = await query_service.get_evaluation_detail(evaluation.id)
 
     return ProviderReviewDetailOut(
@@ -103,19 +107,49 @@ async def _build_detail(
         patient_message_code=review.patient_message_code,
         appointment_id=evaluation.appointment_id,
         patient_summary={"patientId": str(evaluation.patient_id)},
-        scores=[ScoreResultOut(**{
-            "dimension_code": s.dimension_code, "raw_score": s.raw_score, "normalised_score": s.normalised_score,
-            "minimum_score": s.minimum_score, "maximum_score": s.maximum_score, "contribution_details": s.contribution_details,
-            "calculation_version": s.calculation_version,
-        }) for s in scores],
-        rule_matches=[RuleMatchOut(**{
-            "rule_code": m.rule_code, "rule_category": m.rule_category, "evaluation_order": m.evaluation_order,
-            "matched": m.matched, "matched_conditions": m.matched_conditions, "applied_actions": m.applied_actions,
-        }) for m in rule_matches],
-        flags=[FlagOut(**{
-            "id": f.id, "flag_code": f.flag_code, "severity": f.severity, "status": f.status, "source_rule_code": f.source_rule_code,
-        }) for f in flags],
-        automated_outcome={"priority": evaluation.overall_priority, "bookingEligibility": evaluation.booking_eligibility},
+        scores=[
+            ScoreResultOut(
+                **{
+                    "dimension_code": s.dimension_code,
+                    "raw_score": s.raw_score,
+                    "normalised_score": s.normalised_score,
+                    "minimum_score": s.minimum_score,
+                    "maximum_score": s.maximum_score,
+                    "contribution_details": s.contribution_details,
+                    "calculation_version": s.calculation_version,
+                }
+            )
+            for s in scores
+        ],
+        rule_matches=[
+            RuleMatchOut(
+                **{
+                    "rule_code": m.rule_code,
+                    "rule_category": m.rule_category,
+                    "evaluation_order": m.evaluation_order,
+                    "matched": m.matched,
+                    "matched_conditions": m.matched_conditions,
+                    "applied_actions": m.applied_actions,
+                }
+            )
+            for m in rule_matches
+        ],
+        flags=[
+            FlagOut(
+                **{
+                    "id": f.id,
+                    "flag_code": f.flag_code,
+                    "severity": f.severity,
+                    "status": f.status,
+                    "source_rule_code": f.source_rule_code,
+                }
+            )
+            for f in flags
+        ],
+        automated_outcome={
+            "priority": evaluation.overall_priority,
+            "bookingEligibility": evaluation.booking_eligibility,
+        },
         version=review.version,
     )
 
@@ -204,4 +238,6 @@ async def request_more_information(
         expected_version=body.version,
     )
     await flush_and_refresh(db, review)
-    return success({"id": str(review.id), "status": review.status, "decision": review.decision, "version": review.version})
+    return success(
+        {"id": str(review.id), "status": review.status, "decision": review.decision, "version": review.version}
+    )

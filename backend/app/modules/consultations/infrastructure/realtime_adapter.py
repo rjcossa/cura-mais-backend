@@ -123,7 +123,9 @@ class MockRealtimeAdapter:
             external_session_id = f"mock-room-{uuid.uuid4().hex[:16]}"
             self._sessions_by_reference[idempotency_reference] = external_session_id
             self._sessions[external_session_id] = "READY"
-        return SessionCreateResult(external_session_id=external_session_id, region_code="af-south-mock", recording_capable=True)
+        return SessionCreateResult(
+            external_session_id=external_session_id, region_code="af-south-mock", recording_capable=True
+        )
 
     async def end_session(self, external_session_id: str, *, reason: str) -> None:
         if external_session_id in self._sessions:

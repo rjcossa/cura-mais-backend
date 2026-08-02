@@ -30,7 +30,9 @@ async def _deliver(row: EventOutbox, session: AsyncSession) -> None:
 def _get_dispatcher() -> OutboxDispatcher:
     global _dispatcher
     if _dispatcher is None:
-        _dispatcher = OutboxDispatcher(name="screening_definitions", session_factory=get_session_factory(), model=EventOutbox, deliver=_deliver)
+        _dispatcher = OutboxDispatcher(
+            name="screening_definitions", session_factory=get_session_factory(), model=EventOutbox, deliver=_deliver
+        )
     return _dispatcher
 
 

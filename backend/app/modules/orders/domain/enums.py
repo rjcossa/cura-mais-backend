@@ -11,21 +11,21 @@ today's services only ever write a small subset of these values.
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class CheckoutSourceType(str, Enum):
+class CheckoutSourceType(StrEnum):
     MARKETPLACE_CART = "MARKETPLACE_CART"
     DIRECT = "DIRECT"
     REORDER = "REORDER"
 
 
-class CheckoutMode(str, Enum):
+class CheckoutMode(StrEnum):
     BEST_EFFORT = "BEST_EFFORT"
     ALL_OR_NOTHING = "ALL_OR_NOTHING"
 
 
-class CheckoutStatus(str, Enum):
+class CheckoutStatus(StrEnum):
     CREATED = "CREATED"
     VALIDATING = "VALIDATING"
     ACTION_REQUIRED = "ACTION_REQUIRED"
@@ -38,7 +38,7 @@ class CheckoutStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class CheckoutItemStatus(str, Enum):
+class CheckoutItemStatus(StrEnum):
     PENDING = "PENDING"
     VALID = "VALID"
     ACTION_REQUIRED = "ACTION_REQUIRED"
@@ -47,16 +47,16 @@ class CheckoutItemStatus(str, Enum):
     CONVERTED = "CONVERTED"
 
 
-class FulfilmentMode(str, Enum):
+class FulfilmentMode(StrEnum):
     COLLECTION = "COLLECTION"
     DELIVERY = "DELIVERY"
 
 
-class SellerType(str, Enum):
+class SellerType(StrEnum):
     PHARMACY_BRANCH = "PHARMACY_BRANCH"
 
 
-class ParentOrderStatus(str, Enum):
+class ParentOrderStatus(StrEnum):
     CREATED = "CREATED"
     ACTION_REQUIRED = "ACTION_REQUIRED"
     PARTIALLY_CONFIRMED = "PARTIALLY_CONFIRMED"
@@ -70,7 +70,7 @@ class ParentOrderStatus(str, Enum):
     ON_HOLD = "ON_HOLD"
 
 
-class SellerCommercialStatus(str, Enum):
+class SellerCommercialStatus(StrEnum):
     CREATED = "CREATED"
     VALIDATING = "VALIDATING"
     AWAITING_PRESCRIPTION = "AWAITING_PRESCRIPTION"
@@ -99,7 +99,7 @@ TERMINAL_SELLER_COMMERCIAL_STATUSES = frozenset(
 )
 
 
-class ValidationStatus(str, Enum):
+class ValidationStatus(StrEnum):
     NOT_STARTED = "NOT_STARTED"
     IN_PROGRESS = "IN_PROGRESS"
     PASSED = "PASSED"
@@ -108,7 +108,7 @@ class ValidationStatus(str, Enum):
     EXPIRED = "EXPIRED"
 
 
-class InventoryStatus(str, Enum):
+class InventoryStatus(StrEnum):
     NOT_REQUESTED = "NOT_REQUESTED"
     PENDING = "PENDING"
     RESERVED = "RESERVED"
@@ -123,7 +123,7 @@ class InventoryStatus(str, Enum):
     INVALIDATED = "INVALIDATED"
 
 
-class PrescriptionStatus(str, Enum):
+class PrescriptionStatus(StrEnum):
     NOT_REQUIRED = "NOT_REQUIRED"
     REQUIRED = "REQUIRED"
     NOT_PROVIDED = "NOT_PROVIDED"
@@ -142,7 +142,7 @@ class PrescriptionStatus(str, Enum):
     RELEASED = "RELEASED"
 
 
-class PrescriptionAllocationStatus(str, Enum):
+class PrescriptionAllocationStatus(StrEnum):
     """Per-item allocation lifecycle (spec 19.12) — the *line*-level view of
     the seller order's aggregate `PrescriptionStatus`.
 
@@ -166,12 +166,10 @@ class PrescriptionAllocationStatus(str, Enum):
 # Allocations still holding a live reservation against a prescription's
 # balance in the Prescriptions module — the set cancellation, rejection, and
 # expiry all have to release rather than abandon.
-ACTIVE_PRESCRIPTION_ALLOCATION_STATUSES = frozenset(
-    {PrescriptionAllocationStatus.CLAIMED.value}
-)
+ACTIVE_PRESCRIPTION_ALLOCATION_STATUSES = frozenset({PrescriptionAllocationStatus.CLAIMED.value})
 
 
-class PaymentStatus(str, Enum):
+class PaymentStatus(StrEnum):
     NOT_REQUIRED = "NOT_REQUIRED"
     NOT_REQUESTED = "NOT_REQUESTED"
     PENDING = "PENDING"
@@ -188,7 +186,7 @@ class PaymentStatus(str, Enum):
     RECONCILIATION_REQUIRED = "RECONCILIATION_REQUIRED"
 
 
-class FulfilmentStatus(str, Enum):
+class FulfilmentStatus(StrEnum):
     NOT_STARTED = "NOT_STARTED"
     PENDING = "PENDING"
     PICKING = "PICKING"
@@ -209,7 +207,7 @@ class FulfilmentStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class RefundStatus(str, Enum):
+class RefundStatus(StrEnum):
     NOT_REQUIRED = "NOT_REQUIRED"
     CALCULATION_PENDING = "CALCULATION_PENDING"
     REQUESTED = "REQUESTED"
@@ -220,7 +218,7 @@ class RefundStatus(str, Enum):
     MANUAL_REVIEW = "MANUAL_REVIEW"
 
 
-class SettlementStatus(str, Enum):
+class SettlementStatus(StrEnum):
     NOT_ELIGIBLE = "NOT_ELIGIBLE"
     PENDING = "PENDING"
     ELIGIBLE = "ELIGIBLE"
@@ -230,7 +228,7 @@ class SettlementStatus(str, Enum):
     REVERSED = "REVERSED"
 
 
-class ItemStatus(str, Enum):
+class ItemStatus(StrEnum):
     REQUESTED = "REQUESTED"
     VALIDATED = "VALIDATED"
     APPROVED = "APPROVED"
@@ -245,7 +243,7 @@ class ItemStatus(str, Enum):
     REFUNDED = "REFUNDED"
 
 
-class PartyType(str, Enum):
+class PartyType(StrEnum):
     PURCHASER = "PURCHASER"
     PATIENT = "PATIENT"
     DEPENDANT = "DEPENDANT"
@@ -256,7 +254,7 @@ class PartyType(str, Enum):
     FULFILMENT_BRANCH = "FULFILMENT_BRANCH"
 
 
-class PricingComponentType(str, Enum):
+class PricingComponentType(StrEnum):
     ITEM_BASE = "ITEM_BASE"
     ITEM_DISCOUNT = "ITEM_DISCOUNT"
     PROMOTION_DISCOUNT = "PROMOTION_DISCOUNT"
@@ -269,19 +267,19 @@ class PricingComponentType(str, Enum):
     REFUND = "REFUND"
 
 
-class PricingEffect(str, Enum):
+class PricingEffect(StrEnum):
     ADD = "ADD"
     DEDUCT = "DEDUCT"
 
 
-class ActorType(str, Enum):
+class ActorType(StrEnum):
     CUSTOMER = "CUSTOMER"
     SELLER = "SELLER"
     BACK_OFFICE = "BACK_OFFICE"
     SYSTEM = "SYSTEM"
 
 
-class StatusDimension(str, Enum):
+class StatusDimension(StrEnum):
     COMMERCIAL = "COMMERCIAL"
     VALIDATION = "VALIDATION"
     INVENTORY = "INVENTORY"
@@ -292,7 +290,7 @@ class StatusDimension(str, Enum):
     SETTLEMENT = "SETTLEMENT"
 
 
-class RequiredActionType(str, Enum):
+class RequiredActionType(StrEnum):
     PRESCRIPTION_REQUIRED = "PRESCRIPTION_REQUIRED"
     PRESCRIPTION_CLARIFICATION = "PRESCRIPTION_CLARIFICATION"
     SUBSTITUTION_CONSENT = "SUBSTITUTION_CONSENT"
@@ -304,14 +302,14 @@ class RequiredActionType(str, Enum):
     SUPPORT_REVIEW_REQUIRED = "SUPPORT_REVIEW_REQUIRED"
 
 
-class RequiredActionAudience(str, Enum):
+class RequiredActionAudience(StrEnum):
     CUSTOMER = "CUSTOMER"
     SELLER = "SELLER"
     PHARMACIST = "PHARMACIST"
     BACK_OFFICE = "BACK_OFFICE"
 
 
-class RequiredActionStatus(str, Enum):
+class RequiredActionStatus(StrEnum):
     OPEN = "OPEN"
     IN_PROGRESS = "IN_PROGRESS"
     RESOLVED = "RESOLVED"
@@ -322,10 +320,12 @@ class RequiredActionStatus(str, Enum):
 # Statuses an action is still "live" in — the set the open-actions index
 # (spec 19.10) is partial on, and what parent-status derivation and the
 # expiry job both key off.
-UNRESOLVED_REQUIRED_ACTION_STATUSES = frozenset({RequiredActionStatus.OPEN.value, RequiredActionStatus.IN_PROGRESS.value})
+UNRESOLVED_REQUIRED_ACTION_STATUSES = frozenset(
+    {RequiredActionStatus.OPEN.value, RequiredActionStatus.IN_PROGRESS.value}
+)
 
 
-class ExternalReferenceType(str, Enum):
+class ExternalReferenceType(StrEnum):
     INVENTORY_RESERVATION = "INVENTORY_RESERVATION"
     PRESCRIPTION = "PRESCRIPTION"
     PRESCRIPTION_REVIEW = "PRESCRIPTION_REVIEW"
@@ -342,7 +342,7 @@ class ExternalReferenceType(str, Enum):
     DOCUMENT = "DOCUMENT"
 
 
-class ExternalSystem(str, Enum):
+class ExternalSystem(StrEnum):
     """Which module owns the referenced record. Not a spec-enumerated
     vocabulary (spec 19.11 leaves `external_system` a free VARCHAR) — these
     are the systems this build actually references, kept as an enum so the
@@ -354,14 +354,14 @@ class ExternalSystem(str, Enum):
     PRESCRIPTIONS = "PRESCRIPTIONS"
 
 
-class CancellationRequesterType(str, Enum):
+class CancellationRequesterType(StrEnum):
     CUSTOMER = "CUSTOMER"
     SELLER = "SELLER"
     BACK_OFFICE = "BACK_OFFICE"
     SYSTEM = "SYSTEM"
 
 
-class CancellationStatus(str, Enum):
+class CancellationStatus(StrEnum):
     REQUESTED = "REQUESTED"
     VALIDATING = "VALIDATING"
     APPROVED = "APPROVED"

@@ -28,8 +28,7 @@ def main() -> None:
 
     if private_path.exists() or public_path.exists():
         answer = input(
-            f"Key files already exist in {KEYS_DIR}. Overwrite? This invalidates all "
-            "existing access tokens. [y/N] "
+            f"Key files already exist in {KEYS_DIR}. Overwrite? This invalidates all existing access tokens. [y/N] "
         )
         if answer.strip().lower() != "y":
             print("Aborted.")

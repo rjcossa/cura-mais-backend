@@ -29,7 +29,11 @@ from app.modules.screening_runtime.application.schemas import (
 from app.modules.screening_runtime.application.session_service import SessionService
 from app.modules.screening_runtime.domain.models import ScreeningSession
 
-router = APIRouter(prefix="/screenings/sessions", tags=["Screening — Answers"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screenings/sessions",
+    tags=["Screening — Answers"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:
@@ -47,7 +51,9 @@ def _out(result: AnswerSaveResult, session: ScreeningSession) -> dict:
         saved=True,
         warnings=[AnswerWarningOut(**w) for w in result.warnings],
         progress_percentage=result.progress.progress_percentage,
-        next_question=NextQuestionOut(question_code=result.next_question_code, section_code=result.next_section_code) if result.next_question_code else None,
+        next_question=NextQuestionOut(question_code=result.next_question_code, section_code=result.next_section_code)
+        if result.next_question_code
+        else None,
         session_version=session.version,
     )
     return success(out.model_dump(by_alias=True, mode="json"))
@@ -68,8 +74,12 @@ async def save_answer(
     _require_session_owner(auth, session)
 
     result = await answers.save_answer(
-        session, question_code=question_code, raw_value=body.answer, expected_version=body.session_version,
-        user_id=auth.user.id, now=datetime.datetime.now(datetime.UTC),
+        session,
+        question_code=question_code,
+        raw_value=body.answer,
+        expected_version=body.session_version,
+        user_id=auth.user.id,
+        now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, session)
     return _out(result, session)
@@ -90,7 +100,11 @@ async def save_answer_batch(
 
     items = [(item.question_code, item.answer) for item in body.answers]
     result = await answers.save_answer_batch(
-        session, items=items, expected_version=body.session_version, user_id=auth.user.id, now=datetime.datetime.now(datetime.UTC)
+        session,
+        items=items,
+        expected_version=body.session_version,
+        user_id=auth.user.id,
+        now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, session)
     return _out(result, session)

@@ -34,7 +34,9 @@ class ApprovalService:
         await self._approvals.add(approval)
         return approval
 
-    async def record_checklist(self, version_id: uuid.UUID, *, actor_id: uuid.UUID, checklist_results: dict, comments: str | None) -> ScreeningTemplateApproval:
+    async def record_checklist(
+        self, version_id: uuid.UUID, *, actor_id: uuid.UUID, checklist_results: dict, comments: str | None
+    ) -> ScreeningTemplateApproval:
         await self._require_version(version_id)
         latest = await self._approvals.get_latest_for_version(version_id)
         if latest is not None and latest.decision is None:
@@ -43,6 +45,12 @@ class ApprovalService:
                 latest.comments = comments
             return latest
 
-        approval = ScreeningTemplateApproval(version_id=version_id, reviewer_id=actor_id, decision=None, checklist_results=checklist_results, comments=comments)
+        approval = ScreeningTemplateApproval(
+            version_id=version_id,
+            reviewer_id=actor_id,
+            decision=None,
+            checklist_results=checklist_results,
+            comments=comments,
+        )
         await self._approvals.add(approval)
         return approval

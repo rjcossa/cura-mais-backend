@@ -114,8 +114,28 @@ async def register_doctor(
             "content": {
                 "application/json": {
                     "examples": {
-                        "success": {"value": {"success": True, "data": {"accessToken": "...", "refreshToken": "...", "tokenType": "Bearer", "expiresIn": 900, "mfaRequired": False}}},
-                        "mfa_required": {"value": {"success": True, "data": {"mfaRequired": True, "challengeId": "8476985a-6856-4057-8f9d-b6f5cde09427", "methods": ["AUTHENTICATOR"]}}},
+                        "success": {
+                            "value": {
+                                "success": True,
+                                "data": {
+                                    "accessToken": "...",
+                                    "refreshToken": "...",
+                                    "tokenType": "Bearer",
+                                    "expiresIn": 900,
+                                    "mfaRequired": False,
+                                },
+                            }
+                        },
+                        "mfa_required": {
+                            "value": {
+                                "success": True,
+                                "data": {
+                                    "mfaRequired": True,
+                                    "challengeId": "8476985a-6856-4057-8f9d-b6f5cde09427",
+                                    "methods": ["AUTHENTICATOR"],
+                                },
+                            }
+                        },
                     }
                 }
             },

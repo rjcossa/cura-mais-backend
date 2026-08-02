@@ -51,9 +51,7 @@ class SqlAlchemyApplicationRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def get_by_application_number(self, application_number: str) -> OnboardingApplication | None:
-        stmt = select(OnboardingApplication).where(
-            OnboardingApplication.application_number == application_number
-        )
+        stmt = select(OnboardingApplication).where(OnboardingApplication.application_number == application_number)
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def find_open_application(
@@ -74,10 +72,7 @@ class SqlAlchemyApplicationRepository:
         if applicant_type:
             conditions.append(OnboardingApplication.applicant_type == applicant_type)
         stmt = (
-            select(OnboardingApplication)
-            .where(*conditions)
-            .order_by(OnboardingApplication.created_at.desc())
-            .limit(1)
+            select(OnboardingApplication).where(*conditions).order_by(OnboardingApplication.created_at.desc()).limit(1)
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
@@ -133,8 +128,10 @@ class SqlAlchemyApplicationRepository:
         create-heavy enough to need a real distributed sequence).
         """
         prefix = f"ONB-{_TYPE_CODES.get(applicant_type, applicant_type[:3].upper())}-{year}-"
-        stmt = select(func.count()).select_from(OnboardingApplication).where(
-            OnboardingApplication.application_number.like(f"{prefix}%")
+        stmt = (
+            select(func.count())
+            .select_from(OnboardingApplication)
+            .where(OnboardingApplication.application_number.like(f"{prefix}%"))
         )
         count = (await self._session.execute(stmt)).scalar_one()
         return count + 1
@@ -144,18 +141,14 @@ class SqlAlchemyApplicationRepository:
         await self._session.flush()
 
     async def list_parties(self, application_id: uuid.UUID) -> list[OnboardingApplicationParty]:
-        stmt = select(OnboardingApplicationParty).where(
-            OnboardingApplicationParty.application_id == application_id
-        )
+        stmt = select(OnboardingApplicationParty).where(OnboardingApplicationParty.application_id == application_id)
         return list((await self._session.execute(stmt)).scalars().all())
 
     async def add_section(self, section: OnboardingApplicationSection) -> None:
         self._session.add(section)
         await self._session.flush()
 
-    async def get_section(
-        self, application_id: uuid.UUID, section_code: str
-    ) -> OnboardingApplicationSection | None:
+    async def get_section(self, application_id: uuid.UUID, section_code: str) -> OnboardingApplicationSection | None:
         stmt = select(OnboardingApplicationSection).where(
             OnboardingApplicationSection.application_id == application_id,
             OnboardingApplicationSection.section_code == section_code,
@@ -163,18 +156,14 @@ class SqlAlchemyApplicationRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_sections(self, application_id: uuid.UUID) -> list[OnboardingApplicationSection]:
-        stmt = select(OnboardingApplicationSection).where(
-            OnboardingApplicationSection.application_id == application_id
-        )
+        stmt = select(OnboardingApplicationSection).where(OnboardingApplicationSection.application_id == application_id)
         return list((await self._session.execute(stmt)).scalars().all())
 
     async def add_status_history(self, entry: OnboardingApplicationStatusHistory) -> None:
         self._session.add(entry)
         await self._session.flush()
 
-    async def list_status_history(
-        self, application_id: uuid.UUID
-    ) -> list[OnboardingApplicationStatusHistory]:
+    async def list_status_history(self, application_id: uuid.UUID) -> list[OnboardingApplicationStatusHistory]:
         stmt = (
             select(OnboardingApplicationStatusHistory)
             .where(OnboardingApplicationStatusHistory.application_id == application_id)
@@ -241,9 +230,7 @@ class SqlAlchemyApplicationDocumentRepository:
         await self._session.flush()
 
     async def get_by_id(self, application_document_id: uuid.UUID) -> OnboardingApplicationDocument | None:
-        stmt = select(OnboardingApplicationDocument).where(
-            OnboardingApplicationDocument.id == application_document_id
-        )
+        stmt = select(OnboardingApplicationDocument).where(OnboardingApplicationDocument.id == application_document_id)
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_current(self, application_id: uuid.UUID) -> list[OnboardingApplicationDocument]:
@@ -275,9 +262,7 @@ class SqlAlchemyAssignmentRepository:
         self._session.add(assignment)
         await self._session.flush()
 
-    async def get_active_primary(
-        self, application_id: uuid.UUID
-    ) -> OnboardingApplicationAssignment | None:
+    async def get_active_primary(self, application_id: uuid.UUID) -> OnboardingApplicationAssignment | None:
         stmt = select(OnboardingApplicationAssignment).where(
             OnboardingApplicationAssignment.application_id == application_id,
             OnboardingApplicationAssignment.active.is_(True),
@@ -342,8 +327,10 @@ class SqlAlchemyReviewRepository:
             OnboardingReviewChecklist.review_type == review_type,
             OnboardingReviewChecklist.active.is_(True),
         ]
-        stmt = select(OnboardingReviewChecklist).where(*conditions).order_by(
-            OnboardingReviewChecklist.application_purpose.is_(None)
+        stmt = (
+            select(OnboardingReviewChecklist)
+            .where(*conditions)
+            .order_by(OnboardingReviewChecklist.application_purpose.is_(None))
         )
         results = list((await self._session.execute(stmt)).scalars().all())
         if not results:
@@ -387,9 +374,7 @@ class SqlAlchemyVerificationCheckRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_application(self, application_id: uuid.UUID) -> list[OnboardingVerificationCheck]:
-        stmt = select(OnboardingVerificationCheck).where(
-            OnboardingVerificationCheck.application_id == application_id
-        )
+        stmt = select(OnboardingVerificationCheck).where(OnboardingVerificationCheck.application_id == application_id)
         return list((await self._session.execute(stmt)).scalars().all())
 
 
@@ -476,10 +461,14 @@ class SqlAlchemyRiskFlagRepository:
 
     async def has_unresolved_blocking(self, application_id: uuid.UUID) -> bool:
         blocking_levels = [level.value for level in (RiskLevel.HIGH, RiskLevel.CRITICAL)]
-        stmt = select(func.count()).select_from(OnboardingRiskFlag).where(
-            OnboardingRiskFlag.application_id == application_id,
-            OnboardingRiskFlag.risk_level.in_(blocking_levels),
-            OnboardingRiskFlag.status.in_(["OPEN", "UNDER_REVIEW"]),
+        stmt = (
+            select(func.count())
+            .select_from(OnboardingRiskFlag)
+            .where(
+                OnboardingRiskFlag.application_id == application_id,
+                OnboardingRiskFlag.risk_level.in_(blocking_levels),
+                OnboardingRiskFlag.status.in_(["OPEN", "UNDER_REVIEW"]),
+            )
         )
         count = (await self._session.execute(stmt)).scalar_one()
         return count > 0
@@ -497,9 +486,7 @@ class SqlAlchemyReverificationRepository:
         stmt = select(OnboardingReverificationCase).where(OnboardingReverificationCase.id == case_id)
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def list_open_for_application(
-        self, application_id: uuid.UUID
-    ) -> list[OnboardingReverificationCase]:
+    async def list_open_for_application(self, application_id: uuid.UUID) -> list[OnboardingReverificationCase]:
         stmt = select(OnboardingReverificationCase).where(
             OnboardingReverificationCase.original_application_id == application_id,
             OnboardingReverificationCase.status == "OPEN",

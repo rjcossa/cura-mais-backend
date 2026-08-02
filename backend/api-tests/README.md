@@ -41,17 +41,20 @@ VS Code extension (`humao.rest-client`). Open any `.http` file and click
 | [`consultations-self-service.http`](consultations-self-service.http) | Booking-to-consultation setup, retrieval, consent, join-access/connection-check, secure messaging, attachments, and the patient-visible summary |
 | [`consultations-provider.http`](consultations-provider.http) | MFA enrolment, encounter lifecycle (start/pause/resume/complete), clinical notes (draft/sign/amend), diagnoses/observations, provider-side attachments, prescription/referral/emergency-escalation orchestration, participant invitation, and recording |
 | [`consultations-back-office.http`](consultations-back-office.http) | Search, operational detail, provisioning retry, forced termination, and the internal-service-token-gated presence/webhook endpoints |
+| [`pharmacies-self-service.http`](pharmacies-self-service.http) | Pharmacy profile, branches, operating hours, staff assignments, listings and effective-dated prices, inventory receipt/adjustment/quarantine, the catalogue-import state machine, and the public marketplace reads |
+| [`pharmacies-back-office.http`](pharmacies-back-office.http) | Pharmacy search/detail, suspend/reinstate, marketplace hide/publish, branch suspension, and listing search (including the `classification`/`recalled` filters) + moderation |
 | [`prescriptions-provider.http`](prescriptions-provider.http) | Draft creation, items, validation, issuance, lineage, amendment, and cancellation |
-| [`prescriptions-self-service.http`](prescriptions-self-service.http) | Patient list/get, document status, pharmacy access-grant creation/list/revocation |
-| [`prescriptions-pharmacy.http`](prescriptions-pharmacy.http) | Verify, review, dispense claim, and dispensation — requires a one-time Python-shell pharmacy registration, see the file's own header |
-| [`prescriptions-back-office.http`](prescriptions-back-office.http) | Search, restricted detail, dispensing block/unblock, void, and integrity verification |
+| [`prescriptions-self-service.http`](prescriptions-self-service.http) | Patient list/get, document status, fulfilment history, pharmacy access-grant creation/list/revocation |
+| [`prescriptions-pharmacy.http`](prescriptions-pharmacy.http) | Verify, review, dispense claim, dispensation, and pharmacy-scoped fulfilment history — requires a one-time Python-shell pharmacy registration, see the file's own header |
+| [`prescriptions-back-office.http`](prescriptions-back-office.http) | Search, restricted detail, dispensing block/unblock, void, integrity verification, and cross-pharmacy fulfilment history |
 | [`orders-customer.http`](orders-customer.http) | Checkout create/get/submit, prescription attachment, order list/detail, payment initiation, required actions, prescription allocations, seller-order and whole-order cancellation |
 | [`orders-seller.http`](orders-seller.http) | Seller-order search/detail, prescription review (accept/reject), rejection, the collection fulfilment lifecycle (start → ready → collected), and seller-initiated cancellation |
 | [`orders-back-office.http`](orders-back-office.http) | Search, operational detail, support timeline (required actions + cancellations + external references), the payment-webhook stand-in, and operational cancellation |
 | [`nutrition-provider.http`](nutrition-provider.http) | Engagement creation/update/pause/resume, care-team membership, assessment/facts/completion, goal creation and status transitions, professional measurement recording, advisory-target calculations (BMI/BMR/TDEE/energy/macros/hydration) with review, override, and reproduction |
 | [`nutrition-self-service.http`](nutrition-self-service.http) | Patient list/get own engagements, read-only goals, self-reported measurement submission/listing |
 | [`nutrition-recipes.http`](nutrition-recipes.http) | Recipe authoring, ingredients and nutrient aggregation against the Food Catalogue mock, draft/publish versioning, and back-office moderation |
-| [`nutrition-back-office.http`](nutrition-back-office.http) | Search and restricted detail |
+| [`nutrition-plans.http`](nutrition-plans.http) | Plan authoring (days, meals, items, alternatives), nutrient targets with calculation provenance, validation runs and findings, publication with supersession, withdrawal, and the allergen-conflict safety path |
+| [`nutrition-back-office.http`](nutrition-back-office.http) | Search, restricted detail, and the plan-version review queue |
 
 ## Chaining requests
 

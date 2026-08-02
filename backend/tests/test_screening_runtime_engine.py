@@ -35,8 +35,13 @@ from tests.conftest import (
 
 def _minimal_definition(**overrides) -> PublishedDefinition:
     defaults = dict(
-        template_id=uuid.uuid4(), version_id=uuid.uuid4(), version_number=1, template_code="T",
-        name="T", default_language="en", checksum="c1",
+        template_id=uuid.uuid4(),
+        version_id=uuid.uuid4(),
+        version_number=1,
+        template_code="T",
+        name="T",
+        default_language="en",
+        checksum="c1",
         sections=[PublishedSection(code="MAIN", title={"en": "Main"}, display_order=1)],
         questions=[],
         visibility_rules=[],
@@ -48,13 +53,21 @@ def _minimal_definition(**overrides) -> PublishedDefinition:
 def test_visibility_fails_safe_on_malformed_comparison():
     definition = _minimal_definition(
         questions=[
-            PublishedQuestion(id=uuid.uuid4(), code="Q1", question_type="YES_NO", section_code="MAIN", prompt={"en": "Q1"}),
-            PublishedQuestion(id=uuid.uuid4(), code="Q2", question_type="YES_NO", section_code="MAIN", prompt={"en": "Q2"}),
+            PublishedQuestion(
+                id=uuid.uuid4(), code="Q1", question_type="YES_NO", section_code="MAIN", prompt={"en": "Q1"}
+            ),
+            PublishedQuestion(
+                id=uuid.uuid4(), code="Q2", question_type="YES_NO", section_code="MAIN", prompt={"en": "Q2"}
+            ),
         ],
         visibility_rules=[
             VisibilityRule(
-                target_type="QUESTION", target_code="Q2", operator="AND",
-                conditions=[VisibilityCondition(source_question_code="Q1", comparison="NOT_A_REAL_COMPARISON", value=True)],
+                target_type="QUESTION",
+                target_code="Q2",
+                operator="AND",
+                conditions=[
+                    VisibilityCondition(source_question_code="Q1", comparison="NOT_A_REAL_COMPARISON", value=True)
+                ],
             )
         ],
     )
@@ -67,8 +80,22 @@ def test_visibility_fails_safe_on_malformed_comparison():
 def test_progress_uses_only_visible_questions():
     definition = _minimal_definition(
         questions=[
-            PublishedQuestion(id=uuid.uuid4(), code="A", question_type="YES_NO", section_code="MAIN", prompt={"en": "A"}, required=True),
-            PublishedQuestion(id=uuid.uuid4(), code="B", question_type="YES_NO", section_code="MAIN", prompt={"en": "B"}, required=True),
+            PublishedQuestion(
+                id=uuid.uuid4(),
+                code="A",
+                question_type="YES_NO",
+                section_code="MAIN",
+                prompt={"en": "A"},
+                required=True,
+            ),
+            PublishedQuestion(
+                id=uuid.uuid4(),
+                code="B",
+                question_type="YES_NO",
+                section_code="MAIN",
+                prompt={"en": "B"},
+                required=True,
+            ),
         ],
     )
     question_visible = {"A": True, "B": False}  # B hidden
@@ -80,8 +107,15 @@ def test_progress_uses_only_visible_questions():
 
 def test_answer_validator_rejects_unknown_option():
     question = PublishedQuestion(
-        id=uuid.uuid4(), code="Q", question_type="SINGLE_CHOICE", section_code="MAIN", prompt={"en": "Q"},
-        options=[PublishedOption(value_code="A", label={"en": "A"}), PublishedOption(value_code="B", label={"en": "B"})],
+        id=uuid.uuid4(),
+        code="Q",
+        question_type="SINGLE_CHOICE",
+        section_code="MAIN",
+        prompt={"en": "Q"},
+        options=[
+            PublishedOption(value_code="A", label={"en": "A"}),
+            PublishedOption(value_code="B", label={"en": "B"}),
+        ],
     )
     with pytest.raises(ScreeningRuntimeError) as exc_info:
         validate_answer(question, "C")
@@ -89,7 +123,9 @@ def test_answer_validator_rejects_unknown_option():
 
 
 def test_answer_validator_blood_pressure_hard_range():
-    question = PublishedQuestion(id=uuid.uuid4(), code="BP", question_type="BLOOD_PRESSURE", section_code="MAIN", prompt={"en": "BP"})
+    question = PublishedQuestion(
+        id=uuid.uuid4(), code="BP", question_type="BLOOD_PRESSURE", section_code="MAIN", prompt={"en": "BP"}
+    )
     result = validate_answer(question, {"systolic": 120, "diastolic": 80, "unit": "MMHG"})
     assert result.value == {"systolic": 120, "diastolic": 80, "unit": "MMHG"}
 
@@ -98,7 +134,9 @@ def test_answer_validator_blood_pressure_hard_range():
 
 
 def test_answer_validator_medication_list_requires_name():
-    question = PublishedQuestion(id=uuid.uuid4(), code="MEDS", question_type="MEDICATION_LIST", section_code="MAIN", prompt={"en": "Meds"})
+    question = PublishedQuestion(
+        id=uuid.uuid4(), code="MEDS", question_type="MEDICATION_LIST", section_code="MAIN", prompt={"en": "Meds"}
+    )
     result = validate_answer(question, [{"name": "Paracetamol", "dosage": "500mg"}])
     assert result.value[0]["name"] == "Paracetamol"
 
@@ -131,15 +169,21 @@ async def test_assignment_expires_at_due_date(client, session_factory):
     patient_id, _headers = await _patient(session_factory)
     definition = register_test_screening_definition()
     assignment_id = await make_screening_assignment(
-        session_factory, patient_id=patient_id, template_version_id=definition.version_id,
+        session_factory,
+        patient_id=patient_id,
+        template_version_id=definition.version_id,
         due_at=datetime.datetime.now(datetime.UTC) - datetime.timedelta(minutes=1),
     )
 
     async with session_factory() as db:
         identity_query = IdentityQueryService(SqlAlchemyUserRepository(db), SqlAlchemyRoleRepository(db))
         service = AssignmentService(
-            SqlAlchemyAssignmentRepository(db), SqlAlchemyStatusHistoryRepository(db), SqlAlchemyOutboxRepository(db),
-            DefinitionAdapter(), PatientsAdapter(identity_query), ProvidersAdapter(db),
+            SqlAlchemyAssignmentRepository(db),
+            SqlAlchemyStatusHistoryRepository(db),
+            SqlAlchemyOutboxRepository(db),
+            DefinitionAdapter(),
+            PatientsAdapter(identity_query),
+            ProvidersAdapter(db),
         )
         expired_count = await service.expire_due_assignments(now=datetime.datetime.now(datetime.UTC))
         await db.commit()
@@ -173,12 +217,22 @@ async def test_submitted_session_does_not_expire(client, session_factory):
 
     patient_id, headers = await _patient(session_factory)
     definition = register_test_screening_definition()
-    assignment_id = await make_screening_assignment(session_factory, patient_id=patient_id, template_version_id=definition.version_id)
+    assignment_id = await make_screening_assignment(
+        session_factory, patient_id=patient_id, template_version_id=definition.version_id
+    )
     session_id, version = await start_test_screening_session(client, headers, assignment_id)
 
-    r1 = await client.put(f"/api/v1/screenings/sessions/{session_id}/answers/HAS_SYMPTOM", json={"answer": False, "sessionVersion": version}, headers=headers)
+    r1 = await client.put(
+        f"/api/v1/screenings/sessions/{session_id}/answers/HAS_SYMPTOM",
+        json={"answer": False, "sessionVersion": version},
+        headers=headers,
+    )
     version = r1.json()["data"]["sessionVersion"]
-    r2 = await client.put(f"/api/v1/screenings/sessions/{session_id}/answers/SEVERITY", json={"answer": "MILD", "sessionVersion": version}, headers=headers)
+    r2 = await client.put(
+        f"/api/v1/screenings/sessions/{session_id}/answers/SEVERITY",
+        json={"answer": "MILD", "sessionVersion": version},
+        headers=headers,
+    )
     version = r2.json()["data"]["sessionVersion"]
     await client.post(
         f"/api/v1/screenings/sessions/{session_id}/submit",
@@ -198,9 +252,15 @@ async def test_submitted_session_does_not_expire(client, session_factory):
     async with session_factory() as db:
         identity_query = IdentityQueryService(SqlAlchemyUserRepository(db), SqlAlchemyRoleRepository(db))
         service = SessionService(
-            SqlAlchemySessionRepository(db), SqlAlchemyAssignmentRepository(db), SqlAlchemySessionSectionRepository(db),
-            SqlAlchemyAnswerRepository(db), SqlAlchemyStatusHistoryRepository(db), SqlAlchemyOutboxRepository(db),
-            DefinitionAdapter(), PatientsAdapter(identity_query), get_settings(),
+            SqlAlchemySessionRepository(db),
+            SqlAlchemyAssignmentRepository(db),
+            SqlAlchemySessionSectionRepository(db),
+            SqlAlchemyAnswerRepository(db),
+            SqlAlchemyStatusHistoryRepository(db),
+            SqlAlchemyOutboxRepository(db),
+            DefinitionAdapter(),
+            PatientsAdapter(identity_query),
+            get_settings(),
         )
         expired_count = await service.expire_sessions(now=datetime.datetime.now(datetime.UTC))
         await db.commit()
@@ -217,12 +277,22 @@ async def test_response_submitted_event_excludes_answer_values(client, session_f
 
     patient_id, headers = await _patient(session_factory)
     definition = register_test_screening_definition()
-    assignment_id = await make_screening_assignment(session_factory, patient_id=patient_id, template_version_id=definition.version_id)
+    assignment_id = await make_screening_assignment(
+        session_factory, patient_id=patient_id, template_version_id=definition.version_id
+    )
     session_id, version = await start_test_screening_session(client, headers, assignment_id)
 
-    r1 = await client.put(f"/api/v1/screenings/sessions/{session_id}/answers/HAS_SYMPTOM", json={"answer": False, "sessionVersion": version}, headers=headers)
+    r1 = await client.put(
+        f"/api/v1/screenings/sessions/{session_id}/answers/HAS_SYMPTOM",
+        json={"answer": False, "sessionVersion": version},
+        headers=headers,
+    )
     version = r1.json()["data"]["sessionVersion"]
-    r2 = await client.put(f"/api/v1/screenings/sessions/{session_id}/answers/SEVERITY", json={"answer": "MILD", "sessionVersion": version}, headers=headers)
+    r2 = await client.put(
+        f"/api/v1/screenings/sessions/{session_id}/answers/SEVERITY",
+        json={"answer": "MILD", "sessionVersion": version},
+        headers=headers,
+    )
     version = r2.json()["data"]["sessionVersion"]
     await client.post(
         f"/api/v1/screenings/sessions/{session_id}/submit",
@@ -231,7 +301,11 @@ async def test_response_submitted_event_excludes_answer_values(client, session_f
     )
 
     async with session_factory() as db:
-        rows = (await db.execute(select(EventOutbox).where(EventOutbox.event_type == "ScreeningResponseSubmitted"))).scalars().all()
+        rows = (
+            (await db.execute(select(EventOutbox).where(EventOutbox.event_type == "ScreeningResponseSubmitted")))
+            .scalars()
+            .all()
+        )
         assert len(rows) == 1
         payload = rows[0].payload
         assert "answers" not in payload

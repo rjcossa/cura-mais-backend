@@ -112,7 +112,13 @@ class ConsentService:
         return consent
 
     async def withdraw(
-        self, consultation_id: uuid.UUID, consent_id: uuid.UUID, *, actor_user_id: uuid.UUID, reason: str, now: datetime.datetime
+        self,
+        consultation_id: uuid.UUID,
+        consent_id: uuid.UUID,
+        *,
+        actor_user_id: uuid.UUID,
+        reason: str,
+        now: datetime.datetime,
     ) -> ConsultationConsent:
         consultation = await self._consultations.get_by_id_for_update(consultation_id)
         if consultation is None:
@@ -148,7 +154,11 @@ class ConsentService:
 
         await self._outbox.enqueue(
             ConsultationEvent.CONSENT_WITHDRAWN,
-            {"consultationId": str(consultation_id), "consentType": consent.consent_type, "participantId": str(participant.id)},
+            {
+                "consultationId": str(consultation_id),
+                "consentType": consent.consent_type,
+                "participantId": str(participant.id),
+            },
             aggregate_id=consultation_id,
             aggregate_version=consultation.version,
         )

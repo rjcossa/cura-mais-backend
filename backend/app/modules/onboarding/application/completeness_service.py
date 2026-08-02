@@ -44,9 +44,7 @@ class CompletenessService:
         sections = {s.section_code: s for s in await self._applications.list_sections(application.id)}
 
         professional_registration = sections.get("PROFESSIONAL_REGISTRATION")
-        professional_registration_data = (
-            professional_registration.data if professional_registration else None
-        )
+        professional_registration_data = professional_registration.data if professional_registration else None
 
         missing_fields: list[dict] = []
         mandatory_sections = 0
@@ -72,9 +70,7 @@ class CompletenessService:
         for doc in documents:
             by_type.setdefault(doc.document_type, []).append(doc)
 
-        resolved_requirements = await self._requirements.resolve_documents(
-            application, professional_registration_data
-        )
+        resolved_requirements = await self._requirements.resolve_documents(application, professional_registration_data)
         today = datetime.date.today()
 
         missing_documents: list[dict] = []

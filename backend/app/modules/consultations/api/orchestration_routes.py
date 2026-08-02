@@ -72,7 +72,9 @@ async def request_prescription(
         idempotency_reference=idempotency_key or str(uuid.uuid4()),
     )
     body_out = success(
-        PrescriptionRequestOut(prescription_id=result.prescription_id, status=result.status).model_dump(by_alias=True, mode="json")
+        PrescriptionRequestOut(prescription_id=result.prescription_id, status=result.status).model_dump(
+            by_alias=True, mode="json"
+        )
     )
     await _remember(db, "consultations.prescription-requests", idempotency_key, raw_body, body_out)
     return body_out
@@ -103,7 +105,9 @@ async def request_referral(
         reason=body.reason,
         idempotency_reference=idempotency_key or str(uuid.uuid4()),
     )
-    body_out = success(ReferralRequestOut(referral_id=result.referral_id, status=result.status).model_dump(by_alias=True, mode="json"))
+    body_out = success(
+        ReferralRequestOut(referral_id=result.referral_id, status=result.status).model_dump(by_alias=True, mode="json")
+    )
     await _remember(db, "consultations.referral-requests", idempotency_key, raw_body, body_out)
     return body_out
 

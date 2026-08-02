@@ -42,7 +42,11 @@ async def apply_recall(
 ):
     _require(auth)
     result = await service.apply_recall(
-        catalogue_item_id, reason_code=body.reason_code, comments=body.comments, actor_user_id=auth.user.id, now=datetime.datetime.now(datetime.UTC)
+        catalogue_item_id,
+        reason_code=body.reason_code,
+        comments=body.comments,
+        actor_user_id=auth.user.id,
+        now=datetime.datetime.now(datetime.UTC),
     )
     out = RecallResultOut(
         catalogue_item_id=result.catalogue_item_id,

@@ -66,9 +66,7 @@ class UserService:
             last_login_at=user.last_login_at,
         )
 
-    async def update_profile(
-        self, user: User, preferred_language: str | None, timezone: str | None
-    ) -> None:
+    async def update_profile(self, user: User, preferred_language: str | None, timezone: str | None) -> None:
         if preferred_language is not None:
             user.preferred_language = preferred_language
         if timezone is not None:
@@ -85,9 +83,7 @@ class UserService:
         if conflict is not None and conflict.id != user.id:
             raise IdentityError.for_code("EMAIL_ALREADY_REGISTERED")
 
-        await self._verifications.invalidate_active_for_user(
-            user.id, VerificationTokenType.EMAIL_CHANGE.value
-        )
+        await self._verifications.invalidate_active_for_user(user.id, VerificationTokenType.EMAIL_CHANGE.value)
         raw_token = generate_opaque_token()
         await self._verifications.add(
             VerificationToken(
@@ -114,11 +110,7 @@ class UserService:
     async def confirm_email_change(self, user: User, raw_token: str) -> None:
         token_hash = hash_opaque_token(raw_token, self._settings.token_hash_pepper)
         token = await self._verifications.get_by_hash(token_hash)
-        if (
-            token is None
-            or token.token_type != VerificationTokenType.EMAIL_CHANGE.value
-            or token.user_id != user.id
-        ):
+        if token is None or token.token_type != VerificationTokenType.EMAIL_CHANGE.value or token.user_id != user.id:
             raise IdentityError.for_code("VERIFICATION_TOKEN_INVALID")
         if token.used_at is not None or token.invalidated_at is not None:
             raise IdentityError.for_code("VERIFICATION_TOKEN_USED")
@@ -164,9 +156,7 @@ class UserService:
         if conflict is not None and conflict.id != user.id:
             raise IdentityError.for_code("MOBILE_ALREADY_REGISTERED")
 
-        await self._verifications.invalidate_active_for_user(
-            user.id, VerificationTokenType.MOBILE_CHANGE.value
-        )
+        await self._verifications.invalidate_active_for_user(user.id, VerificationTokenType.MOBILE_CHANGE.value)
         raw_otp = generate_numeric_otp(self._settings.mobile_otp_length)
         await self._verifications.add(
             VerificationToken(
@@ -191,9 +181,7 @@ class UserService:
         )
 
     async def confirm_mobile_change(self, user: User, mobile_number: str, code: str) -> None:
-        token = await self._verifications.get_active_for_user(
-            user.id, VerificationTokenType.MOBILE_CHANGE.value
-        )
+        token = await self._verifications.get_active_for_user(user.id, VerificationTokenType.MOBILE_CHANGE.value)
         if token is None:
             raise IdentityError.for_code("OTP_EXPIRED")
         if token.expires_at <= datetime.datetime.now(datetime.UTC):
@@ -222,9 +210,7 @@ class UserService:
                 details={"oldMobile": old_mobile, "newMobile": user.mobile_number},
             )
         )
-        await self._outbox.enqueue(
-            IdentityEvent.USER_MOBILE_CHANGED, {"userId": str(user.id)}, aggregate_id=user.id
-        )
+        await self._outbox.enqueue(IdentityEvent.USER_MOBILE_CHANGED, {"userId": str(user.id)}, aggregate_id=user.id)
 
     # --- Deactivation (spec 17.5) -----------------------------------------
 
@@ -239,6 +225,4 @@ class UserService:
         await self._security_log.add_security_event(
             IdentitySecurityEvent(user_id=user.id, event_type="UserDeactivated", severity="HIGH")
         )
-        await self._outbox.enqueue(
-            IdentityEvent.USER_DEACTIVATED, {"userId": str(user.id)}, aggregate_id=user.id
-        )
+        await self._outbox.enqueue(IdentityEvent.USER_DEACTIVATED, {"userId": str(user.id)}, aggregate_id=user.id)

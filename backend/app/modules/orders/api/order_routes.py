@@ -87,7 +87,12 @@ async def list_my_orders(
         {
             "orders": [
                 OrderSummaryOut(
-                    id=o.id, order_number=o.order_number, status=o.status, currency=o.currency, total_amount=o.total_amount, created_at=o.placed_at
+                    id=o.id,
+                    order_number=o.order_number,
+                    status=o.status,
+                    currency=o.currency,
+                    total_amount=o.total_amount,
+                    created_at=o.placed_at,
                 ).model_dump(by_alias=True, mode="json")
                 for o in orders
             ],

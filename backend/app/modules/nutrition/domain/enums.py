@@ -13,10 +13,10 @@ at the bottom of this file.
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class EngagementType(str, Enum):
+class EngagementType(StrEnum):
     GENERAL_WELLNESS = "GENERAL_WELLNESS"
     CLINICAL_NUTRITION = "CLINICAL_NUTRITION"
     SPORTS_NUTRITION = "SPORTS_NUTRITION"
@@ -27,7 +27,7 @@ class EngagementType(str, Enum):
     OTHER = "OTHER"
 
 
-class EngagementStatus(str, Enum):
+class EngagementStatus(StrEnum):
     PROPOSED = "PROPOSED"
     PENDING_CONSENT = "PENDING_CONSENT"
     PENDING_INTAKE = "PENDING_INTAKE"
@@ -40,10 +40,12 @@ class EngagementStatus(str, Enum):
 
 # Terminal engagement statuses — no further writes (assessments, goals,
 # measurements, care-team changes) are accepted once reached.
-TERMINAL_ENGAGEMENT_STATUSES = frozenset({EngagementStatus.COMPLETED, EngagementStatus.TERMINATED, EngagementStatus.EXPIRED})
+TERMINAL_ENGAGEMENT_STATUSES = frozenset(
+    {EngagementStatus.COMPLETED, EngagementStatus.TERMINATED, EngagementStatus.EXPIRED}
+)
 
 
-class MemberType(str, Enum):
+class MemberType(StrEnum):
     PROVIDER = "PROVIDER"
     PATIENT = "PATIENT"
     DEPENDANT = "DEPENDANT"
@@ -52,7 +54,7 @@ class MemberType(str, Enum):
     CARE_TEAM_USER = "CARE_TEAM_USER"
 
 
-class MemberRole(str, Enum):
+class MemberRole(StrEnum):
     PRIMARY_NUTRITIONIST = "PRIMARY_NUTRITIONIST"
     SUPERVISING_NUTRITIONIST = "SUPERVISING_NUTRITIONIST"
     ASSISTANT = "ASSISTANT"
@@ -62,7 +64,7 @@ class MemberRole(str, Enum):
     CARE_COORDINATOR = "CARE_COORDINATOR"
 
 
-class MemberStatus(str, Enum):
+class MemberStatus(StrEnum):
     PENDING = "PENDING"
     ACTIVE = "ACTIVE"
     REJECTED = "REJECTED"
@@ -70,7 +72,7 @@ class MemberStatus(str, Enum):
     EXPIRED = "EXPIRED"
 
 
-class AssessmentType(str, Enum):
+class AssessmentType(StrEnum):
     INITIAL_INTAKE = "INITIAL_INTAKE"
     DIETARY_RECALL = "DIETARY_RECALL"
     FOOD_FREQUENCY = "FOOD_FREQUENCY"
@@ -83,7 +85,7 @@ class AssessmentType(str, Enum):
     CUSTOM = "CUSTOM"
 
 
-class AssessmentStatus(str, Enum):
+class AssessmentStatus(StrEnum):
     DRAFT = "DRAFT"
     IN_PROGRESS = "IN_PROGRESS"
     COMPLETED = "COMPLETED"
@@ -91,7 +93,7 @@ class AssessmentStatus(str, Enum):
     VOIDED = "VOIDED"
 
 
-class FactCategory(str, Enum):
+class FactCategory(StrEnum):
     FOOD_ALLERGY = "FOOD_ALLERGY"
     FOOD_INTOLERANCE = "FOOD_INTOLERANCE"
     DIETARY_PATTERN = "DIETARY_PATTERN"
@@ -112,7 +114,7 @@ class FactCategory(str, Enum):
     OTHER = "OTHER"
 
 
-class FactValueType(str, Enum):
+class FactValueType(StrEnum):
     BOOLEAN = "BOOLEAN"
     NUMBER = "NUMBER"
     TEXT = "TEXT"
@@ -124,7 +126,7 @@ class FactValueType(str, Enum):
     OBJECT = "OBJECT"
 
 
-class FactSourceType(str, Enum):
+class FactSourceType(StrEnum):
     PATIENT_DECLARED = "PATIENT_DECLARED"
     GUARDIAN_DECLARED = "GUARDIAN_DECLARED"
     NUTRITIONIST_OBSERVED = "NUTRITIONIST_OBSERVED"
@@ -134,7 +136,7 @@ class FactSourceType(str, Enum):
     INSTITUTION_IMPORT = "INSTITUTION_IMPORT"
 
 
-class FactVerificationStatus(str, Enum):
+class FactVerificationStatus(StrEnum):
     UNVERIFIED = "UNVERIFIED"
     PATIENT_CONFIRMED = "PATIENT_CONFIRMED"
     PROFESSIONALLY_REVIEWED = "PROFESSIONALLY_REVIEWED"
@@ -143,7 +145,7 @@ class FactVerificationStatus(str, Enum):
     SUPERSEDED = "SUPERSEDED"
 
 
-class GoalType(str, Enum):
+class GoalType(StrEnum):
     WEIGHT_CHANGE = "WEIGHT_CHANGE"
     BODY_COMPOSITION = "BODY_COMPOSITION"
     PERFORMANCE = "PERFORMANCE"
@@ -158,7 +160,7 @@ class GoalType(str, Enum):
     CUSTOM = "CUSTOM"
 
 
-class GoalStatus(str, Enum):
+class GoalStatus(StrEnum):
     DRAFT = "DRAFT"
     PROPOSED = "PROPOSED"
     ACTIVE = "ACTIVE"
@@ -174,7 +176,7 @@ TERMINAL_GOAL_STATUSES = frozenset(
 )
 
 
-class MeasurementType(str, Enum):
+class MeasurementType(StrEnum):
     WEIGHT = "WEIGHT"
     HEIGHT = "HEIGHT"
     WAIST_CIRCUMFERENCE = "WAIST_CIRCUMFERENCE"
@@ -190,7 +192,7 @@ class MeasurementType(str, Enum):
     CUSTOM = "CUSTOM"
 
 
-class MeasurementSourceType(str, Enum):
+class MeasurementSourceType(StrEnum):
     CLIENT_REPORTED = "CLIENT_REPORTED"
     GUARDIAN_REPORTED = "GUARDIAN_REPORTED"
     NUTRITIONIST_MEASURED = "NUTRITIONIST_MEASURED"
@@ -200,7 +202,7 @@ class MeasurementSourceType(str, Enum):
     CALCULATED = "CALCULATED"
 
 
-class MeasurementVerificationStatus(str, Enum):
+class MeasurementVerificationStatus(StrEnum):
     UNVERIFIED = "UNVERIFIED"
     PENDING_REVIEW = "PENDING_REVIEW"
     VERIFIED = "VERIFIED"
@@ -209,14 +211,14 @@ class MeasurementVerificationStatus(str, Enum):
     SUPERSEDED = "SUPERSEDED"
 
 
-class ActorType(str, Enum):
+class ActorType(StrEnum):
     PATIENT = "PATIENT"
     PROVIDER = "PROVIDER"
     BACK_OFFICE = "BACK_OFFICE"
     SYSTEM = "SYSTEM"
 
 
-class EntityType(str, Enum):
+class EntityType(StrEnum):
     """Discriminator for the single, polymorphic `nutrition_status_history`
     table (spec section 4.2 names one shared history table, unlike Orders'
     spec which named three separate ones)."""
@@ -226,13 +228,13 @@ class EntityType(str, Enum):
     GOAL = "GOAL"
 
 
-class AuditOutcome(str, Enum):
+class AuditOutcome(StrEnum):
     SUCCESS = "SUCCESS"
     FAILURE = "FAILURE"
     DENIED = "DENIED"
 
 
-class CalculationType(str, Enum):
+class CalculationType(StrEnum):
     """Spec 23.8's `nutrition_calculation_type_check` vocabulary.
 
     `MEAL_NUTRIENTS`/`PLAN_NUTRIENTS` need the plan aggregate;
@@ -266,14 +268,14 @@ class CalculationType(str, Enum):
     CUSTOM = "CUSTOM"
 
 
-class CalculationRecordStatus(str, Enum):
+class CalculationRecordStatus(StrEnum):
     COMPLETED = "COMPLETED"
     NOT_CALCULABLE = "NOT_CALCULABLE"
     FAILED = "FAILED"
     SUPERSEDED = "SUPERSEDED"
 
 
-class CalculationReviewStatus(str, Enum):
+class CalculationReviewStatus(StrEnum):
     NOT_REQUIRED = "NOT_REQUIRED"
     PENDING = "PENDING"
     ACCEPTED = "ACCEPTED"
@@ -281,7 +283,7 @@ class CalculationReviewStatus(str, Enum):
     REJECTED = "REJECTED"
 
 
-class CalculationReviewDecision(str, Enum):
+class CalculationReviewDecision(StrEnum):
     """Request-level decision vocabulary for spec 13.8's review endpoint.
     Maps onto `CalculationReviewStatus`, but is deliberately a separate type:
     the caller states an intent (`ACCEPT_WITH_OVERRIDE`), the record ends up
@@ -306,7 +308,7 @@ CALCULATION_REVIEW_REQUIRED_STATUSES = frozenset(
 # --- Recipes (spec 15, 23.9) -------------------------------------------------
 
 
-class RecipeStatus(str, Enum):
+class RecipeStatus(StrEnum):
     """Template-level status. A template is the stable identity a
     nutritionist shares and reuses; its *content* lives in versions, which
     have their own lifecycle below.
@@ -316,7 +318,7 @@ class RecipeStatus(str, Enum):
     ARCHIVED = "ARCHIVED"
 
 
-class RecipeVisibilityScope(str, Enum):
+class RecipeVisibilityScope(StrEnum):
     """Who may read a recipe besides its owner (spec 15).
 
     `ORGANISATION` is declared but unreachable: there is no organisation or
@@ -330,7 +332,7 @@ class RecipeVisibilityScope(str, Enum):
     PLATFORM = "PLATFORM"
 
 
-class RecipeVersionStatus(str, Enum):
+class RecipeVersionStatus(StrEnum):
     """Version-level lifecycle (spec 15's recipe versioning and moderation).
 
     `DRAFT` is the only mutable state — ingredients, servings, and steps
@@ -350,11 +352,146 @@ class RecipeVersionStatus(str, Enum):
 
 
 MUTABLE_RECIPE_VERSION_STATUSES = frozenset({RecipeVersionStatus.DRAFT.value})
-TERMINAL_RECIPE_VERSION_STATUSES = frozenset(
-    {RecipeVersionStatus.SUPERSEDED.value, RecipeVersionStatus.ARCHIVED.value}
+TERMINAL_RECIPE_VERSION_STATUSES = frozenset({RecipeVersionStatus.SUPERSEDED.value, RecipeVersionStatus.ARCHIVED.value})
+
+
+class RecipeModerationDecision(StrEnum):
+    APPROVE = "APPROVE"
+    REJECT = "REJECT"
+
+
+# --- Plans (spec 14, 23.10-23.12) --------------------------------------------
+
+
+class PlanStatus(StrEnum):
+    """Plan-level status. A plan is the stable identity a nutritionist keeps
+    revising for one engagement; its *content* lives in versions, exactly as
+    a recipe's does.
+    """
+
+    ACTIVE = "ACTIVE"
+    ARCHIVED = "ARCHIVED"
+
+
+class PlanType(StrEnum):
+    """What kind of plan this is (spec 14.1). Deliberately the same
+    vocabulary as `EngagementType` minus the values that describe a *care
+    relationship* rather than a *plan* — a plan is not "general wellness",
+    it is the structured eating pattern produced within such an engagement.
+    """
+
+    MEAL_PLAN = "MEAL_PLAN"
+    THERAPEUTIC = "THERAPEUTIC"
+    SPORTS = "SPORTS"
+    WEIGHT_MANAGEMENT = "WEIGHT_MANAGEMENT"
+    MATERNAL = "MATERNAL"
+    PAEDIATRIC = "PAEDIATRIC"
+    OTHER = "OTHER"
+
+
+class PlanVersionStatus(StrEnum):
+    """Version-level lifecycle (spec 14, 16.1).
+
+    `DRAFT` is the only mutable state — days, meals, items, alternatives and
+    targets can change there and nowhere else, which is what makes a
+    `PUBLISHED` version's nutrient summary and validation result mean
+    something. A published version is never edited: publishing a later
+    version supersedes it, so a patient already following version 1 keeps
+    seeing version 1.
+
+    `PENDING_REVIEW`/`REJECTED` exist for the Iteration 5 review workflow.
+    This iteration reaches them (`submit_for_review`, `reject`) but the
+    reviewer-assignment queue itself is Iteration 5's.
+
+    `WITHDRAWN` is for a published version pulled back for safety — distinct
+    from `SUPERSEDED`, which means "a newer version replaced it normally".
+    Conflating them would lose exactly the distinction a safety recall needs.
+    """
+
+    DRAFT = "DRAFT"
+    PENDING_REVIEW = "PENDING_REVIEW"
+    REJECTED = "REJECTED"
+    PUBLISHED = "PUBLISHED"
+    SUPERSEDED = "SUPERSEDED"
+    WITHDRAWN = "WITHDRAWN"
+
+
+MUTABLE_PLAN_VERSION_STATUSES = frozenset({PlanVersionStatus.DRAFT.value})
+TERMINAL_PLAN_VERSION_STATUSES = frozenset(
+    {PlanVersionStatus.SUPERSEDED.value, PlanVersionStatus.WITHDRAWN.value, PlanVersionStatus.REJECTED.value}
 )
 
 
-class RecipeModerationDecision(str, Enum):
+class PlanReviewDecision(StrEnum):
     APPROVE = "APPROVE"
     REJECT = "REJECT"
+
+
+class PlanTargetSourceType(StrEnum):
+    """Where a plan target's numbers came from.
+
+    `CALCULATION` targets carry a real FK to `nutrition_calculation_records`,
+    which is what makes "this plan's protein target came from this formula,
+    these inputs, and this professional's override" answerable — copying the
+    number alone would lose the provenance the calculation engine exists to
+    provide. `MANUAL` is for a target a professional set outright, with no
+    calculation behind it.
+    """
+
+    CALCULATION = "CALCULATION"
+    MANUAL = "MANUAL"
+
+
+class PlanItemType(StrEnum):
+    """What a meal item points at.
+
+    `RECIPE` items reference a **specific published recipe version**, never
+    the template — a later edit to the recipe must not silently restate a
+    plan a patient is already following. `FOOD` references the Food
+    Catalogue directly for a single ingredient eaten as-is. `FREE_TEXT` is
+    an instruction with no structured food behind it ("a glass of water"),
+    and contributes nothing to the nutrient summary by construction.
+    """
+
+    RECIPE = "RECIPE"
+    FOOD = "FOOD"
+    FREE_TEXT = "FREE_TEXT"
+
+
+class PlanMealCode(StrEnum):
+    BREAKFAST = "BREAKFAST"
+    MORNING_SNACK = "MORNING_SNACK"
+    LUNCH = "LUNCH"
+    AFTERNOON_SNACK = "AFTERNOON_SNACK"
+    DINNER = "DINNER"
+    EVENING_SNACK = "EVENING_SNACK"
+    PRE_WORKOUT = "PRE_WORKOUT"
+    POST_WORKOUT = "POST_WORKOUT"
+    OTHER = "OTHER"
+
+
+class PlanValidationStatus(StrEnum):
+    """Result of the most recent validation run on a version.
+
+    `NOT_RUN` and `FAILED` both block publication; `PASSED_WITH_WARNINGS`
+    does not. The distinction matters: a warning is a professional judgement
+    call ("this is 12% below the energy target"), whereas an error is a
+    statement that the plan cannot be safely given to *this* patient (an
+    allergen they react to, a recipe version that is no longer published).
+    """
+
+    NOT_RUN = "NOT_RUN"
+    PASSED = "PASSED"
+    PASSED_WITH_WARNINGS = "PASSED_WITH_WARNINGS"
+    FAILED = "FAILED"
+
+
+PUBLISHABLE_PLAN_VALIDATION_STATUSES = frozenset(
+    {PlanValidationStatus.PASSED.value, PlanValidationStatus.PASSED_WITH_WARNINGS.value}
+)
+
+
+class PlanFindingSeverity(StrEnum):
+    INFO = "INFO"
+    WARNING = "WARNING"
+    ERROR = "ERROR"

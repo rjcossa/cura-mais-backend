@@ -35,7 +35,15 @@ def _invalid(message: str) -> ScreeningRuntimeError:
     return ScreeningRuntimeError.for_code("SCREENING_ANSWER_INVALID", message)
 
 
-def _check_numeric_range(value: float, config: dict, *, hard_min_key="hardMin", hard_max_key="hardMax", warning_min_key="warningMin", warning_max_key="warningMax") -> list[dict]:
+def _check_numeric_range(
+    value: float,
+    config: dict,
+    *,
+    hard_min_key="hardMin",
+    hard_max_key="hardMax",
+    warning_min_key="warningMin",
+    warning_max_key="warningMax",
+) -> list[dict]:
     hard_min = config.get(hard_min_key)
     hard_max = config.get(hard_max_key)
     if hard_min is not None and value < hard_min:

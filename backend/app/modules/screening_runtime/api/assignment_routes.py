@@ -99,7 +99,11 @@ async def cancel_assignment(
     _require(auth, PermissionCode.SCREENING_ASSIGNMENT_CANCEL.value)
     assignment = await service.get_assignment(assignment_id)
     assignment = await service.cancel_assignment(
-        assignment, reason_code=body.reason_code, comments=body.comments, cancelled_by=auth.user.id, now=datetime.datetime.now(datetime.UTC)
+        assignment,
+        reason_code=body.reason_code,
+        comments=body.comments,
+        cancelled_by=auth.user.id,
+        now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, assignment)
     return success({"id": str(assignment.id), "status": assignment.status})
@@ -116,7 +120,10 @@ async def replace_assignment(
     _require(auth, PermissionCode.SCREENING_ASSIGNMENT_CREATE.value)
     assignment = await service.get_assignment(assignment_id)
     new_assignment = await service.replace_assignment(
-        assignment, new_template_version_id=body.new_template_version_id, replaced_by=auth.user.id, now=datetime.datetime.now(datetime.UTC)
+        assignment,
+        new_template_version_id=body.new_template_version_id,
+        replaced_by=auth.user.id,
+        now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, new_assignment)
     return success({"assignmentId": str(new_assignment.id), "status": new_assignment.status})
@@ -139,12 +146,21 @@ async def list_my_assignments(
     )
     content = [
         AssignmentSummaryOut(
-            id=a.id, template_version_id=a.template_version_id, status=a.status, source_type=a.source_type,
-            required=a.required, due_at=a.due_at, provider_id=a.provider_id, service_id=a.service_id, created_at=a.created_at,
+            id=a.id,
+            template_version_id=a.template_version_id,
+            status=a.status,
+            source_type=a.source_type,
+            required=a.required,
+            due_at=a.due_at,
+            provider_id=a.provider_id,
+            service_id=a.service_id,
+            created_at=a.created_at,
         ).model_dump(by_alias=True, mode="json")
         for a in assignments
     ]
-    out = PagedAssignmentsOut(content=content, page=page, size=size, total_elements=total, total_pages=math.ceil(total / size) if size else 0)
+    out = PagedAssignmentsOut(
+        content=content, page=page, size=size, total_elements=total, total_pages=math.ceil(total / size) if size else 0
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -177,7 +193,11 @@ async def get_assignment(
         provider_id=assignment.provider_id,
         service_id=assignment.service_id,
         appointment_id=assignment.source_reference_id if assignment.source_type == "APPOINTMENT" else None,
-        current_session=CurrentSessionSummaryOut(session_id=current_session.id, status=current_session.status, progress_percentage=current_session.progress_percentage)
+        current_session=CurrentSessionSummaryOut(
+            session_id=current_session.id,
+            status=current_session.status,
+            progress_percentage=current_session.progress_percentage,
+        )
         if current_session
         else None,
         emergency_disclaimer=definition.resolve_text(definition.emergency_disclaimer, definition.default_language),

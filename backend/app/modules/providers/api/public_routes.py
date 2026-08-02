@@ -64,7 +64,9 @@ async def _build_public_dto(
     show_languages = visibility is None or visibility.show_languages
     show_prices = visibility is None or visibility.show_service_prices
 
-    assignments = [a for a in await speciality_repo.list_for_provider(provider.id) if a.verification_status == "VERIFIED"]
+    assignments = [
+        a for a in await speciality_repo.list_for_provider(provider.id) if a.verification_status == "VERIFIED"
+    ]
     speciality_lookup = {}
     for assignment in assignments:
         speciality = await speciality_repo.get_reference_by_id(assignment.speciality_id)
@@ -77,9 +79,7 @@ async def _build_public_dto(
         s = speciality_lookup[primary_assignment.id]
         primary_speciality = PublicSpecialityOut(id=s.id, code=s.code, name=s.name)
 
-    specialities = [
-        PublicSpecialityOut(id=s.id, code=s.code, name=s.name) for s in speciality_lookup.values()
-    ]
+    specialities = [PublicSpecialityOut(id=s.id, code=s.code, name=s.name) for s in speciality_lookup.values()]
 
     languages = []
     if show_languages:
@@ -112,7 +112,13 @@ async def _build_public_dto(
             if location.location_type == "VIRTUAL":
                 continue
             locations.append(
-                PublicLocationOut(id=location.id, name=location.name, city=location.city, province=location.province, country_code=location.country_code)
+                PublicLocationOut(
+                    id=location.id,
+                    name=location.name,
+                    city=location.city,
+                    province=location.province,
+                    country_code=location.country_code,
+                )
             )
 
     affiliations = []
@@ -120,7 +126,11 @@ async def _build_public_dto(
         for affiliation in await affiliation_repo.list_for_provider(provider.id):
             if affiliation.status != "ACTIVE":
                 continue
-            affiliations.append(PublicAffiliationOut(institution_id=affiliation.institution_id, professional_position=affiliation.professional_position))
+            affiliations.append(
+                PublicAffiliationOut(
+                    institution_id=affiliation.institution_id, professional_position=affiliation.professional_position
+                )
+            )
 
     out = PublicProviderOut(
         id=provider.id,
@@ -160,7 +170,9 @@ async def get_public_provider(
     provider = await provider_repo.get_by_id(provider_id)
     _assert_publicly_visible(provider)
     return success(
-        await _build_public_dto(provider, provider_repo, speciality_repo, language_repo, service_repo, location_repo, affiliation_repo)
+        await _build_public_dto(
+            provider, provider_repo, speciality_repo, language_repo, service_repo, location_repo, affiliation_repo
+        )
     )
 
 
@@ -177,5 +189,7 @@ async def get_public_provider_by_slug(
     provider = await provider_repo.get_by_slug(slug)
     _assert_publicly_visible(provider)
     return success(
-        await _build_public_dto(provider, provider_repo, speciality_repo, language_repo, service_repo, location_repo, affiliation_repo)
+        await _build_public_dto(
+            provider, provider_repo, speciality_repo, language_repo, service_repo, location_repo, affiliation_repo
+        )
     )

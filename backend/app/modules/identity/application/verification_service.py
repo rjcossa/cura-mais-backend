@@ -47,9 +47,7 @@ class VerificationService:
         if user is None or user.email_verified:
             return
 
-        await self._verifications.invalidate_active_for_user(
-            user.id, VerificationTokenType.EMAIL_VERIFICATION.value
-        )
+        await self._verifications.invalidate_active_for_user(user.id, VerificationTokenType.EMAIL_VERIFICATION.value)
         raw_token = generate_opaque_token()
         token_hash = hash_opaque_token(raw_token, self._settings.token_hash_pepper)
         await self._verifications.add(
@@ -91,9 +89,7 @@ class VerificationService:
         user.email_verified = True
         self._activate_if_fully_verified(user)
 
-        await self._outbox.enqueue(
-            IdentityEvent.EMAIL_VERIFIED, {"userId": str(user.id)}, aggregate_id=user.id
-        )
+        await self._outbox.enqueue(IdentityEvent.EMAIL_VERIFIED, {"userId": str(user.id)}, aggregate_id=user.id)
 
     # --- Mobile --------------------------------------------------------
 
@@ -108,9 +104,7 @@ class VerificationService:
         if purpose == "MOBILE_VERIFICATION" and user.mobile_verified:
             return
 
-        await self._verifications.invalidate_active_for_user(
-            user.id, VerificationTokenType.MOBILE_OTP.value
-        )
+        await self._verifications.invalidate_active_for_user(user.id, VerificationTokenType.MOBILE_OTP.value)
         raw_otp = generate_numeric_otp(self._settings.mobile_otp_length)
         otp_hash = hash_opaque_token(raw_otp, self._settings.token_hash_pepper)
         await self._verifications.add(
@@ -135,9 +129,7 @@ class VerificationService:
             aggregate_id=user.id,
         )
 
-    async def verify_mobile_otp(
-        self, mobile_number: str, code: str, purpose: str = "MOBILE_VERIFICATION"
-    ) -> None:
+    async def verify_mobile_otp(self, mobile_number: str, code: str, purpose: str = "MOBILE_VERIFICATION") -> None:
         normalized, error = try_normalize_mobile_number(mobile_number)
         if error is not None or normalized is None:
             raise IdentityError.for_code("OTP_INVALID")
@@ -146,9 +138,7 @@ class VerificationService:
         if user is None:
             raise IdentityError.for_code("OTP_INVALID")
 
-        token = await self._verifications.get_active_for_user(
-            user.id, VerificationTokenType.MOBILE_OTP.value
-        )
+        token = await self._verifications.get_active_for_user(user.id, VerificationTokenType.MOBILE_OTP.value)
         if token is None:
             raise IdentityError.for_code("OTP_EXPIRED")
         if token.expires_at <= datetime.datetime.now(datetime.UTC):
@@ -166,9 +156,7 @@ class VerificationService:
         user.mobile_verified = True
         self._activate_if_fully_verified(user)
 
-        await self._outbox.enqueue(
-            IdentityEvent.MOBILE_VERIFIED, {"userId": str(user.id)}, aggregate_id=user.id
-        )
+        await self._outbox.enqueue(IdentityEvent.MOBILE_VERIFIED, {"userId": str(user.id)}, aggregate_id=user.id)
 
     @staticmethod
     def _activate_if_fully_verified(user) -> None:

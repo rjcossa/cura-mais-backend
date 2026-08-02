@@ -101,9 +101,7 @@ class QualificationService:
         await self._completeness.refresh(provider)
         return qualification
 
-    async def _supersede(
-        self, provider: Provider, old: ProviderQualification, updates: dict
-    ) -> ProviderQualification:
+    async def _supersede(self, provider: Provider, old: ProviderQualification, updates: dict) -> ProviderQualification:
         new = ProviderQualification(
             provider_id=provider.id,
             qualification_type=updates.get("qualification_type", old.qualification_type),
@@ -152,4 +150,6 @@ class QualificationService:
     @staticmethod
     def _validate_dates(start_date: datetime.date | None, completion_date: datetime.date | None) -> None:
         if start_date and completion_date and completion_date < start_date:
-            raise ProviderError.for_code("PROVIDER_QUALIFICATION_INVALID", "Completion date cannot precede the start date.")
+            raise ProviderError.for_code(
+                "PROVIDER_QUALIFICATION_INVALID", "Completion date cannot precede the start date."
+            )

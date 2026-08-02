@@ -64,7 +64,11 @@ class ProgressService:
                 files = await self._answer_files.list_current_for_question(session.id, question.code)
                 if not any(f.processing_status == "AVAILABLE" for f in files):
                     errors.append(
-                        {"code": "SCREENING_FILE_NOT_AVAILABLE", "message": "A required file has not finished processing.", "questionCode": question.code}
+                        {
+                            "code": "SCREENING_FILE_NOT_AVAILABLE",
+                            "message": "A required file has not finished processing.",
+                            "questionCode": question.code,
+                        }
                     )
 
         warnings: list[dict] = []

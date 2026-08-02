@@ -44,7 +44,12 @@ from app.shared.payments.port import get_payment_adapter
 _dispatcher: OutboxDispatcher | None = None
 
 _CANCELLATION_EVENTS = frozenset(
-    {AppointmentEvent.CANCELLED_BY_PATIENT, AppointmentEvent.CANCELLED_BY_PROVIDER, AppointmentEvent.CANCELLED_BY_PLATFORM, AppointmentEvent.EXPIRED}
+    {
+        AppointmentEvent.CANCELLED_BY_PATIENT,
+        AppointmentEvent.CANCELLED_BY_PROVIDER,
+        AppointmentEvent.CANCELLED_BY_PLATFORM,
+        AppointmentEvent.EXPIRED,
+    }
 )
 
 
@@ -107,7 +112,12 @@ async def _deliver_payment_request(session: AsyncSession, payload: dict) -> None
     )
     await _deliver_notification(
         session,
-        {**payload, "notificationCommand": "APPOINTMENT_PENDING_PAYMENT", "channel": "EMAIL", "recipientUserId": payload["payerUserId"]},
+        {
+            **payload,
+            "notificationCommand": "APPOINTMENT_PENDING_PAYMENT",
+            "channel": "EMAIL",
+            "recipientUserId": payload["payerUserId"],
+        },
     )
 
 
@@ -171,7 +181,12 @@ async def _deliver(row: EventOutbox, session: AsyncSession) -> None:
     elif row.event_type == AppointmentEvent.CONFIRMED:
         await _deliver_consultation_session_request(session, payload)
         await _deliver_notification(
-            session, {**payload, "notificationCommand": payload.get("notificationCommand", "APPOINTMENT_CONFIRMED"), "channel": payload.get("channel", "EMAIL")}
+            session,
+            {
+                **payload,
+                "notificationCommand": payload.get("notificationCommand", "APPOINTMENT_CONFIRMED"),
+                "channel": payload.get("channel", "EMAIL"),
+            },
         )
     elif row.event_type == AppointmentEvent.RESCHEDULED:
         await _deliver_consultation_session_reschedule(session, payload)
@@ -187,7 +202,9 @@ async def _deliver(row: EventOutbox, session: AsyncSession) -> None:
 def _get_dispatcher() -> OutboxDispatcher:
     global _dispatcher
     if _dispatcher is None:
-        _dispatcher = OutboxDispatcher(name="appointments", session_factory=get_session_factory(), model=EventOutbox, deliver=_deliver)
+        _dispatcher = OutboxDispatcher(
+            name="appointments", session_factory=get_session_factory(), model=EventOutbox, deliver=_deliver
+        )
     return _dispatcher
 
 

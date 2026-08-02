@@ -27,8 +27,16 @@ from app.modules.appointments.application.schemas import CancelAppointmentReques
 from app.modules.appointments.domain.exceptions import AppointmentError
 from app.modules.identity.domain.enums import PermissionCode
 
-router = APIRouter(prefix="/appointments", tags=["Appointments — Booking"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
-provider_router = APIRouter(prefix="/appointments/provider", tags=["Appointments — Provider"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/appointments",
+    tags=["Appointments — Booking"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
+provider_router = APIRouter(
+    prefix="/appointments/provider",
+    tags=["Appointments — Provider"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:
@@ -38,7 +46,8 @@ def _require(auth: CurrentAuth, code: str) -> None:
 
 def _out(appointment, cancellation) -> dict:
     return CancellationOut(
-        appointment_id=appointment.id, status=appointment.status,
+        appointment_id=appointment.id,
+        status=appointment.status,
         cancellation_fee=float(cancellation.cancellation_fee) if cancellation.cancellation_fee is not None else None,
         refund_amount=float(cancellation.refund_amount) if cancellation.refund_amount is not None else None,
         currency=cancellation.currency,
@@ -60,7 +69,11 @@ async def cancel_appointment_patient(
         raise PermissionDeniedError()
 
     appointment, cancellation = await service.cancel(
-        appointment, canceller_type="PATIENT", cancelled_by=auth.user.id, reason_code=body.reason_code, comments=body.comments,
+        appointment,
+        canceller_type="PATIENT",
+        cancelled_by=auth.user.id,
+        reason_code=body.reason_code,
+        comments=body.comments,
         now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, appointment)
@@ -83,7 +96,11 @@ async def cancel_appointment_provider(
         raise AppointmentError.for_code("APPOINTMENT_NOT_FOUND")
 
     appointment, cancellation = await service.cancel(
-        appointment, canceller_type="PROVIDER", cancelled_by=auth.user.id, reason_code=body.reason_code, comments=body.comments,
+        appointment,
+        canceller_type="PROVIDER",
+        cancelled_by=auth.user.id,
+        reason_code=body.reason_code,
+        comments=body.comments,
         now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, appointment)

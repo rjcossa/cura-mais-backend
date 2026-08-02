@@ -57,7 +57,9 @@ class PaymentEventService:
         if appointment is None:
             raise AppointmentError.for_code("APPOINTMENT_NOT_FOUND")
         if appointment.payment_reference != payment_reference:
-            raise AppointmentError.for_code("APPOINTMENT_PAYMENT_AMOUNT_MISMATCH", "This payment does not belong to this appointment.")
+            raise AppointmentError.for_code(
+                "APPOINTMENT_PAYMENT_AMOUNT_MISMATCH", "This payment does not belong to this appointment."
+            )
 
         # Spec 15.5 — validate against the *booked* price snapshot, never
         # recalculate from a later provider-service price. Comparing via
@@ -73,7 +75,10 @@ class PaymentEventService:
             await self._processed_events.mark_processed(event_id, "PaymentCompleted")
             raise AppointmentError.for_code("APPOINTMENT_PAYMENT_CURRENCY_MISMATCH")
 
-        if appointment.status == AppointmentStatus.CONFIRMED.value and appointment.payment_status == PaymentStatus.PAID.value:
+        if (
+            appointment.status == AppointmentStatus.CONFIRMED.value
+            and appointment.payment_status == PaymentStatus.PAID.value
+        ):
             await self._processed_events.mark_processed(event_id, "PaymentCompleted")
             return appointment  # already applied
 

@@ -95,7 +95,10 @@ class BranchService:
         )
         await self._branches.add(branch)
         await self._outbox.enqueue(
-            PharmacyEvent.BRANCH_CREATED, {"branchId": str(branch.id), "pharmacyId": str(pharmacy.id)}, aggregate_id=branch.id, aggregate_type="PharmacyBranch"
+            PharmacyEvent.BRANCH_CREATED,
+            {"branchId": str(branch.id), "pharmacyId": str(pharmacy.id)},
+            aggregate_id=branch.id,
+            aggregate_type="PharmacyBranch",
         )
         return branch
 
@@ -114,28 +117,45 @@ class BranchService:
             setattr(branch, field, value)
         return branch
 
-    async def set_operating_hours(self, branch: PharmacyBranch, *, timezone: str, weekly_hours: list[dict], exceptions: list[dict]) -> PharmacyBranch:
+    async def set_operating_hours(
+        self, branch: PharmacyBranch, *, timezone: str, weekly_hours: list[dict], exceptions: list[dict]
+    ) -> PharmacyBranch:
         branch.timezone = timezone
         branch.operating_hours = {"weeklyHours": weekly_hours, "exceptions": exceptions}
         return branch
 
-    async def activate_branch(self, branch: PharmacyBranch, pharmacy: Pharmacy, *, now: datetime.datetime) -> PharmacyBranch:
-        if pharmacy.operational_status != "ACTIVE" or pharmacy.verification_status not in {"VERIFIED", "CONDITIONALLY_VERIFIED"}:
-            raise PharmacyError.for_code("PHARMACY_BRANCH_ACTIVATION_NOT_ALLOWED", "The owning pharmacy is not verified and active.")
+    async def activate_branch(
+        self, branch: PharmacyBranch, pharmacy: Pharmacy, *, now: datetime.datetime
+    ) -> PharmacyBranch:
+        if pharmacy.operational_status != "ACTIVE" or pharmacy.verification_status not in {
+            "VERIFIED",
+            "CONDITIONALLY_VERIFIED",
+        }:
+            raise PharmacyError.for_code(
+                "PHARMACY_BRANCH_ACTIVATION_NOT_ALLOWED", "The owning pharmacy is not verified and active."
+            )
         if not branch.address_line_1 or not branch.timezone:
-            raise PharmacyError.for_code("PHARMACY_BRANCH_ACTIVATION_NOT_ALLOWED", "Branch address and time zone are required.")
+            raise PharmacyError.for_code(
+                "PHARMACY_BRANCH_ACTIVATION_NOT_ALLOWED", "Branch address and time zone are required."
+            )
         assignments = await self._staff.list_for_pharmacy(pharmacy.id, status="ACTIVE")
         has_manager = any(
-            a.assignment_role in {"BRANCH_MANAGER", "PHARMACY_OWNER", "PHARMACY_ADMIN"} and (a.branch_id in (None, branch.id))
+            a.assignment_role in {"BRANCH_MANAGER", "PHARMACY_OWNER", "PHARMACY_ADMIN"}
+            and (a.branch_id in (None, branch.id))
             for a in assignments
         )
         if not has_manager:
-            raise PharmacyError.for_code("PHARMACY_BRANCH_ACTIVATION_NOT_ALLOWED", "At least one authorised branch manager must be assigned.")
+            raise PharmacyError.for_code(
+                "PHARMACY_BRANCH_ACTIVATION_NOT_ALLOWED", "At least one authorised branch manager must be assigned."
+            )
 
         branch.status = "ACTIVE"
         branch.activated_at = now
         await self._outbox.enqueue(
-            PharmacyEvent.BRANCH_ACTIVATED, {"branchId": str(branch.id)}, aggregate_id=branch.id, aggregate_type="PharmacyBranch"
+            PharmacyEvent.BRANCH_ACTIVATED,
+            {"branchId": str(branch.id)},
+            aggregate_id=branch.id,
+            aggregate_type="PharmacyBranch",
         )
         return branch
 
@@ -143,11 +163,16 @@ class BranchService:
         branch.status = "TEMPORARILY_CLOSED"
         branch.temporarily_closed_at = now
         await self._outbox.enqueue(
-            PharmacyEvent.BRANCH_TEMPORARILY_CLOSED, {"branchId": str(branch.id)}, aggregate_id=branch.id, aggregate_type="PharmacyBranch"
+            PharmacyEvent.BRANCH_TEMPORARILY_CLOSED,
+            {"branchId": str(branch.id)},
+            aggregate_id=branch.id,
+            aggregate_type="PharmacyBranch",
         )
         return branch
 
-    async def suspend_branch(self, branch: PharmacyBranch, *, reason_code: str, now: datetime.datetime, comments: str | None = None) -> PharmacyBranch:
+    async def suspend_branch(
+        self, branch: PharmacyBranch, *, reason_code: str, now: datetime.datetime, comments: str | None = None
+    ) -> PharmacyBranch:
         branch.status = "SUSPENDED"
         branch.suspended_at = now
         await self._outbox.enqueue(

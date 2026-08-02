@@ -102,8 +102,11 @@ class ProviderPortAdapter:
     async def activate_provider(self, provider_id: uuid.UUID, *, approval_reference: str) -> None:
         provider = await self._require_by_user_id(provider_id)
         await self._profile.activate_provider(
-            provider, approval_reference=approval_reference, approval_valid_until=None,
-            source_reference=approval_reference, changed_by=None,
+            provider,
+            approval_reference=approval_reference,
+            approval_valid_until=None,
+            source_reference=approval_reference,
+            changed_by=None,
         )
         await self._registrations.mark_all_verified(provider.id, verified_by=None)
         await self._qualifications.mark_all_verified(provider.id, verified_by=None)
@@ -111,8 +114,12 @@ class ProviderPortAdapter:
     async def suspend_provider(self, provider_id: uuid.UUID, *, reason: str) -> None:
         provider = await self._require_by_user_id(provider_id)
         await self._profile.suspend_provider(
-            provider, reason_code=reason, comments=None, source_type="ONBOARDING_DECISION",
-            source_reference=None, changed_by=None,
+            provider,
+            reason_code=reason,
+            comments=None,
+            source_type="ONBOARDING_DECISION",
+            source_reference=None,
+            changed_by=None,
         )
         await self._services.suspend_all_active(provider.id)
 

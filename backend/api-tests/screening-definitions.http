@@ -20,6 +20,7 @@
 
 ### Log in as the author (reviewer role)
 # @name authorLogin
+# Test Case: TC-SCR-DEF-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -34,6 +35,7 @@ Content-Type: application/json
 
 ### Log in as the approver
 # @name approverLogin
+# Test Case: TC-SCR-DEF-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -48,6 +50,7 @@ Content-Type: application/json
 
 ### Create a platform screening template (spec 7.1) — starts as version 1 DRAFT
 # @name createTemplate
+# Test Case: TC-SCR-DEF-003
 POST {{apiPrefix}}/screening-definitions/templates
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -71,6 +74,7 @@ Content-Type: application/json
 
 ### Add a section (spec 9.1)
 # @name addSection
+# Test Case: TC-SCR-DEF-004
 POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/sections
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -87,6 +91,7 @@ Content-Type: application/json
 
 ### Add a YES_NO question (spec 10.1)
 # @name addChestPainQuestion
+# Test Case: TC-SCR-DEF-005
 POST {{apiPrefix}}/screening-definitions/sections/{{sectionId}}/questions
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -105,6 +110,7 @@ Content-Type: application/json
 
 ### Add a second question — shortness of breath
 # @name addBreathQuestion
+# Test Case: TC-SCR-DEF-006
 POST {{apiPrefix}}/screening-definitions/sections/{{sectionId}}/questions
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -119,6 +125,7 @@ Content-Type: application/json
 
 ### Add a SINGLE_CHOICE severity question (spec 10.1)
 # @name addSeverityQuestion
+# Test Case: TC-SCR-DEF-007
 POST {{apiPrefix}}/screening-definitions/sections/{{sectionId}}/questions
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -137,6 +144,7 @@ Content-Type: application/json
 
 ### Add options to the severity question (spec 10.5) — a choice question
 ### needs >= 2 active options before the version can pass validation
+# Test Case: TC-SCR-DEF-008
 POST {{apiPrefix}}/screening-definitions/questions/{{severityQuestionId}}/options
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -150,6 +158,7 @@ Content-Type: application/json
 
 ###
 
+# Test Case: TC-SCR-DEF-009
 POST {{apiPrefix}}/screening-definitions/questions/{{severityQuestionId}}/options
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -164,6 +173,7 @@ Content-Type: application/json
 ### Add a visibility rule (spec 11.1) — a follow-up detail question only
 ### shown once chest pain is confirmed. Add the target question first.
 # @name addDetailsQuestion
+# Test Case: TC-SCR-DEF-010
 POST {{apiPrefix}}/screening-definitions/sections/{{sectionId}}/questions
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -182,6 +192,7 @@ Content-Type: application/json
 
 ###
 
+# Test Case: TC-SCR-DEF-011
 POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/visibility-rules
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -199,6 +210,7 @@ Content-Type: application/json
 
 ### Add a scoring dimension (spec 12.1)
 # @name addDimension
+# Test Case: TC-SCR-DEF-012
 POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/scoring-dimensions
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -216,6 +228,7 @@ Content-Type: application/json
 @dimensionId = {{addDimension.response.body.$.data.id}}
 
 ### Add a scoring rule (spec 12.2)
+# Test Case: TC-SCR-DEF-013
 POST {{apiPrefix}}/screening-definitions/scoring-dimensions/{{dimensionId}}/rules
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -229,6 +242,7 @@ Content-Type: application/json
 ### Add the emergency evaluation rule (spec 13.1) — must include a
 ### REQUIRE_EMERGENCY_ACKNOWLEDGEMENT action or the version will fail
 ### validation at submit/publish time
+# Test Case: TC-SCR-DEF-014
 POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/evaluation-rules
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -258,6 +272,7 @@ Content-Type: application/json
 ### rules/scoring, plus live validation status. Note the current
 ### "version" (optimistic-lock) number returned for the next request.
 # @name getVersion
+# Test Case: TC-SCR-DEF-015
 GET {{apiPrefix}}/screening-definitions/versions/{{versionId}}
 Authorization: Bearer {{authorToken}}
 
@@ -269,6 +284,7 @@ Authorization: Bearer {{authorToken}}
 ### 8 — see UpdateVersionContentRequest's docstring). Required whenever
 ### the version defines an EMERGENCY evaluation rule, or validation will
 ### report SCREENING_EMERGENCY_RULE_REQUIRED.
+# Test Case: TC-SCR-DEF-016
 PATCH {{apiPrefix}}/screening-definitions/versions/{{versionId}}
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -282,11 +298,13 @@ Content-Type: application/json
 }
 
 ### Validate without submitting (spec 8.4) — should now report valid: true
+# Test Case: TC-SCR-DEF-017
 POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/validate
 Authorization: Bearer {{authorToken}}
 
 ### Submit for review (spec 8.5)
 # @name submitReview
+# Test Case: TC-SCR-DEF-018
 POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/submit-review
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -297,6 +315,7 @@ Content-Type: application/json
 }
 
 ### Approve — must be a DIFFERENT user than the author (maker-checker, spec 5.4)
+# Test Case: TC-SCR-DEF-019
 POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/approve
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json
@@ -306,6 +325,7 @@ Content-Type: application/json
 }
 
 ### Publish (spec 8.8)
+# Test Case: TC-SCR-DEF-020
 POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/publish
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json
@@ -313,11 +333,13 @@ Content-Type: application/json
 {}
 
 ### Confirm the template now points at the published version
+# Test Case: TC-SCR-DEF-021
 GET {{apiPrefix}}/screening-definitions/templates/{{templateId}}
 Authorization: Bearer {{authorToken}}
 
 ### Clone the published version into a fresh draft (spec 8.3)
 # @name cloneVersion
+# Test Case: TC-SCR-DEF-022
 POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/clone
 Authorization: Bearer {{authorToken}}
 Content-Type: application/json
@@ -331,10 +353,12 @@ Content-Type: application/json
 @cloneVersionId = {{cloneVersion.response.body.$.data.id}}
 
 ### The clone is a new DRAFT — confirm question codes were preserved
+# Test Case: TC-SCR-DEF-023
 GET {{apiPrefix}}/screening-definitions/versions/{{cloneVersionId}}
 Authorization: Bearer {{authorToken}}
 
 ### Retire the original published version (spec 8.9)
+# Test Case: TC-SCR-DEF-024
 POST {{apiPrefix}}/screening-definitions/versions/{{versionId}}/retire
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json

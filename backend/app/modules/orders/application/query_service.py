@@ -84,9 +84,13 @@ class OrderQueryService:
         # (`require_pharmacy_staff`/`CurrentPharmacyId`) — covers every
         # branch of that pharmacy, matching spec 12.1's "seller endpoints"
         # framing rather than a single-branch scope.
-        return await self._seller_orders.search(seller_id=seller_id, commercial_status=commercial_status, page=page, size=size)
+        return await self._seller_orders.search(
+            seller_id=seller_id, commercial_status=commercial_status, page=page, size=size
+        )
 
-    async def get_seller_order_for_seller(self, seller_order_id: uuid.UUID, *, seller_id: uuid.UUID) -> tuple[SellerOrder, list[OrderItem]]:
+    async def get_seller_order_for_seller(
+        self, seller_order_id: uuid.UUID, *, seller_id: uuid.UUID
+    ) -> tuple[SellerOrder, list[OrderItem]]:
         seller_order = await self._seller_orders.get_by_id(seller_order_id)
         if seller_order is None or seller_order.seller_id != seller_id:
             raise OrderError.for_code("SELLER_ORDER_SCOPE_DENIED")

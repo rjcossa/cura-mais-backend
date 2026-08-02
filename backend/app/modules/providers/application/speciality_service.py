@@ -26,7 +26,10 @@ _VERIFIED_STATUSES = {"VERIFIED", "CONDITIONALLY_VERIFIED"}
 
 class SpecialityService:
     def __init__(
-        self, speciality_repo: SpecialityRepository, completeness_service: CompletenessService, outbox_repo: OutboxRepository
+        self,
+        speciality_repo: SpecialityRepository,
+        completeness_service: CompletenessService,
+        outbox_repo: OutboxRepository,
     ) -> None:
         self._specialities = speciality_repo
         self._completeness = completeness_service
@@ -37,7 +40,9 @@ class SpecialityService:
     async def list_reference(
         self, *, provider_type: str | None, parent_code: str | None, active: bool | None
     ) -> list[MedicalSpeciality]:
-        return await self._specialities.list_reference(provider_type=provider_type, parent_code=parent_code, active=active)
+        return await self._specialities.list_reference(
+            provider_type=provider_type, parent_code=parent_code, active=active
+        )
 
     # --- Provider assignments ------------------------------------------------------
 

@@ -23,7 +23,9 @@ async def _patient(session_factory):
 async def test_start_first_session(client, session_factory):
     patient_id, headers = await _patient(session_factory)
     definition = register_test_screening_definition()
-    assignment_id = await make_screening_assignment(session_factory, patient_id=patient_id, template_version_id=definition.version_id)
+    assignment_id = await make_screening_assignment(
+        session_factory, patient_id=patient_id, template_version_id=definition.version_id
+    )
 
     r = await client.post(
         f"/api/v1/screenings/assignments/{assignment_id}/sessions",
@@ -42,7 +44,9 @@ async def test_start_first_session(client, session_factory):
 async def test_resume_existing_session_does_not_create_new_attempt(client, session_factory):
     patient_id, headers = await _patient(session_factory)
     definition = register_test_screening_definition()
-    assignment_id = await make_screening_assignment(session_factory, patient_id=patient_id, template_version_id=definition.version_id, maximum_attempts=2)
+    assignment_id = await make_screening_assignment(
+        session_factory, patient_id=patient_id, template_version_id=definition.version_id, maximum_attempts=2
+    )
 
     r1 = await client.post(
         f"/api/v1/screenings/assignments/{assignment_id}/sessions",
@@ -63,7 +67,9 @@ async def test_attempt_limit_exceeded(client, session_factory):
 
     patient_id, headers = await _patient(session_factory)
     definition = register_test_screening_definition()
-    assignment_id = await make_screening_assignment(session_factory, patient_id=patient_id, template_version_id=definition.version_id, maximum_attempts=1)
+    assignment_id = await make_screening_assignment(
+        session_factory, patient_id=patient_id, template_version_id=definition.version_id, maximum_attempts=1
+    )
 
     r1 = await client.post(
         f"/api/v1/screenings/assignments/{assignment_id}/sessions",
@@ -92,7 +98,9 @@ async def test_unauthorised_user_cannot_start_session_for_another_patient(client
     patient_id, _ = await _patient(session_factory)
     _, other_headers = await _patient(session_factory)
     definition = register_test_screening_definition()
-    assignment_id = await make_screening_assignment(session_factory, patient_id=patient_id, template_version_id=definition.version_id)
+    assignment_id = await make_screening_assignment(
+        session_factory, patient_id=patient_id, template_version_id=definition.version_id
+    )
 
     r = await client.post(
         f"/api/v1/screenings/assignments/{assignment_id}/sessions",
@@ -107,7 +115,9 @@ async def test_expired_assignment_cannot_start_session(client, session_factory):
     patient_id, headers = await _patient(session_factory)
     definition = register_test_screening_definition()
     assignment_id = await make_screening_assignment(
-        session_factory, patient_id=patient_id, template_version_id=definition.version_id,
+        session_factory,
+        patient_id=patient_id,
+        template_version_id=definition.version_id,
         due_at=datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=1),
     )
 
@@ -123,7 +133,9 @@ async def test_expired_assignment_cannot_start_session(client, session_factory):
 async def test_abandon_session(client, session_factory):
     patient_id, headers = await _patient(session_factory)
     definition = register_test_screening_definition()
-    assignment_id = await make_screening_assignment(session_factory, patient_id=patient_id, template_version_id=definition.version_id)
+    assignment_id = await make_screening_assignment(
+        session_factory, patient_id=patient_id, template_version_id=definition.version_id
+    )
 
     started = await client.post(
         f"/api/v1/screenings/assignments/{assignment_id}/sessions",
@@ -140,7 +152,9 @@ async def test_abandon_session(client, session_factory):
 async def test_get_runtime_form_reflects_visibility(client, session_factory):
     patient_id, headers = await _patient(session_factory)
     definition = register_test_screening_definition()
-    assignment_id = await make_screening_assignment(session_factory, patient_id=patient_id, template_version_id=definition.version_id)
+    assignment_id = await make_screening_assignment(
+        session_factory, patient_id=patient_id, template_version_id=definition.version_id
+    )
 
     started = await client.post(
         f"/api/v1/screenings/assignments/{assignment_id}/sessions",

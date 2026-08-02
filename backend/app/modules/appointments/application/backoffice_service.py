@@ -86,7 +86,10 @@ class BackOfficeService:
     async def manually_confirm(
         self, appointment: Appointment, *, performed_by: uuid.UUID, reason: str, now: datetime.datetime
     ) -> Appointment:
-        if appointment.status not in {AppointmentStatus.PENDING_PAYMENT.value, AppointmentStatus.PENDING_CONFIRMATION.value}:
+        if appointment.status not in {
+            AppointmentStatus.PENDING_PAYMENT.value,
+            AppointmentStatus.PENDING_CONFIRMATION.value,
+        }:
             raise AppointmentError.for_code(
                 "APPOINTMENT_STATE_INVALID", "Only a pending appointment can be manually confirmed."
             )
@@ -110,7 +113,11 @@ class BackOfficeService:
         )
         await self._outbox.enqueue(
             AppointmentEvent.CONFIRMED,
-            {"appointmentId": str(appointment.id), "appointmentNumber": appointment.appointment_number, "manualOverride": True},
+            {
+                "appointmentId": str(appointment.id),
+                "appointmentNumber": appointment.appointment_number,
+                "manualOverride": True,
+            },
             aggregate_id=appointment.id,
         )
         return appointment
@@ -186,7 +193,12 @@ class BackOfficeService:
         now: datetime.datetime,
     ) -> Appointment:
         hold, token = await self._holds.create_hold(
-            slot_id=slot_id, booking_user_id=patient_id, patient_id=patient_id, participant_count=1, idempotency_key=None, now=now
+            slot_id=slot_id,
+            booking_user_id=patient_id,
+            patient_id=patient_id,
+            participant_count=1,
+            idempotency_key=None,
+            now=now,
         )
         appointment = await self._booking.create_appointment(
             hold_id=hold.id,

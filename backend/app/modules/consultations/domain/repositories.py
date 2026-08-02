@@ -139,9 +139,7 @@ class PresenceSessionRepository(Protocol):
     async def get_by_provider_join_event(
         self, communication_session_id: uuid.UUID, provider_join_event_id: str
     ) -> ConsultationPresenceSession | None: ...
-    async def list_open_for_session(
-        self, communication_session_id: uuid.UUID
-    ) -> list[ConsultationPresenceSession]: ...
+    async def list_open_for_session(self, communication_session_id: uuid.UUID) -> list[ConsultationPresenceSession]: ...
     async def flush(self) -> None: ...
 
 
@@ -159,7 +157,9 @@ class MessageRepository(Protocol):
 
 
 class MessageReceiptRepository(Protocol):
-    async def upsert_delivered(self, message_id: uuid.UUID, participant_id: uuid.UUID, *, now: datetime.datetime) -> None: ...
+    async def upsert_delivered(
+        self, message_id: uuid.UUID, participant_id: uuid.UUID, *, now: datetime.datetime
+    ) -> None: ...
 
 
 class NoteRepository(Protocol):
@@ -248,7 +248,9 @@ class IncidentRepository(Protocol):
 
 class ProcessedEventRepository(Protocol):
     async def has_processed(self, event_id: uuid.UUID) -> bool: ...
-    async def mark_processed(self, event_id: uuid.UUID, event_type: str, *, source_module: str | None = None) -> None: ...
+    async def mark_processed(
+        self, event_id: uuid.UUID, event_type: str, *, source_module: str | None = None
+    ) -> None: ...
 
 
 class OutboxRepository(Protocol):

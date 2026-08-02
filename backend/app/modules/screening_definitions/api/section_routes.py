@@ -27,7 +27,11 @@ from app.modules.screening_definitions.application.section_service import Sectio
 from app.modules.screening_definitions.application.template_service import TemplateService
 from app.modules.screening_definitions.application.version_service import VersionService
 
-router = APIRouter(prefix="/screening-definitions", tags=["Screening Definitions — Sections"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screening-definitions",
+    tags=["Screening Definitions — Sections"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _out(section) -> dict:
@@ -35,7 +39,11 @@ def _out(section) -> dict:
 
 
 async def _require_write_for_version(
-    auth: CurrentAuth, db: DbSession, template_service: TemplateService, version_service: VersionService, version_id: uuid.UUID
+    auth: CurrentAuth,
+    db: DbSession,
+    template_service: TemplateService,
+    version_service: VersionService,
+    version_id: uuid.UUID,
 ) -> None:
     version = await version_service.get_version(version_id)
     template = await template_service.get_template(version.template_id)
@@ -53,7 +61,14 @@ async def add_section(
     service: Annotated[SectionService, Depends(get_section_service)],
 ):
     await _require_write_for_version(auth, db, template_service, version_service, version_id)
-    section = await service.add_section(version_id, code=body.code, title=body.title, description=body.description, display_order=body.display_order, optional=body.optional)
+    section = await service.add_section(
+        version_id,
+        code=body.code,
+        title=body.title,
+        description=body.description,
+        display_order=body.display_order,
+        optional=body.optional,
+    )
     await flush_and_refresh(db, section)
     return success(_out(section))
 

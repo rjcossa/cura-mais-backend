@@ -1,0 +1,178 @@
+### Pharmacies — Back Office
+### Pharmacy search/detail, suspension and reinstatement, marketplace
+### visibility, branch suspension, and listing moderation (spec 16.1-16.6).
+###
+### Not available in this build: order search, operational cancellation,
+### inventory correction and recall response (16.7-16.10) — all of them
+### need the order/fulfilment aggregates, which Orders owns rather than
+### Pharmacies. See PHARMACIES_MODULE_HANDOFF.md.
+###
+### Bootstrap:
+###   python -m scripts.create_user --email pharmacy.backoffice.test@example.com --role BACK_OFFICE_APPROVER
+### APPROVER, not REVIEWER: suspend/reinstate/hide/publish and listing
+### moderation are all approver-gated.
+###
+### Run `pharmacies-self-service.http` first so a pharmacy, branch and
+### listing exist to administer.
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@approverEmail = pharmacy.backoffice.test@example.com
+@approverPassword = SuperSecret123!
+
+@pharmacyId = REPLACE_WITH_A_PHARMACY_ID
+@branchId = REPLACE_WITH_A_BRANCH_ID
+@listingId = REPLACE_WITH_A_LISTING_ID
+
+### Log in as back-office approver
+# @name approverLogin
+# Test Case: TC-PHAR-BO-001
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{approverEmail}}",
+  "password": "{{approverPassword}}"
+}
+
+###
+
+@approverToken = {{approverLogin.response.body.$.data.accessToken}}
+
+### ---------------------------------------------------------------------
+### Pharmacy administration (spec 16.1-16.4)
+### ---------------------------------------------------------------------
+
+### Search pharmacies
+# Test Case: TC-PHAR-BO-002
+GET {{apiPrefix}}/back-office/pharmacies?name=Example&countryCode=MZ&page=0&size=20
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Pharmacy detail (pharmacy + its branches)
+# Test Case: TC-PHAR-BO-003
+GET {{apiPrefix}}/back-office/pharmacies/{{pharmacyId}}
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Suspend a pharmacy
+### Operational status only. A suspended pharmacy's branches stop being
+### sellable — Orders re-checks branch/pharmacy state at checkout submission
+### and rejects that seller order rather than the whole basket.
+# Test Case: TC-PHAR-BO-004
+POST {{apiPrefix}}/back-office/pharmacies/{{pharmacyId}}/suspend
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "LICENCE_REVIEW",
+  "comments": "Pending licence verification."
+}
+
+###
+
+### Reinstate a pharmacy
+# Test Case: TC-PHAR-BO-005
+POST {{apiPrefix}}/back-office/pharmacies/{{pharmacyId}}/reinstate
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{}
+
+###
+
+### Hide from the marketplace
+### Marketplace visibility is a separate dimension from operational status:
+### a hidden pharmacy is still operating, it just isn't discoverable.
+# Test Case: TC-PHAR-BO-006
+POST {{apiPrefix}}/back-office/pharmacies/{{pharmacyId}}/hide
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "OPERATIONAL_REVIEW"
+}
+
+###
+
+### Publish to the marketplace
+# Test Case: TC-PHAR-BO-007
+POST {{apiPrefix}}/back-office/pharmacies/{{pharmacyId}}/publish
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Suspend one branch
+# Test Case: TC-PHAR-BO-008
+POST {{apiPrefix}}/back-office/pharmacies/{{pharmacyId}}/branches/{{branchId}}/suspend
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "LICENCE_REVIEW",
+  "comments": "Branch temporarily suspended."
+}
+
+### ---------------------------------------------------------------------
+### Listing search and moderation (spec 16.5-16.6)
+### ---------------------------------------------------------------------
+
+### Search listings
+### `classification` and `recalled` are the two spec-16.5 filters that were
+### missing until they were added alongside this collection.
+### `recalled` keys off `recalled_at` (the recall record) rather than
+### `status = 'RECALLED'` (the operational consequence, which can be lifted
+### independently).
+# Test Case: TC-PHAR-BO-009
+GET {{apiPrefix}}/back-office/pharmacy-listings?pharmacyId={{pharmacyId}}&status=ACTIVE&page=0&size=20
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Search listings — prescription-only, not recalled
+# Test Case: TC-PHAR-BO-010
+GET {{apiPrefix}}/back-office/pharmacy-listings?classification=PRESCRIPTION_ONLY&recalled=false&page=0&size=20
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Search listings — everything currently recalled
+# Test Case: TC-PHAR-BO-011
+GET {{apiPrefix}}/back-office/pharmacy-listings?recalled=true&page=0&size=20
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Listing detail
+# Test Case: TC-PHAR-BO-012
+GET {{apiPrefix}}/back-office/pharmacy-listings/{{listingId}}
+Authorization: Bearer {{approverToken}}
+
+###
+
+### Reject a listing's moderation
+# Test Case: TC-PHAR-BO-013
+POST {{apiPrefix}}/back-office/pharmacy-listings/{{listingId}}/reject
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "comments": "Missing documentation."
+}
+
+###
+
+### Approve a listing's moderation
+### Only after approval can a moderation-required listing be activated by
+### the pharmacy.
+# Test Case: TC-PHAR-BO-014
+POST {{apiPrefix}}/back-office/pharmacy-listings/{{listingId}}/approve
+Authorization: Bearer {{approverToken}}
+Content-Type: application/json
+
+{
+  "comments": "Looks good."
+}

@@ -54,8 +54,14 @@ async def test_material_field_update_on_verified_provider_fires_event(client, se
 
     async with session_factory() as session:
         rows = (
-            await session.execute(select(EventOutbox).where(EventOutbox.event_type == "ProviderMaterialChangeDetected"))
-        ).scalars().all()
+            (
+                await session.execute(
+                    select(EventOutbox).where(EventOutbox.event_type == "ProviderMaterialChangeDetected")
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert any("last_name" in (row.payload or {}).get("changedFields", []) for row in rows)
 
 
@@ -99,7 +105,11 @@ async def test_completeness_reaches_100_after_final_mandatory_field(client, sess
         },
         headers=headers,
     )
-    await client.post("/api/v1/providers/me/languages", json={"languageCode": "pt", "proficiency": "NATIVE", "canConsult": True}, headers=headers)
+    await client.post(
+        "/api/v1/providers/me/languages",
+        json={"languageCode": "pt", "proficiency": "NATIVE", "canConsult": True},
+        headers=headers,
+    )
 
     r = await client.get("/api/v1/reference-data/provider-specialities?providerType=DOCTOR")
     speciality_id = r.json()["data"][0]["id"]

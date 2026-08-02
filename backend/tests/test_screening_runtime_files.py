@@ -27,8 +27,13 @@ def _file_definition(*, required: bool = True):
     return register_test_screening_definition(
         questions=[
             PublishedQuestion(
-                id=uuid.uuid4(), code="RASH_PHOTO", question_type="IMAGE_UPLOAD", section_code="MAIN",
-                prompt={"en": "Photo of the rash"}, required=required, display_order=1,
+                id=uuid.uuid4(),
+                code="RASH_PHOTO",
+                question_type="IMAGE_UPLOAD",
+                section_code="MAIN",
+                prompt={"en": "Photo of the rash"},
+                required=required,
+                display_order=1,
                 answer_configuration={"allowedMimeTypes": ["image/jpeg", "image/png"], "maxFileSizeBytes": 5_000_000},
             ),
         ],
@@ -37,7 +42,9 @@ def _file_definition(*, required: bool = True):
 
 
 async def _start(client, session_factory, headers, patient_id, definition):
-    assignment_id = await make_screening_assignment(session_factory, patient_id=patient_id, template_version_id=definition.version_id)
+    assignment_id = await make_screening_assignment(
+        session_factory, patient_id=patient_id, template_version_id=definition.version_id
+    )
     return await start_test_screening_session(client, headers, assignment_id)
 
 
@@ -104,7 +111,9 @@ async def test_confirmed_file_completes_the_answer(client, session_factory):
     answer_file_id = upload.json()["data"]["answerFileId"]
 
     confirm = await client.post(
-        f"/api/v1/screenings/sessions/{session_id}/files/{answer_file_id}/confirm", json={"checksum": "abc123"}, headers=headers
+        f"/api/v1/screenings/sessions/{session_id}/files/{answer_file_id}/confirm",
+        json={"checksum": "abc123"},
+        headers=headers,
     )
     assert confirm.status_code == 200, confirm.text
     assert confirm.json()["data"]["processingStatus"] == "AVAILABLE"

@@ -25,6 +25,15 @@ from app.modules.nutrition.domain.models import (
     NutritionEventOutbox,
     NutritionGoal,
     NutritionMeasurement,
+    NutritionPlan,
+    NutritionPlanDay,
+    NutritionPlanItem,
+    NutritionPlanItemAlternative,
+    NutritionPlanMeal,
+    NutritionPlanTarget,
+    NutritionPlanValidationFinding,
+    NutritionPlanValidationRun,
+    NutritionPlanVersion,
     NutritionRecipeIngredient,
     NutritionRecipeTemplate,
     NutritionRecipeVersion,
@@ -32,9 +41,7 @@ from app.modules.nutrition.domain.models import (
 )
 from app.modules.nutrition.infrastructure import numbering
 
-_OPEN_ENGAGEMENT_STATUSES = tuple(
-    s.value for s in EngagementStatus if s not in TERMINAL_ENGAGEMENT_STATUSES
-)
+_OPEN_ENGAGEMENT_STATUSES = tuple(s.value for s in EngagementStatus if s not in TERMINAL_ENGAGEMENT_STATUSES)
 
 
 class SqlAlchemyNutritionEngagementRepository:
@@ -105,7 +112,9 @@ class SqlAlchemyNutritionEngagementRepository:
             conditions.append(NutritionEngagement.engagement_type == engagement_type)
 
         count_stmt = select(func.count()).select_from(NutritionEngagement)
-        list_stmt = select(NutritionEngagement).order_by(NutritionEngagement.updated_at.desc()).offset(page * size).limit(size)
+        list_stmt = (
+            select(NutritionEngagement).order_by(NutritionEngagement.updated_at.desc()).offset(page * size).limit(size)
+        )
         for cond in conditions:
             count_stmt = count_stmt.where(cond)
             list_stmt = list_stmt.where(cond)
@@ -342,7 +351,9 @@ class SqlAlchemyOutboxRepository:
         aggregate_type: str = "NutritionEngagement",
     ) -> None:
         self._session.add(
-            NutritionEventOutbox(event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload)
+            NutritionEventOutbox(
+                event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload
+            )
         )
         await self._session.flush()
 
@@ -361,9 +372,7 @@ class SqlAlchemyNutritionCalculationRepository:
 
     async def get_by_id_for_update(self, calculation_id: uuid.UUID) -> NutritionCalculationRecord | None:
         stmt = (
-            select(NutritionCalculationRecord)
-            .where(NutritionCalculationRecord.id == calculation_id)
-            .with_for_update()
+            select(NutritionCalculationRecord).where(NutritionCalculationRecord.id == calculation_id).with_for_update()
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
@@ -376,9 +385,7 @@ class SqlAlchemyNutritionCalculationRepository:
         stmt = stmt.order_by(NutritionCalculationRecord.calculated_at.desc())
         return list((await self._session.execute(stmt)).scalars().all())
 
-    async def get_latest(
-        self, engagement_id: uuid.UUID, *, calculation_type: str
-    ) -> NutritionCalculationRecord | None:
+    async def get_latest(self, engagement_id: uuid.UUID, *, calculation_type: str) -> NutritionCalculationRecord | None:
         """Most recent usable result of a type for an engagement.
 
         Excludes `SUPERSEDED`/`FAILED`/`NOT_CALCULABLE` because this is what
@@ -519,7 +526,9 @@ class SqlAlchemyNutritionRecipeVersionRepository:
         )
         return (await self._session.execute(stmt)).scalar_one() + 1
 
-    async def list_pending_moderation(self, *, page: int = 0, size: int = 20) -> tuple[list[NutritionRecipeVersion], int]:
+    async def list_pending_moderation(
+        self, *, page: int = 0, size: int = 20
+    ) -> tuple[list[NutritionRecipeVersion], int]:
         condition = NutritionRecipeVersion.status == "PENDING_MODERATION"
         total = (
             await self._session.execute(select(func.count()).select_from(NutritionRecipeVersion).where(condition))
@@ -573,3 +582,283 @@ class SqlAlchemyNutritionRecipeIngredientRepository:
             NutritionRecipeIngredient.recipe_version_id == recipe_version_id
         )
         return (await self._session.execute(stmt)).scalar_one() + 1
+
+
+class SqlAlchemyNutritionPlanRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, plan: NutritionPlan) -> None:
+        self._session.add(plan)
+        await self._session.flush()
+
+    async def get_by_id(self, plan_id: uuid.UUID) -> NutritionPlan | None:
+        stmt = select(NutritionPlan).where(NutritionPlan.id == plan_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def get_by_id_for_update(self, plan_id: uuid.UUID) -> NutritionPlan | None:
+        stmt = select(NutritionPlan).where(NutritionPlan.id == plan_id).with_for_update()
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def next_number(self, *, now: datetime.datetime) -> str:
+        return await numbering.next_plan_number(self._session, now=now)
+
+    async def list_for_engagement(self, engagement_id: uuid.UUID, *, status: str | None = None) -> list[NutritionPlan]:
+        conditions = [NutritionPlan.engagement_id == engagement_id]
+        if status:
+            conditions.append(NutritionPlan.status == status)
+        stmt = select(NutritionPlan).where(and_(*conditions)).order_by(NutritionPlan.created_at.desc())
+        return list((await self._session.execute(stmt)).scalars().all())
+
+
+class SqlAlchemyNutritionPlanVersionRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, version: NutritionPlanVersion) -> None:
+        self._session.add(version)
+        await self._session.flush()
+
+    async def get_by_id(self, version_id: uuid.UUID) -> NutritionPlanVersion | None:
+        stmt = select(NutritionPlanVersion).where(NutritionPlanVersion.id == version_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def get_by_id_for_update(self, version_id: uuid.UUID) -> NutritionPlanVersion | None:
+        stmt = select(NutritionPlanVersion).where(NutritionPlanVersion.id == version_id).with_for_update()
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def list_for_plan(self, plan_id: uuid.UUID) -> list[NutritionPlanVersion]:
+        stmt = (
+            select(NutritionPlanVersion)
+            .where(NutritionPlanVersion.plan_id == plan_id)
+            .order_by(NutritionPlanVersion.version_number.desc())
+        )
+        return list((await self._session.execute(stmt)).scalars().all())
+
+    async def get_open_draft(self, plan_id: uuid.UUID) -> NutritionPlanVersion | None:
+        """The one mutable version, if any. Backed by the partial unique
+        index `ux_nutrition_plan_open_draft`, so this can never return the
+        second of two.
+        """
+        stmt = select(NutritionPlanVersion).where(
+            NutritionPlanVersion.plan_id == plan_id,
+            NutritionPlanVersion.status.in_(["DRAFT", "PENDING_REVIEW"]),
+        )
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def next_version_number(self, plan_id: uuid.UUID) -> int:
+        stmt = select(func.coalesce(func.max(NutritionPlanVersion.version_number), 0)).where(
+            NutritionPlanVersion.plan_id == plan_id
+        )
+        return (await self._session.execute(stmt)).scalar_one() + 1
+
+    async def list_pending_review(self, *, page: int = 0, size: int = 20) -> tuple[list[NutritionPlanVersion], int]:
+        condition = NutritionPlanVersion.status == "PENDING_REVIEW"
+        total = (
+            await self._session.execute(select(func.count()).select_from(NutritionPlanVersion).where(condition))
+        ).scalar_one()
+        rows = list(
+            (
+                await self._session.execute(
+                    select(NutritionPlanVersion)
+                    .where(condition)
+                    .order_by(NutritionPlanVersion.submitted_at)
+                    .offset(page * size)
+                    .limit(size)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        return rows, total
+
+
+class SqlAlchemyNutritionPlanStructureRepository:
+    """Days, meals, items and alternatives in one repository.
+
+    They are a single aggregate rooted at the plan version — a meal has no
+    meaning outside its day, an item none outside its meal — and every write
+    path already holds the version row. Splitting them into four repositories
+    would spread one transaction's worth of work across four collaborators
+    that are never used apart, for no boundary anybody needs.
+    """
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    # --- days ---------------------------------------------------------------
+
+    async def add_day(self, day: NutritionPlanDay) -> None:
+        self._session.add(day)
+        await self._session.flush()
+
+    async def get_day(self, day_id: uuid.UUID) -> NutritionPlanDay | None:
+        stmt = select(NutritionPlanDay).where(NutritionPlanDay.id == day_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def list_days(self, plan_version_id: uuid.UUID) -> list[NutritionPlanDay]:
+        stmt = (
+            select(NutritionPlanDay)
+            .where(NutritionPlanDay.plan_version_id == plan_version_id)
+            .order_by(NutritionPlanDay.day_number)
+        )
+        return list((await self._session.execute(stmt)).scalars().all())
+
+    async def remove_day(self, day: NutritionPlanDay) -> None:
+        await self._session.delete(day)
+        await self._session.flush()
+
+    # --- meals --------------------------------------------------------------
+
+    async def add_meal(self, meal: NutritionPlanMeal) -> None:
+        self._session.add(meal)
+        await self._session.flush()
+
+    async def get_meal(self, meal_id: uuid.UUID) -> NutritionPlanMeal | None:
+        stmt = select(NutritionPlanMeal).where(NutritionPlanMeal.id == meal_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def list_meals(self, day_ids: list[uuid.UUID]) -> list[NutritionPlanMeal]:
+        if not day_ids:
+            return []
+        stmt = (
+            select(NutritionPlanMeal)
+            .where(NutritionPlanMeal.plan_day_id.in_(day_ids))
+            .order_by(NutritionPlanMeal.plan_day_id, NutritionPlanMeal.sequence_number)
+        )
+        return list((await self._session.execute(stmt)).scalars().all())
+
+    async def next_meal_sequence(self, plan_day_id: uuid.UUID) -> int:
+        stmt = select(func.coalesce(func.max(NutritionPlanMeal.sequence_number), 0)).where(
+            NutritionPlanMeal.plan_day_id == plan_day_id
+        )
+        return (await self._session.execute(stmt)).scalar_one() + 1
+
+    async def remove_meal(self, meal: NutritionPlanMeal) -> None:
+        await self._session.delete(meal)
+        await self._session.flush()
+
+    # --- items --------------------------------------------------------------
+
+    async def add_item(self, item: NutritionPlanItem) -> None:
+        self._session.add(item)
+        await self._session.flush()
+
+    async def get_item(self, item_id: uuid.UUID) -> NutritionPlanItem | None:
+        stmt = select(NutritionPlanItem).where(NutritionPlanItem.id == item_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def list_items(self, meal_ids: list[uuid.UUID]) -> list[NutritionPlanItem]:
+        if not meal_ids:
+            return []
+        stmt = (
+            select(NutritionPlanItem)
+            .where(NutritionPlanItem.plan_meal_id.in_(meal_ids))
+            .order_by(NutritionPlanItem.plan_meal_id, NutritionPlanItem.sequence_number)
+        )
+        return list((await self._session.execute(stmt)).scalars().all())
+
+    async def next_item_sequence(self, plan_meal_id: uuid.UUID) -> int:
+        stmt = select(func.coalesce(func.max(NutritionPlanItem.sequence_number), 0)).where(
+            NutritionPlanItem.plan_meal_id == plan_meal_id
+        )
+        return (await self._session.execute(stmt)).scalar_one() + 1
+
+    async def remove_item(self, item: NutritionPlanItem) -> None:
+        await self._session.delete(item)
+        await self._session.flush()
+
+    # --- alternatives -------------------------------------------------------
+
+    async def add_alternative(self, alternative: NutritionPlanItemAlternative) -> None:
+        self._session.add(alternative)
+        await self._session.flush()
+
+    async def list_alternatives(self, item_ids: list[uuid.UUID]) -> list[NutritionPlanItemAlternative]:
+        if not item_ids:
+            return []
+        stmt = (
+            select(NutritionPlanItemAlternative)
+            .where(NutritionPlanItemAlternative.plan_item_id.in_(item_ids))
+            .order_by(NutritionPlanItemAlternative.plan_item_id, NutritionPlanItemAlternative.sequence_number)
+        )
+        return list((await self._session.execute(stmt)).scalars().all())
+
+    async def next_alternative_sequence(self, plan_item_id: uuid.UUID) -> int:
+        stmt = select(func.coalesce(func.max(NutritionPlanItemAlternative.sequence_number), 0)).where(
+            NutritionPlanItemAlternative.plan_item_id == plan_item_id
+        )
+        return (await self._session.execute(stmt)).scalar_one() + 1
+
+
+class SqlAlchemyNutritionPlanTargetRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, target: NutritionPlanTarget) -> None:
+        self._session.add(target)
+        await self._session.flush()
+
+    async def get_by_id(self, target_id: uuid.UUID) -> NutritionPlanTarget | None:
+        stmt = select(NutritionPlanTarget).where(NutritionPlanTarget.id == target_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def get_by_code(self, plan_version_id: uuid.UUID, target_code: str) -> NutritionPlanTarget | None:
+        stmt = select(NutritionPlanTarget).where(
+            NutritionPlanTarget.plan_version_id == plan_version_id,
+            NutritionPlanTarget.target_code == target_code,
+        )
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def list_for_version(self, plan_version_id: uuid.UUID) -> list[NutritionPlanTarget]:
+        stmt = (
+            select(NutritionPlanTarget)
+            .where(NutritionPlanTarget.plan_version_id == plan_version_id)
+            .order_by(NutritionPlanTarget.target_code)
+        )
+        return list((await self._session.execute(stmt)).scalars().all())
+
+    async def remove(self, target: NutritionPlanTarget) -> None:
+        await self._session.delete(target)
+        await self._session.flush()
+
+
+class SqlAlchemyNutritionPlanValidationRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add_run(self, run: NutritionPlanValidationRun) -> None:
+        self._session.add(run)
+        await self._session.flush()
+
+    async def add_findings(self, findings: list[NutritionPlanValidationFinding]) -> None:
+        if not findings:
+            return
+        self._session.add_all(findings)
+        await self._session.flush()
+
+    async def next_run_number(self, plan_version_id: uuid.UUID) -> int:
+        stmt = select(func.coalesce(func.max(NutritionPlanValidationRun.run_number), 0)).where(
+            NutritionPlanValidationRun.plan_version_id == plan_version_id
+        )
+        return (await self._session.execute(stmt)).scalar_one() + 1
+
+    async def get_run(self, run_id: uuid.UUID) -> NutritionPlanValidationRun | None:
+        stmt = select(NutritionPlanValidationRun).where(NutritionPlanValidationRun.id == run_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def list_findings(self, run_id: uuid.UUID) -> list[NutritionPlanValidationFinding]:
+        stmt = (
+            select(NutritionPlanValidationFinding)
+            .where(NutritionPlanValidationFinding.validation_run_id == run_id)
+            .order_by(NutritionPlanValidationFinding.severity, NutritionPlanValidationFinding.finding_code)
+        )
+        return list((await self._session.execute(stmt)).scalars().all())
+
+    async def list_runs(self, plan_version_id: uuid.UUID) -> list[NutritionPlanValidationRun]:
+        stmt = (
+            select(NutritionPlanValidationRun)
+            .where(NutritionPlanValidationRun.plan_version_id == plan_version_id)
+            .order_by(NutritionPlanValidationRun.run_number.desc())
+        )
+        return list((await self._session.execute(stmt)).scalars().all())

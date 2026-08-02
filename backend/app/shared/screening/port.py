@@ -1,15 +1,28 @@
-"""Screening module port (Appointments spec section 22) and a mock
-adapter standing in for it.
+"""Screening module port for the booking eligibility gate (Appointments
+spec section 22).
 
 Whether a *service* requires pre-screening at all is already real data —
 `provider_services.requires_pre_screening`, owned by the Providers module
 — so Appointments reads that through
 `app.modules.appointments.infrastructure.providers_adapter`, not through
-this port. What's genuinely missing is the Screening module's own
-questionnaire-response evaluation: whether a *specific* patient's
-screening response is complete and clinically eligible for a *specific*
-service. This port stands in for that one piece, the same way
-`app.shared.documents` stands in for real malware scanning.
+this port. What this port covers is the other half: whether a *specific*
+patient's screening response is complete and clinically eligible for a
+*specific* service.
+
+**This port is no longer mocked.** The only implementation is
+`app.modules.appointments.infrastructure.screening_adapter.AppointmentsScreeningAdapter`,
+which answers from the Screening module's real `screening_evaluations`
+rows. The former `MockScreeningAdapter` defaulted every unregistered
+`screening_response_id` to "complete and eligible", which made the gate a
+no-op for any caller that supplied an arbitrary UUID; it was removed
+rather than left available, so it cannot be re-wired by accident. Tests
+that need a specific verdict create the corresponding evaluation row (see
+`tests/conftest.py::make_screening_evaluation`).
+
+Only the dataclass and Protocol live here now, so that
+`app.modules.appointments.application.booking_service` depends on a
+shared contract rather than importing another module's infrastructure
+directly.
 """
 
 from __future__ import annotations
@@ -31,37 +44,3 @@ class ScreeningPort(Protocol):
     async def validate_screening_eligibility(
         self, *, patient_id: uuid.UUID, service_id: uuid.UUID, screening_response_id: uuid.UUID | None
     ) -> ScreeningEligibility: ...
-
-
-class MockScreeningAdapter:
-    """No real questionnaire engine exists yet — every response defaults
-    to "complete and eligible" unless a test explicitly registers a
-    different outcome for a given `screening_response_id`, so the booking
-    flow can be exercised end-to-end (including the rejection path)
-    without a real Screening module.
-    """
-
-    def __init__(self) -> None:
-        self._overrides: dict[uuid.UUID, ScreeningEligibility] = {}
-
-    def register_response(self, screening_response_id: uuid.UUID, eligibility: ScreeningEligibility) -> None:
-        self._overrides[screening_response_id] = eligibility
-
-    async def validate_screening_eligibility(
-        self, *, patient_id: uuid.UUID, service_id: uuid.UUID, screening_response_id: uuid.UUID | None
-    ) -> ScreeningEligibility:
-        if screening_response_id is None:
-            return ScreeningEligibility(exists=False, completed=False, eligible=False)
-        if screening_response_id in self._overrides:
-            return self._overrides[screening_response_id]
-        return ScreeningEligibility(exists=True, completed=True, eligible=True)
-
-
-_adapter: MockScreeningAdapter | None = None
-
-
-def get_screening_adapter() -> MockScreeningAdapter:
-    global _adapter
-    if _adapter is None:
-        _adapter = MockScreeningAdapter()
-    return _adapter

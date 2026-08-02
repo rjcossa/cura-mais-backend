@@ -70,8 +70,16 @@ def _require(auth: CurrentAuth, code: str) -> None:
 
 def _to_domain_condition(node) -> RuleCondition | RuleConditionGroup:
     if hasattr(node, "conditions"):
-        return RuleConditionGroup(operator=node.operator, conditions=tuple(_to_domain_condition(c) for c in node.conditions))
-    return RuleCondition(source_type=node.source_type, reference=node.reference, operator=node.operator, value=node.value, value_type=node.value_type)
+        return RuleConditionGroup(
+            operator=node.operator, conditions=tuple(_to_domain_condition(c) for c in node.conditions)
+        )
+    return RuleCondition(
+        source_type=node.source_type,
+        reference=node.reference,
+        operator=node.operator,
+        value=node.value,
+        value_type=node.value_type,
+    )
 
 
 @router.post("/definitions", summary="Register a published evaluation definition (Agent 1 stand-in)")
@@ -237,7 +245,16 @@ async def get_evaluation_detail(
             )
             for m in rule_matches
         ],
-        flags=[FlagOut(id=f.id, flag_code=f.flag_code, severity=f.severity, status=f.status, source_rule_code=f.source_rule_code) for f in flags],
+        flags=[
+            FlagOut(
+                id=f.id,
+                flag_code=f.flag_code,
+                severity=f.severity,
+                status=f.status,
+                source_rule_code=f.source_rule_code,
+            )
+            for f in flags
+        ],
         recommendations=[
             RecommendationOut(
                 recommendation_code=r.recommendation_code,
@@ -266,7 +283,13 @@ async def retry_evaluation(
     _require(auth, PermissionCode.SCREENING_EVALUATION_RETRY.value)
     evaluation = await service.retry(evaluation_id)
     await flush_and_refresh(db, evaluation)
-    return success({"evaluationId": str(evaluation.id), "status": evaluation.status, "supersedesEvaluationId": str(evaluation.supersedes_evaluation_id)})
+    return success(
+        {
+            "evaluationId": str(evaluation.id),
+            "status": evaluation.status,
+            "supersedesEvaluationId": str(evaluation.supersedes_evaluation_id),
+        }
+    )
 
 
 @router.post("/{evaluation_id}/escalate", summary="Administrative escalation")
@@ -288,4 +311,10 @@ async def escalate_evaluation(
         has_clinical_role=has_clinical_role,
     )
     await flush_and_refresh(db, evaluation)
-    return success({"evaluationId": str(evaluation.id), "overallPriority": evaluation.overall_priority, "bookingEligibility": evaluation.booking_eligibility})
+    return success(
+        {
+            "evaluationId": str(evaluation.id),
+            "overallPriority": evaluation.overall_priority,
+            "bookingEligibility": evaluation.booking_eligibility,
+        }
+    )

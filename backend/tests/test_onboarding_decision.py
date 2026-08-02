@@ -27,7 +27,9 @@ async def _application_pending_approval(client, session_factory, *, same_reviewe
     applicant_token = await token_for(applicant_id, ["PATIENT"], ONBOARDING_APPLICANT_PERMISSIONS)
     applicant_headers = auth_header(applicant_token)
 
-    r = await client.post("/api/v1/onboarding/me/application", json={"applicantType": "DOCTOR"}, headers=applicant_headers)
+    r = await client.post(
+        "/api/v1/onboarding/me/application", json={"applicantType": "DOCTOR"}, headers=applicant_headers
+    )
     application_id = r.json()["data"]["id"]
     await fill_doctor_application_sections(client, applicant_headers)
     await upload_doctor_documents(client, applicant_headers)
@@ -141,12 +143,16 @@ async def test_approval_role_transition_happens_via_outbox(client, session_facto
 
     async with session_factory() as s:
         roles = (
-            await s.execute(
-                select(Role.code)
-                .join(UserRole, UserRole.role_id == Role.id)
-                .where(UserRole.user_id == applicant_id, UserRole.active.is_(True))
+            (
+                await s.execute(
+                    select(Role.code)
+                    .join(UserRole, UserRole.role_id == Role.id)
+                    .where(UserRole.user_id == applicant_id, UserRole.active.is_(True))
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert "DOCTOR" in roles
 
 
@@ -196,8 +202,14 @@ async def test_approval_triggers_provider_activation(client, session_factory):
         assert refreshed.approval_reference
 
         history = (
-            await session.execute(select(ProviderStatusHistory).where(ProviderStatusHistory.provider_id == provider_id))
-        ).scalars().all()
+            (
+                await session.execute(
+                    select(ProviderStatusHistory).where(ProviderStatusHistory.provider_id == provider_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert any(h.status_type == "PROFILE_STATUS" and h.new_status == "ACTIVE" for h in history)
 
 
@@ -244,7 +256,9 @@ async def test_cannot_approve_twice(client, session_factory):
 
 async def test_suspend_approved_application(client, session_factory):
     application_id, _, _, _, approver_headers = await _application_pending_approval(client, session_factory)
-    await client.post(f"/api/v1/back-office/onboarding/applications/{application_id}/approve", json={}, headers=approver_headers)
+    await client.post(
+        f"/api/v1/back-office/onboarding/applications/{application_id}/approve", json={}, headers=approver_headers
+    )
 
     r = await client.post(
         f"/api/v1/back-office/onboarding/applications/{application_id}/suspend",

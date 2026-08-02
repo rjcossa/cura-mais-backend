@@ -51,7 +51,9 @@ async def test_provisioning_creates_ready_communication_session(session_factory)
         assert consultation.provisioning_status == "READY"
         assert consultation.current_communication_session_id is not None
 
-        comm_session = await session.get(ConsultationCommunicationSession, consultation.current_communication_session_id)
+        comm_session = await session.get(
+            ConsultationCommunicationSession, consultation.current_communication_session_id
+        )
         assert comm_session.status == "READY"
         assert comm_session.provider_code == "MOCK_REALTIME"
 
@@ -110,7 +112,9 @@ async def test_provisioning_scan_only_picks_consultations_within_lead_window(ses
 
 async def test_join_access_issues_token_when_ready_and_consented(client, session_factory):
     now = datetime.datetime.now(datetime.UTC)
-    appt = await make_confirmed_appointment(session_factory, delivery_mode="VIDEO", start_at=now + datetime.timedelta(minutes=5))
+    appt = await make_confirmed_appointment(
+        session_factory, delivery_mode="VIDEO", start_at=now + datetime.timedelta(minutes=5)
+    )
     consultation_id = await create_consultation_via_adapter(session_factory, appt.appointment_id)
     await provision_consultation(session_factory, consultation_id)
     await _satisfy_consent(session_factory, consultation_id)
@@ -130,7 +134,9 @@ async def test_join_access_issues_token_when_ready_and_consented(client, session
 
     async with session_factory() as session:
         grant = (
-            await session.execute(select(ConsultationAccessGrant).where(ConsultationAccessGrant.consultation_id == consultation_id))
+            await session.execute(
+                select(ConsultationAccessGrant).where(ConsultationAccessGrant.consultation_id == consultation_id)
+            )
         ).scalar_one()
         assert grant.token_jti_hash != data["joinToken"]
 
@@ -201,9 +207,7 @@ async def test_join_access_rejects_unrelated_user(client, session_factory):
     other = await make_user_with_role(session_factory, "PATIENT")
     token = await token_for(other, ["PATIENT"], CONSULTATION_PATIENT_PERMISSIONS)
 
-    r = await client.post(
-        f"/api/v1/consultations/{consultation_id}/join-access", json={}, headers=auth_header(token)
-    )
+    r = await client.post(f"/api/v1/consultations/{consultation_id}/join-access", json={}, headers=auth_header(token))
     assert r.status_code == 403
     assert r.json()["error"]["code"] == "CONSULTATION_PARTICIPANT_NOT_AUTHORISED"
 
@@ -273,10 +277,16 @@ async def test_presence_joined_moves_consultation_to_waiting_room(client, sessio
         participant = await session.get(ConsultationParticipant, participant_id)
         assert participant.attendance_status == "IN_WAITING_ROOM"
         presence_rows = (
-            await session.execute(
-                select(ConsultationPresenceSession).where(ConsultationPresenceSession.participant_id == participant_id)
+            (
+                await session.execute(
+                    select(ConsultationPresenceSession).where(
+                        ConsultationPresenceSession.participant_id == participant_id
+                    )
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(presence_rows) == 1
         assert presence_rows[0].connection_quality == "GOOD"
 
@@ -292,8 +302,12 @@ async def test_presence_joined_duplicate_event_is_idempotent(client, session_fac
         "providerEventId": "evt-dup",
         "occurredAt": datetime.datetime.now(datetime.UTC).isoformat(),
     }
-    r1 = await client.post(f"/api/v1/consultations/{consultation_id}/presence/joined", json=payload, headers=INTERNAL_SERVICE_HEADERS)
-    r2 = await client.post(f"/api/v1/consultations/{consultation_id}/presence/joined", json=payload, headers=INTERNAL_SERVICE_HEADERS)
+    r1 = await client.post(
+        f"/api/v1/consultations/{consultation_id}/presence/joined", json=payload, headers=INTERNAL_SERVICE_HEADERS
+    )
+    r2 = await client.post(
+        f"/api/v1/consultations/{consultation_id}/presence/joined", json=payload, headers=INTERNAL_SERVICE_HEADERS
+    )
     assert r1.status_code == 200
     assert r2.status_code == 200
 
@@ -301,10 +315,16 @@ async def test_presence_joined_duplicate_event_is_idempotent(client, session_fac
 
     async with session_factory() as session:
         rows = (
-            await session.execute(
-                select(ConsultationPresenceSession).where(ConsultationPresenceSession.participant_id == participant_id)
+            (
+                await session.execute(
+                    select(ConsultationPresenceSession).where(
+                        ConsultationPresenceSession.participant_id == participant_id
+                    )
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(rows) == 1
 
 
@@ -323,7 +343,11 @@ async def test_presence_left_closes_open_session(client, session_factory):
     left_at = joined_at + datetime.timedelta(minutes=5)
     r = await client.post(
         f"/api/v1/consultations/{consultation_id}/presence/left",
-        json={"participantId": str(participant_id), "occurredAt": left_at.isoformat(), "terminationReason": "CLIENT_LEFT"},
+        json={
+            "participantId": str(participant_id),
+            "occurredAt": left_at.isoformat(),
+            "terminationReason": "CLIENT_LEFT",
+        },
         headers=INTERNAL_SERVICE_HEADERS,
     )
     assert r.status_code == 200, r.text

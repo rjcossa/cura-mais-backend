@@ -24,6 +24,7 @@
 
 ### Log in as a BACK_OFFICE_REVIEWER account
 # @name reviewerLogin
+# Test Case: TC-CONS-BO-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -38,6 +39,7 @@ Content-Type: application/json
 
 ### Log in as a BACK_OFFICE_APPROVER account
 # @name approverLogin
+# Test Case: TC-CONS-BO-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -57,6 +59,7 @@ Content-Type: application/json
 
 ### Search — filter by any combination of these
 # @name search
+# Test Case: TC-CONS-BO-003
 GET {{apiPrefix}}/back-office/consultations?status=SCHEDULED&page=0&size=20
 Authorization: Bearer {{reviewerToken}}
 
@@ -65,15 +68,18 @@ Authorization: Bearer {{reviewerToken}}
 @consultationId = {{search.response.body.$.data.content[0].id}}
 
 ### Search by consultation number
+# Test Case: TC-CONS-BO-004
 GET {{apiPrefix}}/back-office/consultations?consultationNumber=PASTE_CONSULTATION_NUMBER_HERE
 Authorization: Bearer {{reviewerToken}}
 
 ### Search by provider
+# Test Case: TC-CONS-BO-005
 GET {{apiPrefix}}/back-office/consultations?providerId=PASTE_PROVIDER_ID_HERE
 Authorization: Bearer {{reviewerToken}}
 
 ### Get operational detail (metadata + status history + incidents — never
 ### clinical content: no notes, diagnoses, messages, recordings, attachments)
+# Test Case: TC-CONS-BO-006
 GET {{apiPrefix}}/back-office/consultations/{{consultationId}}
 Authorization: Bearer {{reviewerToken}}
 
@@ -84,6 +90,7 @@ Authorization: Bearer {{reviewerToken}}
 
 ### Manually retry provisioning — idempotent, reuses the existing
 ### idempotency reference so it never creates a second active room
+# Test Case: TC-CONS-BO-007
 POST {{apiPrefix}}/back-office/consultations/{{consultationId}}/provisioning/retry
 Authorization: Bearer {{approverToken}}
 
@@ -94,12 +101,14 @@ Authorization: Bearer {{approverToken}}
 
 ### Get the current version first
 # @name beforeTerminate
+# Test Case: TC-CONS-BO-008
 GET {{apiPrefix}}/back-office/consultations/{{consultationId}}
 Authorization: Bearer {{reviewerToken}}
 
 ### Terminate — needs an MFA-verified approver token (see
 ### consultations-provider.http's Section 0 for the enrol/confirm/verify
 ### sequence; repeat it here for the approver account)
+# Test Case: TC-CONS-BO-009
 POST {{apiPrefix}}/back-office/consultations/{{consultationId}}/terminate
 Content-Type: application/json
 Authorization: Bearer PASTE_MFA_VERIFIED_APPROVER_TOKEN_HERE
@@ -121,6 +130,7 @@ Authorization: Bearer PASTE_MFA_VERIFIED_APPROVER_TOKEN_HERE
 ### Record a participant join (needs the participant's own
 ### `consultation_participants.id` — no endpoint exposes it yet, look it
 ### up via psql/DB browser, same caveat as consultations-provider.http)
+# Test Case: TC-CONS-BO-010
 POST {{apiPrefix}}/consultations/{{consultationId}}/presence/joined
 Content-Type: application/json
 X-Internal-Service-Token: {{internalServiceToken}}
@@ -132,6 +142,7 @@ X-Internal-Service-Token: {{internalServiceToken}}
 }
 
 ### Record a participant leave
+# Test Case: TC-CONS-BO-011
 POST {{apiPrefix}}/consultations/{{consultationId}}/presence/left
 Content-Type: application/json
 X-Internal-Service-Token: {{internalServiceToken}}
@@ -150,6 +161,7 @@ X-Internal-Service-Token: {{internalServiceToken}}
 ### externalSessionId must match a real `consultation_communication_sessions
 ### .external_session_id` (look one up, or provision one via section 2
 ### above first).
+# Test Case: TC-CONS-BO-012
 POST {{apiPrefix}}/internal/realtime/webhooks/MOCK_REALTIME
 Content-Type: application/json
 X-Internal-Service-Token: {{internalServiceToken}}
@@ -162,6 +174,7 @@ X-Internal-Service-Token: {{internalServiceToken}}
 }
 
 ### A recording-available webhook example
+# Test Case: TC-CONS-BO-013
 POST {{apiPrefix}}/internal/realtime/webhooks/MOCK_REALTIME
 Content-Type: application/json
 X-Internal-Service-Token: {{internalServiceToken}}

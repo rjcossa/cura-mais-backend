@@ -16,10 +16,20 @@ from app.modules.nutrition.application.schemas import (
     EngagementOut,
     GoalOut,
     MeasurementOut,
+    PlanDayOut,
+    PlanItemOut,
+    PlanMealOut,
+    PlanOut,
+    PlanTargetOut,
+    PlanValidationFindingOut,
+    PlanValidationRunOut,
+    PlanVersionDetailOut,
+    PlanVersionOut,
     RecipeIngredientOut,
     RecipeOut,
     RecipeVersionOut,
 )
+from app.modules.nutrition.infrastructure.crypto import get_content_cipher
 
 
 def calculation_out(record) -> CalculationOut:
@@ -75,7 +85,7 @@ def assessment_out(assessment) -> AssessmentOut:
         screening_response_id=assessment.screening_response_id,
         consultation_id=assessment.consultation_id,
         status=assessment.status,
-        professional_summary=assessment.interpreted_summary_encrypted,
+        professional_summary=get_content_cipher().decrypt(assessment.interpreted_summary_encrypted),
         authored_by_provider_id=assessment.authored_by_provider_id,
         assessment_date=assessment.assessment_date,
         completed_at=assessment.completed_at,
@@ -107,7 +117,7 @@ def goal_out(goal) -> GoalOut:
         engagement_id=goal.engagement_id,
         goal_type=goal.goal_type,
         title=goal.title,
-        description=goal.description_encrypted,
+        description=get_content_cipher().decrypt(goal.description_encrypted),
         baseline_value=goal.baseline_value,
         baseline_unit_code=goal.baseline_unit_code,
         target_min_value=goal.target_min_value,
@@ -177,3 +187,89 @@ def recipe_out(recipe, versions) -> RecipeOut:
         version=recipe.version,
         versions=[recipe_version_out(v, []) for v in versions],
     )
+
+
+def plan_out(plan) -> PlanOut:
+    return PlanOut(
+        id=plan.id,
+        plan_number=plan.plan_number,
+        engagement_id=plan.engagement_id,
+        title=plan.title,
+        summary=plan.summary,
+        plan_type=plan.plan_type,
+        status=plan.status,
+        current_version_id=plan.current_version_id,
+        published_version_id=plan.published_version_id,
+        created_at=plan.created_at,
+        version=plan.version,
+    )
+
+
+def plan_version_out(version) -> PlanVersionOut:
+    """`from_attributes` is safe here: every `PlanVersionOut` field name
+    matches its ORM column exactly.
+    """
+    return PlanVersionOut.model_validate(version, from_attributes=True)
+
+
+def plan_target_out(target) -> PlanTargetOut:
+    return PlanTargetOut.model_validate(target, from_attributes=True)
+
+
+def plan_item_out(item, alternatives=()) -> PlanItemOut:
+    out = PlanItemOut.model_validate(item, from_attributes=True)
+    out.alternatives = [PlanItemOut.model_validate(a, from_attributes=True) for a in alternatives]
+    return out
+
+
+def plan_version_detail_out(version, days, meals, items, alternatives, targets) -> PlanVersionDetailOut:
+    """Assembles the whole tree from flat lists.
+
+    The repositories return each level flat (one query per level rather than
+    a `relationship()` graph — this module has none, like every other), so
+    the nesting happens here, in one pass, instead of N+1 queries.
+    """
+    alternatives_by_item: dict = {}
+    for alternative in alternatives:
+        alternatives_by_item.setdefault(alternative.plan_item_id, []).append(alternative)
+
+    items_by_meal: dict = {}
+    for item in items:
+        items_by_meal.setdefault(item.plan_meal_id, []).append(item)
+
+    meals_by_day: dict = {}
+    for meal in meals:
+        meals_by_day.setdefault(meal.plan_day_id, []).append(meal)
+
+    out = PlanVersionDetailOut.model_validate(version, from_attributes=True)
+    out.targets = [plan_target_out(t) for t in targets]
+    out.days = [
+        PlanDayOut(
+            id=day.id,
+            day_number=day.day_number,
+            label=day.label,
+            notes=day.notes,
+            meals=[
+                PlanMealOut(
+                    id=meal.id,
+                    meal_code=meal.meal_code,
+                    sequence_number=meal.sequence_number,
+                    scheduled_time=meal.scheduled_time,
+                    notes=meal.notes,
+                    items=[
+                        plan_item_out(item, alternatives_by_item.get(item.id, []))
+                        for item in items_by_meal.get(meal.id, [])
+                    ],
+                )
+                for meal in meals_by_day.get(day.id, [])
+            ],
+        )
+        for day in days
+    ]
+    return out
+
+
+def plan_validation_run_out(run, findings) -> PlanValidationRunOut:
+    out = PlanValidationRunOut.model_validate(run, from_attributes=True)
+    out.findings = [PlanValidationFindingOut.model_validate(f, from_attributes=True) for f in findings]
+    return out

@@ -498,7 +498,11 @@ class FulfilmentService:
         )
         await self._outbox.enqueue(
             OrderEvent.SELLER_ORDER_EXPIRED,
-            {"orderId": str(seller_order.order_id), "sellerOrderId": str(seller_order.id), "reason": "NO_SELLER_RESPONSE"},
+            {
+                "orderId": str(seller_order.order_id),
+                "sellerOrderId": str(seller_order.id),
+                "reason": "NO_SELLER_RESPONSE",
+            },
             aggregate_id=seller_order.id,
             aggregate_type="SellerOrder",
         )

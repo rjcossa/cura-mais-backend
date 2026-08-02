@@ -101,9 +101,7 @@ class DecisionService:
         )
         return decision
 
-    async def _assert_approval_preconditions(
-        self, application: OnboardingApplication, approver_id: uuid.UUID
-    ) -> None:
+    async def _assert_approval_preconditions(self, application: OnboardingApplication, approver_id: uuid.UUID) -> None:
         if application.status != ApplicationStatus.PENDING_APPROVAL.value:
             raise OnboardingError.for_code(
                 "ONBOARDING_APPROVAL_PRECONDITION_FAILED", "The application is not pending approval."

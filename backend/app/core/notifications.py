@@ -78,9 +78,7 @@ class MockEmailAdapter:
             channel="EMAIL", destination=destination, template_code=template_code, parameters=parameters
         )
         self.sent.append(message)
-        print(
-            f"\n[MOCK EMAIL -> {destination}] template={template_code} params={parameters}\n"
-        )
+        print(f"\n[MOCK EMAIL -> {destination}] template={template_code} params={parameters}\n")
 
 
 class SmtpEmailAdapter:

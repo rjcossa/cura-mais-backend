@@ -29,7 +29,13 @@ async def _backoffice_headers(session_factory):
 
 
 async def test_search_providers_by_verification_status(client, session_factory):
-    await _provider_headers(session_factory, verification_status="VERIFIED", profile_status="ACTIVE", first_name="Zeca", last_name="Verified")
+    await _provider_headers(
+        session_factory,
+        verification_status="VERIFIED",
+        profile_status="ACTIVE",
+        first_name="Zeca",
+        last_name="Verified",
+    )
     await _provider_headers(session_factory, verification_status="NOT_VERIFIED")
 
     bo_headers = await _backoffice_headers(session_factory)
@@ -62,11 +68,20 @@ async def test_get_provider_detail_includes_history(client, session_factory):
 
 
 async def test_suspend_provider_hides_and_suspends_active_services(client, session_factory):
-    headers, provider_id, _ = await _provider_headers(session_factory, verification_status="VERIFIED", profile_status="ACTIVE")
+    headers, provider_id, _ = await _provider_headers(
+        session_factory, verification_status="VERIFIED", profile_status="ACTIVE"
+    )
 
     svc = await client.post(
         "/api/v1/providers/me/services",
-        json={"serviceCode": "S1", "name": "S1", "durationMinutes": 30, "price": 10.0, "currency": "MZN", "deliveryModes": ["VIDEO"]},
+        json={
+            "serviceCode": "S1",
+            "name": "S1",
+            "durationMinutes": 30,
+            "price": 10.0,
+            "currency": "MZN",
+            "deliveryModes": ["VIDEO"],
+        },
         headers=headers,
     )
     service_id = svc.json()["data"]["id"]
@@ -92,10 +107,14 @@ async def test_suspend_provider_hides_and_suspends_active_services(client, sessi
 
 
 async def test_reinstate_provider(client, session_factory):
-    headers, provider_id, _ = await _provider_headers(session_factory, verification_status="SUSPENDED", profile_status="SUSPENDED", publication_status="HIDDEN")
+    headers, provider_id, _ = await _provider_headers(
+        session_factory, verification_status="SUSPENDED", profile_status="SUSPENDED", publication_status="HIDDEN"
+    )
     bo_headers = await _backoffice_headers(session_factory)
     r = await client.post(
-        f"/api/v1/back-office/providers/{provider_id}/reinstate", json={"approvalReference": "ONB-REINSTATE-1"}, headers=bo_headers
+        f"/api/v1/back-office/providers/{provider_id}/reinstate",
+        json={"approvalReference": "ONB-REINSTATE-1"},
+        headers=bo_headers,
     )
     assert r.status_code == 200, r.text
     data = r.json()["data"]

@@ -139,7 +139,13 @@ class MessageService:
         return self._cipher.decrypt(message.content_ciphertext)
 
     async def tombstone(
-        self, consultation_id: uuid.UUID, message_id: uuid.UUID, *, actor_user_id: uuid.UUID, reason: str, now: datetime.datetime
+        self,
+        consultation_id: uuid.UUID,
+        message_id: uuid.UUID,
+        *,
+        actor_user_id: uuid.UUID,
+        reason: str,
+        now: datetime.datetime,
     ) -> ConsultationMessage:
         message = await self._messages.get_by_id(message_id)
         if message is None or message.consultation_id != consultation_id:

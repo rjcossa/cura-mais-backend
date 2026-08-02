@@ -150,7 +150,11 @@ class PaymentService:
             )
             await self._outbox.enqueue(
                 OrderEvent.PAYMENT_REQUESTED,
-                {"orderId": str(order.id), "sellerOrderId": str(seller_order.id), "paymentReference": result.payment_reference},
+                {
+                    "orderId": str(order.id),
+                    "sellerOrderId": str(seller_order.id),
+                    "paymentReference": result.payment_reference,
+                },
                 aggregate_id=seller_order.id,
                 aggregate_type="SellerOrder",
             )
@@ -222,23 +226,38 @@ class PaymentService:
 
         await self._history.add_seller_order_status(
             SellerOrderStatusHistory(
-                seller_order_id=seller_order.id, status_dimension="INVENTORY", previous_status=previous_inventory,
-                new_status=seller_order.inventory_status, actor_user_id=actor_user_id, actor_type=ActorType.SYSTEM.value,
-                source_type="PAYMENT_COMPLETED", source_reference=payment_reference,
+                seller_order_id=seller_order.id,
+                status_dimension="INVENTORY",
+                previous_status=previous_inventory,
+                new_status=seller_order.inventory_status,
+                actor_user_id=actor_user_id,
+                actor_type=ActorType.SYSTEM.value,
+                source_type="PAYMENT_COMPLETED",
+                source_reference=payment_reference,
             )
         )
         await self._history.add_seller_order_status(
             SellerOrderStatusHistory(
-                seller_order_id=seller_order.id, status_dimension="PAYMENT", previous_status="PENDING",
-                new_status=PaymentStatus.PAID.value, actor_user_id=actor_user_id, actor_type=ActorType.SYSTEM.value,
-                source_type="PAYMENT_COMPLETED", source_reference=payment_reference,
+                seller_order_id=seller_order.id,
+                status_dimension="PAYMENT",
+                previous_status="PENDING",
+                new_status=PaymentStatus.PAID.value,
+                actor_user_id=actor_user_id,
+                actor_type=ActorType.SYSTEM.value,
+                source_type="PAYMENT_COMPLETED",
+                source_reference=payment_reference,
             )
         )
         await self._history.add_seller_order_status(
             SellerOrderStatusHistory(
-                seller_order_id=seller_order.id, status_dimension="COMMERCIAL", previous_status=previous_commercial,
-                new_status=seller_order.commercial_status, actor_user_id=actor_user_id, actor_type=ActorType.SYSTEM.value,
-                source_type="PAYMENT_COMPLETED", source_reference=payment_reference,
+                seller_order_id=seller_order.id,
+                status_dimension="COMMERCIAL",
+                previous_status=previous_commercial,
+                new_status=seller_order.commercial_status,
+                actor_user_id=actor_user_id,
+                actor_type=ActorType.SYSTEM.value,
+                source_type="PAYMENT_COMPLETED",
+                source_reference=payment_reference,
             )
         )
         await self._required_actions.resolve_for_seller_order(
@@ -296,7 +315,9 @@ class PaymentService:
             for item in items:
                 if item.status == ItemStatus.APPROVED.value:
                     await self._pharmacies.release_stock(
-                        item.listing_id, quantity=item.approved_quantity, source_reference=f"payment_failed:{payment_reference}"
+                        item.listing_id,
+                        quantity=item.approved_quantity,
+                        source_reference=f"payment_failed:{payment_reference}",
                     )
             reservation = await self._inventory_reservations.get_by_seller_order_for_update(seller_order_id)
             if reservation is not None:
@@ -312,9 +333,15 @@ class PaymentService:
 
             await self._history.add_seller_order_status(
                 SellerOrderStatusHistory(
-                    seller_order_id=seller_order.id, status_dimension="COMMERCIAL", previous_status=previous_commercial,
-                    new_status=seller_order.commercial_status, actor_user_id=actor_user_id, actor_type=ActorType.SYSTEM.value,
-                    source_type="PAYMENT_FAILED", source_reference=payment_reference, reason_code=reason,
+                    seller_order_id=seller_order.id,
+                    status_dimension="COMMERCIAL",
+                    previous_status=previous_commercial,
+                    new_status=seller_order.commercial_status,
+                    actor_user_id=actor_user_id,
+                    actor_type=ActorType.SYSTEM.value,
+                    source_type="PAYMENT_FAILED",
+                    source_reference=payment_reference,
+                    reason_code=reason,
                 )
             )
             await self._required_actions.cancel_for_seller_order(
@@ -331,9 +358,7 @@ class PaymentService:
         await self._processed_events.mark_processed(event_id, "PaymentFailed")
         return seller_order
 
-    async def expire_unpaid(
-        self, seller_order: SellerOrder, *, now: datetime.datetime
-    ) -> SellerOrder:
+    async def expire_unpaid(self, seller_order: SellerOrder, *, now: datetime.datetime) -> SellerOrder:
         """Releases the reservation and expires a seller order whose payment
         deadline passed (spec 24.1's "expire unpaid seller orders").
 
@@ -351,7 +376,9 @@ class PaymentService:
         for item in items:
             if item.status == ItemStatus.APPROVED.value:
                 await self._pharmacies.release_stock(
-                    item.listing_id, quantity=item.approved_quantity, source_reference=f"payment_expiry:{seller_order.id}"
+                    item.listing_id,
+                    quantity=item.approved_quantity,
+                    source_reference=f"payment_expiry:{seller_order.id}",
                 )
         reservation = await self._inventory_reservations.get_by_seller_order_for_update(seller_order.id)
         if reservation is not None:
@@ -368,9 +395,7 @@ class PaymentService:
         if seller_order.payment_status == PaymentStatus.PENDING.value:
             seller_order.payment_status = PaymentStatus.FAILED.value
 
-        await self._required_actions.cancel_for_seller_order(
-            seller_order.id, reason="PAYMENT_DEADLINE_PASSED", now=now
-        )
+        await self._required_actions.cancel_for_seller_order(seller_order.id, reason="PAYMENT_DEADLINE_PASSED", now=now)
         await self._history.add_seller_order_status(
             SellerOrderStatusHistory(
                 seller_order_id=seller_order.id,

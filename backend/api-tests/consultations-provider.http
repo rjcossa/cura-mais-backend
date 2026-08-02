@@ -29,6 +29,7 @@
 
 ### Log in as the provider
 # @name providerLogin
+# Test Case: TC-CONS-PR-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -43,6 +44,7 @@ Content-Type: application/json
 
 ### Log in as the patient
 # @name patientLogin
+# Test Case: TC-CONS-PR-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -57,6 +59,7 @@ Content-Type: application/json
 
 ### Patient user id
 # @name patientMe
+# Test Case: TC-CONS-PR-003
 GET {{apiPrefix}}/users/me
 Authorization: Bearer {{patientToken}}
 
@@ -66,6 +69,7 @@ Authorization: Bearer {{patientToken}}
 
 ### Provider id (providers.id)
 # @name providerMe
+# Test Case: TC-CONS-PR-004
 GET {{apiPrefix}}/providers/me
 Authorization: Bearer {{providerToken}}
 
@@ -80,6 +84,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Start authenticator-app (TOTP) enrolment
 # @name mfaEnrol
+# Test Case: TC-CONS-PR-005
 POST {{apiPrefix}}/auth/mfa/authenticator/enrol
 Authorization: Bearer {{providerToken}}
 
@@ -90,6 +95,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Confirm enrolment — compute the code first:
 ###   python3 -c "import pyotp; print(pyotp.TOTP('{{totpSecret}}').now())"
+# Test Case: TC-CONS-PR-006
 POST {{apiPrefix}}/auth/mfa/authenticator/confirm
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -101,6 +107,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Re-login — MFA-enabled accounts get a challengeId instead of a token
 # @name providerLoginChallenge
+# Test Case: TC-CONS-PR-007
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -115,6 +122,7 @@ Content-Type: application/json
 
 ### Verify the MFA challenge to get an mfaVerified=true token
 # @name mfaVerify
+# Test Case: TC-CONS-PR-008
 POST {{apiPrefix}}/auth/mfa/verify
 Content-Type: application/json
 
@@ -135,6 +143,7 @@ Content-Type: application/json
 
 ### Create a pro-bono VIDEO service
 # @name createService
+# Test Case: TC-CONS-PR-009
 POST {{apiPrefix}}/providers/me/services
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -154,6 +163,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Create a weekly availability rule
 # @name createRule
+# Test Case: TC-CONS-PR-010
 POST {{apiPrefix}}/appointments/provider/availability-rules
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -174,6 +184,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Search availability — adjust dateFrom/dateTo to a Mon/Wed/Fri after effectiveFrom
 # @name search
+# Test Case: TC-CONS-PR-011
 GET {{apiPrefix}}/public/providers/{{providerId}}/availability?serviceId={{serviceId}}&dateFrom=2026-08-03&dateTo=2026-08-14&deliveryMode=VIDEO&timezone=Africa/Maputo
 
 ###
@@ -182,6 +193,7 @@ GET {{apiPrefix}}/public/providers/{{providerId}}/availability?serviceId={{servi
 
 ### Hold + book (pro-bono → CONFIRMED immediately)
 # @name createHold
+# Test Case: TC-CONS-PR-012
 POST {{apiPrefix}}/appointments/holds
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -198,6 +210,7 @@ Idempotency-Key: consult-provider-hold-{{$guid}}
 @holdToken = {{createHold.response.body.$.data.holdToken}}
 
 # @name book
+# Test Case: TC-CONS-PR-013
 POST {{apiPrefix}}/appointments
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -216,6 +229,7 @@ Idempotency-Key: consult-provider-book-{{$guid}}
 
 ### Resolve the consultation — wait ~2-3s after `book` first
 # @name getConsultationByAppointment
+# Test Case: TC-CONS-PR-014
 GET {{apiPrefix}}/appointments/{{appointmentId}}/consultation
 Authorization: Bearer {{patientToken}}
 
@@ -224,6 +238,7 @@ Authorization: Bearer {{patientToken}}
 @consultationId = {{getConsultationByAppointment.response.body.$.data.id}}
 
 ### Patient grants both mandatory consents (required before `start` works)
+# Test Case: TC-CONS-PR-015
 POST {{apiPrefix}}/consultations/{{consultationId}}/consents
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -238,6 +253,7 @@ Authorization: Bearer {{patientToken}}
 
 ###
 
+# Test Case: TC-CONS-PR-016
 POST {{apiPrefix}}/consultations/{{consultationId}}/consents
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -265,6 +281,7 @@ Authorization: Bearer {{patientToken}}
 ### Look it up once via psql/DB browser:
 ###   SELECT id FROM consultation_participants WHERE consultation_id = '{{consultationId}}' AND participant_type = 'PATIENT';
 # @name presenceJoined
+# Test Case: TC-CONS-PR-017
 POST {{apiPrefix}}/consultations/{{consultationId}}/presence/joined
 Content-Type: application/json
 X-Internal-Service-Token: CHANGE_ME_dev_only_internal_service_token
@@ -282,6 +299,7 @@ X-Internal-Service-Token: CHANGE_ME_dev_only_internal_service_token
 
 ### Re-fetch the current version before starting
 # @name beforeStart
+# Test Case: TC-CONS-PR-018
 GET {{apiPrefix}}/consultations/{{consultationId}}
 Authorization: Bearer {{providerToken}}
 
@@ -291,6 +309,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Start the encounter
 # @name startEncounter
+# Test Case: TC-CONS-PR-019
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/start
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -302,11 +321,13 @@ Idempotency-Key: consult-start-{{$guid}}
 
 ### Pause (re-fetch version first)
 # @name beforePause
+# Test Case: TC-CONS-PR-020
 GET {{apiPrefix}}/consultations/{{consultationId}}
 Authorization: Bearer {{providerToken}}
 
 ###
 
+# Test Case: TC-CONS-PR-021
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/pause
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -319,11 +340,13 @@ Authorization: Bearer {{providerToken}}
 
 ### Resume (re-fetch version first)
 # @name beforeResume
+# Test Case: TC-CONS-PR-022
 GET {{apiPrefix}}/consultations/{{consultationId}}
 Authorization: Bearer {{providerToken}}
 
 ###
 
+# Test Case: TC-CONS-PR-023
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/resume
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -339,6 +362,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Save a draft (first save: expectedNoteVersion is 0)
 # @name saveNoteDraft
+# Test Case: TC-CONS-PR-024
 PUT {{apiPrefix}}/provider/consultations/{{consultationId}}/note
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -356,17 +380,20 @@ Authorization: Bearer {{providerToken}}
 }
 
 ### List note versions
+# Test Case: TC-CONS-PR-025
 GET {{apiPrefix}}/provider/consultations/{{consultationId}}/note/versions
 Authorization: Bearer {{providerToken}}
 
 ### Sign the current version (needs the MFA-verified token + current consultation version)
 # @name beforeSign
+# Test Case: TC-CONS-PR-026
 GET {{apiPrefix}}/consultations/{{consultationId}}
 Authorization: Bearer {{providerToken}}
 
 ###
 
 # @name signNote
+# Test Case: TC-CONS-PR-027
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/note/sign
 Content-Type: application/json
 Authorization: Bearer {{providerMfaToken}}
@@ -379,10 +406,12 @@ Authorization: Bearer {{providerMfaToken}}
 }
 
 ### Read the patient-visible summary now that a signed note exists
+# Test Case: TC-CONS-PR-028
 GET {{apiPrefix}}/consultations/{{consultationId}}/summary
 Authorization: Bearer {{patientToken}}
 
 ### Amend the signed note (also MFA)
+# Test Case: TC-CONS-PR-029
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/note/amendments
 Content-Type: application/json
 Authorization: Bearer {{providerMfaToken}}
@@ -409,6 +438,7 @@ Authorization: Bearer {{providerMfaToken}}
 
 ### Add a diagnosis
 # @name addDiagnosis
+# Test Case: TC-CONS-PR-030
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/diagnoses
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -427,12 +457,14 @@ Authorization: Bearer {{providerToken}}
 @diagnosisId = {{addDiagnosis.response.body.$.data.id}}
 
 ### List diagnoses
+# Test Case: TC-CONS-PR-031
 GET {{apiPrefix}}/provider/consultations/{{consultationId}}/diagnoses
 Authorization: Bearer {{providerToken}}
 
 ### Update the diagnosis. Its own `version` is 1 right after creation (this
 ### module's SQLAlchemy `version_id_col`s start at 1 post-insert, not 0) —
 ### read it from the add response rather than assuming.
+# Test Case: TC-CONS-PR-032
 PATCH {{apiPrefix}}/provider/consultations/{{consultationId}}/diagnoses/{{diagnosisId}}
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -443,6 +475,7 @@ Authorization: Bearer {{providerToken}}
 }
 
 ### Add an observation
+# Test Case: TC-CONS-PR-033
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/observations
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -457,6 +490,7 @@ Authorization: Bearer {{providerToken}}
 }
 
 ### List observations
+# Test Case: TC-CONS-PR-034
 GET {{apiPrefix}}/provider/consultations/{{consultationId}}/observations
 Authorization: Bearer {{providerToken}}
 
@@ -467,6 +501,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Upload a provider-only document
 # @name providerAttachmentUpload
+# Test Case: TC-CONS-PR-035
 POST {{apiPrefix}}/consultations/{{consultationId}}/attachments/upload-request
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -484,6 +519,7 @@ Authorization: Bearer {{providerToken}}
 @providerAttachmentId = {{providerAttachmentUpload.response.body.$.data.attachmentId}}
 
 ### Confirm it
+# Test Case: TC-CONS-PR-036
 POST {{apiPrefix}}/consultations/{{consultationId}}/attachments/{{providerAttachmentId}}/confirm
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -500,6 +536,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Request a prescription (DOCTOR only — NUTRITIONIST providers get
 ### CONSULTATION_PROVIDER_NOT_AUTHORISED here, spec 19.1)
+# Test Case: TC-CONS-PR-037
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/prescription-requests
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -513,6 +550,7 @@ Idempotency-Key: presc-{{$guid}}
 }
 
 ### Request a referral
+# Test Case: TC-CONS-PR-038
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/referral-requests
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -525,6 +563,7 @@ Idempotency-Key: ref-{{$guid}}
 }
 
 ### Declare an emergency escalation
+# Test Case: TC-CONS-PR-039
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/emergency-escalations
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -545,6 +584,7 @@ Idempotency-Key: emerg-{{$guid}}
 ### Invite an interpreter — identityUserId/subjectReferenceId must be a
 ### real, already-registered user's id (register one via auth.http first)
 # @name inviteInterpreter
+# Test Case: TC-CONS-PR-040
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/participants/invitations
 Content-Type: application/json
 Authorization: Bearer {{providerMfaToken}}
@@ -562,6 +602,7 @@ Authorization: Bearer {{providerMfaToken}}
 @interpreterParticipantId = {{inviteInterpreter.response.body.$.data.id}}
 
 ### Revoke the invitation
+# Test Case: TC-CONS-PR-041
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/participants/{{interpreterParticipantId}}/revoke
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -581,6 +622,7 @@ Authorization: Bearer {{providerToken}}
 ### the DB to exercise this locally:
 ###   UPDATE consultations SET recording_permitted = true WHERE id = '{{consultationId}}';
 ### The patient must also grant CONSULTATION_RECORDING consent first:
+# Test Case: TC-CONS-PR-042
 POST {{apiPrefix}}/consultations/{{consultationId}}/consents
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -595,6 +637,7 @@ Authorization: Bearer {{patientToken}}
 
 ### Start recording
 # @name startRecording
+# Test Case: TC-CONS-PR-043
 POST {{apiPrefix}}/consultations/{{consultationId}}/recording/start
 Authorization: Bearer {{providerMfaToken}}
 
@@ -603,6 +646,7 @@ Authorization: Bearer {{providerMfaToken}}
 @recordingId = {{startRecording.response.body.$.data.id}}
 
 ### Stop recording
+# Test Case: TC-CONS-PR-044
 POST {{apiPrefix}}/consultations/{{consultationId}}/recording/stop
 Authorization: Bearer {{providerToken}}
 
@@ -613,11 +657,13 @@ Authorization: Bearer {{providerToken}}
 
 ### Re-fetch version, then complete with the operational outcome
 # @name beforeComplete
+# Test Case: TC-CONS-PR-045
 GET {{apiPrefix}}/consultations/{{consultationId}}
 Authorization: Bearer {{providerToken}}
 
 ###
 
+# Test Case: TC-CONS-PR-046
 POST {{apiPrefix}}/provider/consultations/{{consultationId}}/complete
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}

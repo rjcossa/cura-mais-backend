@@ -53,13 +53,22 @@ async def run_once() -> None:
             identity_query = IdentityQueryService(SqlAlchemyUserRepository(session), SqlAlchemyRoleRepository(session))
 
             assignments = AssignmentService(
-                assignment_repo, status_history_repo, outbox_repo,
-                DefinitionAdapter(), PatientsAdapter(identity_query), ProvidersAdapter(session),
+                assignment_repo,
+                status_history_repo,
+                outbox_repo,
+                DefinitionAdapter(),
+                PatientsAdapter(identity_query),
+                ProvidersAdapter(session),
             )
             sessions = SessionService(
-                SqlAlchemySessionRepository(session), assignment_repo, SqlAlchemySessionSectionRepository(session),
-                SqlAlchemyAnswerRepository(session), status_history_repo, outbox_repo,
-                DefinitionAdapter(), PatientsAdapter(identity_query),
+                SqlAlchemySessionRepository(session),
+                assignment_repo,
+                SqlAlchemySessionSectionRepository(session),
+                SqlAlchemyAnswerRepository(session),
+                status_history_repo,
+                outbox_repo,
+                DefinitionAdapter(),
+                PatientsAdapter(identity_query),
                 get_settings(),
             )
 
@@ -77,7 +86,9 @@ async def run_once() -> None:
 
 
 async def run_polling_loop(interval_seconds: float | None = None, stop_event: asyncio.Event | None = None) -> None:
-    interval = interval_seconds if interval_seconds is not None else get_settings().screening_scheduled_task_interval_seconds
+    interval = (
+        interval_seconds if interval_seconds is not None else get_settings().screening_scheduled_task_interval_seconds
+    )
     logger.info("Screening runtime scheduled-task loop started (interval=%.0fs)", interval)
     while stop_event is None or not stop_event.is_set():
         try:

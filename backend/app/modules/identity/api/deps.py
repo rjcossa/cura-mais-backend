@@ -78,16 +78,12 @@ def get_token_service(db: DbSession, settings: SettingsDep) -> TokenService:
 
 def get_mfa_service(db: DbSession, settings: SettingsDep) -> MfaService:
     r = _repos(db)
-    return MfaService(
-        settings, r["user"], r["role"], r["mfa"], r["verification"], r["security_log"], r["outbox"]
-    )
+    return MfaService(settings, r["user"], r["role"], r["mfa"], r["verification"], r["security_log"], r["outbox"])
 
 
 def get_registration_service(db: DbSession, settings: SettingsDep) -> RegistrationService:
     r = _repos(db)
-    return RegistrationService(
-        settings, r["user"], r["role"], r["verification"], r["security_log"], r["outbox"]
-    )
+    return RegistrationService(settings, r["user"], r["role"], r["verification"], r["security_log"], r["outbox"])
 
 
 def get_authentication_service(db: DbSession, settings: SettingsDep) -> AuthenticationService:
@@ -111,9 +107,7 @@ def get_verification_service(db: DbSession, settings: SettingsDep) -> Verificati
 
 def get_password_service(db: DbSession, settings: SettingsDep) -> PasswordService:
     r = _repos(db)
-    return PasswordService(
-        settings, r["user"], r["session"], r["verification"], r["security_log"], r["outbox"]
-    )
+    return PasswordService(settings, r["user"], r["session"], r["verification"], r["security_log"], r["outbox"])
 
 
 def get_role_service(db: DbSession) -> RoleService:
@@ -123,9 +117,7 @@ def get_role_service(db: DbSession) -> RoleService:
 
 def get_user_service(db: DbSession, settings: SettingsDep) -> UserService:
     r = _repos(db)
-    return UserService(
-        settings, r["user"], r["role"], r["session"], r["verification"], r["security_log"], r["outbox"]
-    )
+    return UserService(settings, r["user"], r["role"], r["session"], r["verification"], r["security_log"], r["outbox"])
 
 
 def get_social_service(db: DbSession, settings: SettingsDep) -> SocialAuthService:

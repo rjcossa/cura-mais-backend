@@ -29,7 +29,12 @@ async def _version_with_question(client, headers, session_factory, user_id):
     q = (
         await client.post(
             f"/api/v1/screening-definitions/sections/{section}/questions",
-            json={"code": "SYMPTOM_SEVERITY", "questionType": "SINGLE_CHOICE", "prompt": {"en": "Severity?"}, "displayOrder": 1},
+            json={
+                "code": "SYMPTOM_SEVERITY",
+                "questionType": "SINGLE_CHOICE",
+                "prompt": {"en": "Severity?"},
+                "displayOrder": 1,
+            },
             headers=headers,
         )
     ).json()["data"]["id"]
@@ -85,7 +90,11 @@ async def test_valid_scoring_rule_is_explainable(client, session_factory):
 
     r = await client.post(
         f"/api/v1/screening-definitions/scoring-dimensions/{dimension}/rules",
-        json={"questionCode": "SYMPTOM_SEVERITY", "answerMatcher": {"operator": "EQUALS", "value": "SEVERE"}, "score": 3},
+        json={
+            "questionCode": "SYMPTOM_SEVERITY",
+            "answerMatcher": {"operator": "EQUALS", "value": "SEVERE"},
+            "score": 3,
+        },
         headers=headers,
     )
     assert r.status_code == 200, r.text

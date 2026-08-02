@@ -99,7 +99,9 @@ class QuestionService:
         version = await self._get_editable_version(section.version_id)
 
         if question_type not in _QUESTION_TYPES:
-            raise ScreeningDefinitionError.for_code("SCREENING_QUESTION_TYPE_INVALID", f"Unknown question type '{question_type}'.")
+            raise ScreeningDefinitionError.for_code(
+                "SCREENING_QUESTION_TYPE_INVALID", f"Unknown question type '{question_type}'."
+            )
         if not isinstance(answer_configuration, dict):
             raise ScreeningDefinitionError.for_code("SCREENING_QUESTION_CONFIGURATION_INVALID")
 
@@ -128,17 +130,25 @@ class QuestionService:
         )
         await self._questions.add(question)
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.DEFINITION_CHANGED, {"versionId": str(version.id), "questionId": str(question.id)}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.DEFINITION_CHANGED,
+            {"versionId": str(version.id), "questionId": str(question.id)},
+            aggregate_id=version.template_id,
         )
         return question
 
-    async def update_question(self, question_id: uuid.UUID, *, updates: dict, expected_version: int) -> ScreeningQuestion:
+    async def update_question(
+        self, question_id: uuid.UUID, *, updates: dict, expected_version: int
+    ) -> ScreeningQuestion:
         question = await self.get_question(question_id)
         version = await self._get_editable_version(question.version_id)
 
         if question.version != expected_version:
             raise ScreeningDefinitionError.for_code("SCREENING_VERSION_CONFLICT")
-        if "answer_configuration" in updates and updates["answer_configuration"] is not None and not isinstance(updates["answer_configuration"], dict):
+        if (
+            "answer_configuration" in updates
+            and updates["answer_configuration"] is not None
+            and not isinstance(updates["answer_configuration"], dict)
+        ):
             raise ScreeningDefinitionError.for_code("SCREENING_QUESTION_CONFIGURATION_INVALID")
 
         for field, value in updates.items():
@@ -146,11 +156,15 @@ class QuestionService:
                 setattr(question, field, value)
 
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.DEFINITION_CHANGED, {"versionId": str(version.id), "questionId": str(question.id)}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.DEFINITION_CHANGED,
+            {"versionId": str(version.id), "questionId": str(question.id)},
+            aggregate_id=version.template_id,
         )
         return question
 
-    async def reorder_questions(self, section_id: uuid.UUID, *, ordered_question_ids: list[uuid.UUID]) -> list[ScreeningQuestion]:
+    async def reorder_questions(
+        self, section_id: uuid.UUID, *, ordered_question_ids: list[uuid.UUID]
+    ) -> list[ScreeningQuestion]:
         section = await self._sections.get_by_id(section_id)
         if section is None:
             raise ScreeningDefinitionError.for_code("SCREENING_SECTION_NOT_FOUND")
@@ -160,7 +174,8 @@ class QuestionService:
         by_id = {q.id: q for q in questions}
         if set(ordered_question_ids) != set(by_id):
             raise ScreeningDefinitionError.for_code(
-                "SCREENING_TEMPLATE_INVALID", "The reorder list must include every question in the section exactly once."
+                "SCREENING_TEMPLATE_INVALID",
+                "The reorder list must include every question in the section exactly once.",
             )
 
         for question in questions:
@@ -169,7 +184,9 @@ class QuestionService:
         for index, question_id in enumerate(ordered_question_ids):
             by_id[question_id].display_order = index
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.DEFINITION_CHANGED, {"versionId": str(version.id), "reordered": "questions"}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.DEFINITION_CHANGED,
+            {"versionId": str(version.id), "reordered": "questions"},
+            aggregate_id=version.template_id,
         )
         return sorted(questions, key=lambda q: q.display_order)
 
@@ -182,7 +199,9 @@ class QuestionService:
 
         await self._questions.delete(question)
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.DEFINITION_CHANGED, {"versionId": str(version.id), "deletedQuestionId": str(question_id)}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.DEFINITION_CHANGED,
+            {"versionId": str(version.id), "deletedQuestionId": str(question_id)},
+            aggregate_id=version.template_id,
         )
 
     async def _is_referenced_by_rules(self, version_id: uuid.UUID, question_code: str) -> bool:
@@ -220,17 +239,26 @@ class QuestionService:
 
         existing = await self._options.list_for_question(question_id)
         if any(o.value_code == value_code for o in existing):
-            raise ScreeningDefinitionError.for_code("SCREENING_OPTION_INVALID", f"Option code '{value_code}' already exists on this question.")
+            raise ScreeningDefinitionError.for_code(
+                "SCREENING_OPTION_INVALID", f"Option code '{value_code}' already exists on this question."
+            )
         if any(o.display_order == display_order for o in existing):
-            raise ScreeningDefinitionError.for_code("SCREENING_OPTION_INVALID", "Another option already uses this display order.")
+            raise ScreeningDefinitionError.for_code(
+                "SCREENING_OPTION_INVALID", "Another option already uses this display order."
+            )
         if question.question_type not in CHOICE_QUESTION_TYPES:
             raise ScreeningDefinitionError.for_code(
                 "SCREENING_OPTION_INVALID", "Options may only be added to choice-based questions."
             )
 
         option = ScreeningQuestionOption(
-            question_id=question_id, value_code=value_code, label=label, display_order=display_order, score_value=score_value,
-            metadata_=metadata, active=True,
+            question_id=question_id,
+            value_code=value_code,
+            label=label,
+            display_order=display_order,
+            score_value=score_value,
+            metadata_=metadata,
+            active=True,
         )
         await self._options.add(option)
         return option

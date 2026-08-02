@@ -164,16 +164,22 @@ async def test_deactivate_rule_cancels_unbooked_future_slots(client, session_fac
     create = await client.post(
         "/api/v1/appointments/provider/availability-rules",
         json={
-            "serviceId": str(provider.service_id), "deliveryMode": "VIDEO", "timezone": "Africa/Maputo",
+            "serviceId": str(provider.service_id),
+            "deliveryMode": "VIDEO",
+            "timezone": "Africa/Maputo",
             "daysOfWeek": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"],
-            "localStartTime": "08:00:00", "localEndTime": "12:00:00", "effectiveFrom": str(datetime.date.today()),
+            "localStartTime": "08:00:00",
+            "localEndTime": "12:00:00",
+            "effectiveFrom": str(datetime.date.today()),
             "slotDurationMinutes": 30,
         },
         headers=headers,
     )
     rule_id = create.json()["data"]["id"]
 
-    deactivate = await client.post(f"/api/v1/appointments/provider/availability-rules/{rule_id}/deactivate", headers=headers)
+    deactivate = await client.post(
+        f"/api/v1/appointments/provider/availability-rules/{rule_id}/deactivate", headers=headers
+    )
     assert deactivate.status_code == 200, deactivate.text
     assert deactivate.json()["data"]["status"] == "INACTIVE"
 
@@ -189,20 +195,29 @@ async def test_archive_requires_inactive_or_expired(client, session_factory):
     create = await client.post(
         "/api/v1/appointments/provider/availability-rules",
         json={
-            "serviceId": str(provider.service_id), "deliveryMode": "VIDEO", "timezone": "Africa/Maputo",
-            "daysOfWeek": ["MONDAY"], "localStartTime": "08:00:00", "localEndTime": "12:00:00",
-            "effectiveFrom": str(datetime.date.today()), "slotDurationMinutes": 30,
+            "serviceId": str(provider.service_id),
+            "deliveryMode": "VIDEO",
+            "timezone": "Africa/Maputo",
+            "daysOfWeek": ["MONDAY"],
+            "localStartTime": "08:00:00",
+            "localEndTime": "12:00:00",
+            "effectiveFrom": str(datetime.date.today()),
+            "slotDurationMinutes": 30,
         },
         headers=headers,
     )
     rule_id = create.json()["data"]["id"]
 
-    archive_active = await client.post(f"/api/v1/appointments/provider/availability-rules/{rule_id}/archive", headers=headers)
+    archive_active = await client.post(
+        f"/api/v1/appointments/provider/availability-rules/{rule_id}/archive", headers=headers
+    )
     assert archive_active.status_code == 409
     assert archive_active.json()["error"]["code"] == "AVAILABILITY_RULE_NOT_EDITABLE"
 
     await client.post(f"/api/v1/appointments/provider/availability-rules/{rule_id}/deactivate", headers=headers)
-    archive_ok = await client.post(f"/api/v1/appointments/provider/availability-rules/{rule_id}/archive", headers=headers)
+    archive_ok = await client.post(
+        f"/api/v1/appointments/provider/availability-rules/{rule_id}/archive", headers=headers
+    )
     assert archive_ok.status_code == 200, archive_ok.text
     assert archive_ok.json()["data"]["status"] == "ARCHIVED"
 
@@ -223,34 +238,53 @@ async def test_create_leave_exception_reports_affected_appointments_without_canc
         SqlAlchemySlotRepository,
         SqlAlchemyStatusHistoryRepository,
     )
+    from app.modules.appointments.infrastructure.screening_adapter import AppointmentsScreeningAdapter
     from app.modules.identity.application.identity_ports import IdentityQueryService
     from app.modules.identity.infrastructure.repositories import (
         SqlAlchemyRoleRepository,
         SqlAlchemyUserRepository,
     )
-    from app.shared.screening.port import get_screening_adapter
     from tests.conftest import create_hold_via_service, make_slot
 
     provider = await make_bookable_provider(session_factory)
     headers = await _provider_headers(session_factory, provider)
 
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=3)
-    slot_id = await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30))
+    slot_id = await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+    )
 
     patient = await make_bookable_provider(session_factory)  # only used as a convenient way to mint a second user
     hold_id, token = await create_hold_via_service(session_factory, slot_id, patient.user_id, patient.user_id)
 
     async with session_factory() as session:
         booking = BookingService(
-            SqlAlchemyAppointmentRepository(session), SqlAlchemyParticipantRepository(session), SqlAlchemyStatusHistoryRepository(session),
-            SqlAlchemyHoldRepository(session), SqlAlchemySlotRepository(session), SqlAlchemyOutboxRepository(session),
+            SqlAlchemyAppointmentRepository(session),
+            SqlAlchemyParticipantRepository(session),
+            SqlAlchemyStatusHistoryRepository(session),
+            SqlAlchemyHoldRepository(session),
+            SqlAlchemySlotRepository(session),
+            SqlAlchemyOutboxRepository(session),
             ReminderService(SqlAlchemyReminderRepository(session), SqlAlchemyOutboxRepository(session)),
-            ProvidersAdapter(session), IdentityAdapter(IdentityQueryService(SqlAlchemyUserRepository(session), SqlAlchemyRoleRepository(session))),
-            get_screening_adapter(), get_settings(),
+            ProvidersAdapter(session),
+            IdentityAdapter(IdentityQueryService(SqlAlchemyUserRepository(session), SqlAlchemyRoleRepository(session))),
+            AppointmentsScreeningAdapter(session),
+            get_settings(),
         )
         appointment = await booking.create_appointment(
-            hold_id=hold_id, hold_token=token, booked_by_user_id=patient.user_id, patient_id=patient.user_id, dependant_id=None,
-            screening_response_id=None, reason_for_visit=None, accept_cancellation_policy=True, requested_display_timezone=None,
+            hold_id=hold_id,
+            hold_token=token,
+            booked_by_user_id=patient.user_id,
+            patient_id=patient.user_id,
+            dependant_id=None,
+            screening_response_id=None,
+            reason_for_visit=None,
+            accept_cancellation_policy=True,
+            requested_display_timezone=None,
             now=datetime.datetime.now(datetime.UTC),
         )
         await session.commit()
@@ -259,8 +293,10 @@ async def test_create_leave_exception_reports_affected_appointments_without_canc
     r = await client.post(
         "/api/v1/appointments/provider/availability-exceptions",
         json={
-            "exceptionType": "UNAVAILABLE", "reasonCode": "PERSONAL_LEAVE",
-            "startAt": (start_at - datetime.timedelta(hours=1)).isoformat(), "endAt": (start_at + datetime.timedelta(hours=2)).isoformat(),
+            "exceptionType": "UNAVAILABLE",
+            "reasonCode": "PERSONAL_LEAVE",
+            "startAt": (start_at - datetime.timedelta(hours=1)).isoformat(),
+            "endAt": (start_at + datetime.timedelta(hours=2)).isoformat(),
             "timezone": "Africa/Maputo",
         },
         headers=headers,
@@ -270,7 +306,9 @@ async def test_create_leave_exception_reports_affected_appointments_without_canc
     assert str(appointment_id) in affected_ids
 
     async with session_factory() as session:
-        query_service = AppointmentQueryService(SqlAlchemyAppointmentRepository(session), SqlAlchemyParticipantRepository(session))
+        query_service = AppointmentQueryService(
+            SqlAlchemyAppointmentRepository(session), SqlAlchemyParticipantRepository(session)
+        )
         reloaded = await query_service.get_appointment(appointment_id)
         # make_bookable_provider's default service is paid, so booking lands
         # in PENDING_PAYMENT — the point of this assertion is just that the
@@ -286,8 +324,14 @@ async def test_create_additional_availability_generates_slots(client, session_fa
     r = await client.post(
         "/api/v1/appointments/provider/availability-exceptions",
         json={
-            "exceptionType": "AVAILABLE_OVERRIDE", "startAt": start_at.isoformat(), "endAt": (start_at + datetime.timedelta(hours=1)).isoformat(),
-            "timezone": "Africa/Maputo", "serviceId": str(provider.service_id), "deliveryMode": "VIDEO", "slotDurationMinutes": 30, "capacity": 1,
+            "exceptionType": "AVAILABLE_OVERRIDE",
+            "startAt": start_at.isoformat(),
+            "endAt": (start_at + datetime.timedelta(hours=1)).isoformat(),
+            "timezone": "Africa/Maputo",
+            "serviceId": str(provider.service_id),
+            "deliveryMode": "VIDEO",
+            "slotDurationMinutes": 30,
+            "capacity": 1,
         },
         headers=headers,
     )
@@ -295,7 +339,11 @@ async def test_create_additional_availability_generates_slots(client, session_fa
 
     search = await client.get(
         f"/api/v1/public/providers/{provider.provider_id}/availability",
-        params={"serviceId": str(provider.service_id), "dateFrom": start_at.date().isoformat(), "dateTo": (start_at.date() + datetime.timedelta(days=1)).isoformat()},
+        params={
+            "serviceId": str(provider.service_id),
+            "dateFrom": start_at.date().isoformat(),
+            "dateTo": (start_at.date() + datetime.timedelta(days=1)).isoformat(),
+        },
     )
     assert search.status_code == 200, search.text
     assert len(search.json()["data"]["slots"]) >= 2
@@ -308,7 +356,12 @@ async def test_delete_exception_deactivates_it(client, session_factory):
 
     create = await client.post(
         "/api/v1/appointments/provider/availability-exceptions",
-        json={"exceptionType": "UNAVAILABLE", "startAt": start_at.isoformat(), "endAt": (start_at + datetime.timedelta(hours=1)).isoformat(), "timezone": "Africa/Maputo"},
+        json={
+            "exceptionType": "UNAVAILABLE",
+            "startAt": start_at.isoformat(),
+            "endAt": (start_at + datetime.timedelta(hours=1)).isoformat(),
+            "timezone": "Africa/Maputo",
+        },
         headers=headers,
     )
     exception_id = create.json()["data"]["exception"]["id"]
@@ -330,16 +383,23 @@ async def test_slot_generation_respects_buffers_and_duration(session_factory):
 
     provider = await make_bookable_provider(session_factory)
     rule_id = await make_availability_rule(
-        session_factory, provider.provider_id, provider.service_id,
-        local_start_time=datetime.time(8, 0), local_end_time=datetime.time(12, 0), slot_duration_minutes=30,
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        local_start_time=datetime.time(8, 0),
+        local_end_time=datetime.time(12, 0),
+        slot_duration_minutes=30,
     )
 
     async with session_factory() as session:
         rule_repo = SqlAlchemyAvailabilityRuleRepository(session)
         rule = await rule_repo.get_by_id(rule_id)
         service = SlotGenerationService(
-            SqlAlchemySlotRepository(session), rule_repo, SqlAlchemyAvailabilityExceptionRepository(session),
-            SqlAlchemyAppointmentRepository(session), SqlAlchemyOutboxRepository(session),
+            SqlAlchemySlotRepository(session),
+            rule_repo,
+            SqlAlchemyAvailabilityExceptionRepository(session),
+            SqlAlchemyAppointmentRepository(session),
+            SqlAlchemyOutboxRepository(session),
         )
         now = datetime.datetime.now(datetime.UTC)
         created = await service.generate_for_rule(rule, now=now, window_days=14)
@@ -347,8 +407,10 @@ async def test_slot_generation_respects_buffers_and_duration(session_factory):
         assert created > 0
 
         slots = await SqlAlchemySlotRepository(session).search(
-            provider_id=provider.provider_id, service_id=provider.service_id,
-            date_from=now, date_to=now + datetime.timedelta(days=14),
+            provider_id=provider.provider_id,
+            service_id=provider.service_id,
+            date_from=now,
+            date_to=now + datetime.timedelta(days=14),
         )
         assert slots, "expected at least one generated slot within the window"
         for slot in slots:
@@ -373,8 +435,11 @@ async def test_slot_generation_is_idempotent(session_factory):
         rule_repo = SqlAlchemyAvailabilityRuleRepository(session)
         rule = await rule_repo.get_by_id(rule_id)
         service = SlotGenerationService(
-            SqlAlchemySlotRepository(session), rule_repo, SqlAlchemyAvailabilityExceptionRepository(session),
-            SqlAlchemyAppointmentRepository(session), SqlAlchemyOutboxRepository(session),
+            SqlAlchemySlotRepository(session),
+            rule_repo,
+            SqlAlchemyAvailabilityExceptionRepository(session),
+            SqlAlchemyAppointmentRepository(session),
+            SqlAlchemyOutboxRepository(session),
         )
         now = datetime.datetime.now(datetime.UTC)
         first_run = await service.generate_for_rule(rule, now=now, window_days=14)
@@ -384,8 +449,11 @@ async def test_slot_generation_is_idempotent(session_factory):
         rule_repo = SqlAlchemyAvailabilityRuleRepository(session)
         rule = await rule_repo.get_by_id(rule_id)
         service = SlotGenerationService(
-            SqlAlchemySlotRepository(session), rule_repo, SqlAlchemyAvailabilityExceptionRepository(session),
-            SqlAlchemyAppointmentRepository(session), SqlAlchemyOutboxRepository(session),
+            SqlAlchemySlotRepository(session),
+            rule_repo,
+            SqlAlchemyAvailabilityExceptionRepository(session),
+            SqlAlchemyAppointmentRepository(session),
+            SqlAlchemyOutboxRepository(session),
         )
         second_run = await service.generate_for_rule(rule, now=now, window_days=14)
         await session.commit()
@@ -406,14 +474,19 @@ async def test_slot_generation_applies_minimum_booking_notice(session_factory):
 
     provider = await make_bookable_provider(session_factory)
     # A huge notice window (30 days) should suppress slot generation entirely for a 14-day window.
-    rule_id = await make_availability_rule(session_factory, provider.provider_id, provider.service_id, minimum_booking_notice_minutes=30 * 24 * 60)
+    rule_id = await make_availability_rule(
+        session_factory, provider.provider_id, provider.service_id, minimum_booking_notice_minutes=30 * 24 * 60
+    )
 
     async with session_factory() as session:
         rule_repo = SqlAlchemyAvailabilityRuleRepository(session)
         rule = await rule_repo.get_by_id(rule_id)
         service = SlotGenerationService(
-            SqlAlchemySlotRepository(session), rule_repo, SqlAlchemyAvailabilityExceptionRepository(session),
-            SqlAlchemyAppointmentRepository(session), SqlAlchemyOutboxRepository(session),
+            SqlAlchemySlotRepository(session),
+            rule_repo,
+            SqlAlchemyAvailabilityExceptionRepository(session),
+            SqlAlchemyAppointmentRepository(session),
+            SqlAlchemyOutboxRepository(session),
         )
         created = await service.generate_for_rule(rule, now=datetime.datetime.now(datetime.UTC), window_days=14)
         assert created == 0

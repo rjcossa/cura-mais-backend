@@ -12,9 +12,7 @@ EMAIL = "ana.test@example.com"
 
 async def _register_and_login(client):
     await client.post("/api/v1/auth/register/patient", json=patient_payload())
-    r = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     return r.json()["data"]["accessToken"]
 
 
@@ -65,9 +63,7 @@ async def test_login_requires_mfa_once_enabled(client):
     token = await _register_and_login(client)
     await _enrol_authenticator(client, token)
 
-    r = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     assert r.status_code == 200
     data = r.json()["data"]
     assert data["mfaRequired"] is True
@@ -80,9 +76,7 @@ async def test_complete_login_with_correct_totp_code(client):
     token = await _register_and_login(client)
     totp, _, _ = await _enrol_authenticator(client, token)
 
-    r = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     challenge_id = r.json()["data"]["challengeId"]
 
     r2 = await client.post(
@@ -97,9 +91,7 @@ async def test_complete_login_with_recovery_code_then_it_cannot_be_reused(client
     token = await _register_and_login(client)
     _, recovery_codes, _ = await _enrol_authenticator(client, token)
 
-    r = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     challenge_id = r.json()["data"]["challengeId"]
     r2 = await client.post(
         "/api/v1/auth/mfa/verify",
@@ -107,9 +99,7 @@ async def test_complete_login_with_recovery_code_then_it_cannot_be_reused(client
     )
     assert r2.status_code == 200
 
-    r = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     challenge_id2 = r.json()["data"]["challengeId"]
     r3 = await client.post(
         "/api/v1/auth/mfa/verify",
@@ -131,9 +121,7 @@ async def test_disable_mfa_success_allows_login_without_challenge(client):
     )
     assert r.status_code == 200
 
-    r2 = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r2 = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     assert r2.status_code == 200
     assert r2.json()["data"]["mfaRequired"] is False
 
@@ -161,8 +149,6 @@ async def test_patient_mfa_is_optional_not_mandatory(client):
     they should be able to log in without ever enrolling MFA."""
     r = await client.post("/api/v1/auth/register/patient", json=patient_payload())
     assert r.status_code == 201
-    r2 = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r2 = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     assert r2.status_code == 200
     assert r2.json()["data"]["mfaRequired"] is False

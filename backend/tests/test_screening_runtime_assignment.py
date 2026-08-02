@@ -156,7 +156,12 @@ async def test_list_my_assignments(client, session_factory):
 
     await client.post(
         "/api/v1/internal/screenings/assignments",
-        json={"templateVersionId": str(definition.version_id), "patientId": str(patient_id), "sourceType": "PATIENT_SELF_SERVICE", "completionPolicy": "OPTIONAL"},
+        json={
+            "templateVersionId": str(definition.version_id),
+            "patientId": str(patient_id),
+            "sourceType": "PATIENT_SELF_SERVICE",
+            "completionPolicy": "OPTIONAL",
+        },
         headers=internal_headers,
     )
     r = await client.get("/api/v1/screenings/me/assignments", headers=patient_headers)
@@ -171,16 +176,27 @@ async def test_cancel_assignment(client, session_factory):
 
     created = await client.post(
         "/api/v1/internal/screenings/assignments",
-        json={"templateVersionId": str(definition.version_id), "patientId": str(patient_id), "sourceType": "PATIENT_SELF_SERVICE", "completionPolicy": "OPTIONAL"},
+        json={
+            "templateVersionId": str(definition.version_id),
+            "patientId": str(patient_id),
+            "sourceType": "PATIENT_SELF_SERVICE",
+            "completionPolicy": "OPTIONAL",
+        },
         headers=internal_headers,
     )
     assignment_id = created.json()["data"]["assignmentId"]
 
-    r = await client.post(f"/api/v1/internal/screenings/assignments/{assignment_id}/cancel", json={"reasonCode": "TEST"}, headers=internal_headers)
+    r = await client.post(
+        f"/api/v1/internal/screenings/assignments/{assignment_id}/cancel",
+        json={"reasonCode": "TEST"},
+        headers=internal_headers,
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["status"] == "CANCELLED"
 
-    r2 = await client.post(f"/api/v1/internal/screenings/assignments/{assignment_id}/cancel", json={}, headers=internal_headers)
+    r2 = await client.post(
+        f"/api/v1/internal/screenings/assignments/{assignment_id}/cancel", json={}, headers=internal_headers
+    )
     assert r2.status_code == 409
     assert r2.json()["error"]["code"] == "SCREENING_ASSIGNMENT_NOT_ACTIVE"
 
@@ -193,7 +209,12 @@ async def test_replace_assignment_before_session_starts(client, session_factory)
 
     created = await client.post(
         "/api/v1/internal/screenings/assignments",
-        json={"templateVersionId": str(definition.version_id), "patientId": str(patient_id), "sourceType": "PATIENT_SELF_SERVICE", "completionPolicy": "OPTIONAL"},
+        json={
+            "templateVersionId": str(definition.version_id),
+            "patientId": str(patient_id),
+            "sourceType": "PATIENT_SELF_SERVICE",
+            "completionPolicy": "OPTIONAL",
+        },
         headers=internal_headers,
     )
     assignment_id = created.json()["data"]["assignmentId"]

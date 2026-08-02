@@ -292,9 +292,7 @@ class OnboardingDocumentRequirement(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
-    __table_args__ = (
-        Index("ix_onboarding_document_requirements", "applicant_type", "application_purpose", "active"),
-    )
+    __table_args__ = (Index("ix_onboarding_document_requirements", "applicant_type", "application_purpose", "active"),)
 
 
 class OnboardingApplicationDocument(Base):
@@ -386,9 +384,7 @@ class OnboardingReview(Base):
             "'PROFESSIONAL_VERIFICATION','SECOND_LEVEL_REVIEW','FINAL_APPROVAL','REVERIFICATION_REVIEW')",
             name="onboarding_review_type_check",
         ),
-        CheckConstraint(
-            "status IN ('IN_PROGRESS','COMPLETED','CANCELLED')", name="onboarding_review_status_check"
-        ),
+        CheckConstraint("status IN ('IN_PROGRESS','COMPLETED','CANCELLED')", name="onboarding_review_status_check"),
         CheckConstraint(
             "recommendation IS NULL OR recommendation IN "
             "('APPROVE','CONDITIONAL_APPROVAL','REJECT','REQUEST_INFORMATION','ESCALATE')",

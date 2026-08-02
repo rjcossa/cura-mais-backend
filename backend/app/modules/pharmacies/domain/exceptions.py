@@ -16,7 +16,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     # Pharmacy profile
     "PHARMACY_NOT_FOUND": (404, "The pharmacy was not found."),
     "PHARMACY_ALREADY_EXISTS": (409, "An operational pharmacy already exists for this onboarding application."),
-    "PHARMACY_ONBOARDING_DATA_INCOMPLETE": (422, "The onboarding application does not have the data required to create a pharmacy record."),
+    "PHARMACY_ONBOARDING_DATA_INCOMPLETE": (
+        422,
+        "The onboarding application does not have the data required to create a pharmacy record.",
+    ),
     "PHARMACY_VERSION_CONFLICT": (409, "The pharmacy profile was modified elsewhere. Please refresh and try again."),
     "PHARMACY_NOT_ACTIVE": (409, "The pharmacy is not operationally active."),
     "PHARMACY_NOT_VERIFIED": (409, "The pharmacy is not verified."),
@@ -31,14 +34,20 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "PHARMACY_BRANCH_TIMEZONE_INVALID": (422, "The supplied time zone is not recognised."),
     # Staff
     "PHARMACY_STAFF_NOT_FOUND": (404, "The staff assignment was not found."),
-    "PHARMACY_STAFF_ALREADY_ASSIGNED": (409, "This user already has an active assignment with this role at this scope."),
+    "PHARMACY_STAFF_ALREADY_ASSIGNED": (
+        409,
+        "This user already has an active assignment with this role at this scope.",
+    ),
     "PHARMACY_STAFF_ROLE_INVALID": (422, "This assignment role is not recognised."),
     "PHARMACY_STAFF_USER_INVALID": (422, "The user does not exist or is not active."),
     "PHARMACY_STAFF_PROVIDER_INVALID": (422, "The professional-provider record does not exist or is not active."),
     "PHARMACY_ACCESS_DENIED": (403, "You are not authorised to act for this pharmacy or branch."),
     # Listing
     "PHARMACY_LISTING_NOT_FOUND": (404, "The listing was not found."),
-    "PHARMACY_LISTING_ALREADY_EXISTS": (409, "A listing for this catalogue item, sale unit, and package size already exists at this branch."),
+    "PHARMACY_LISTING_ALREADY_EXISTS": (
+        409,
+        "A listing for this catalogue item, sale unit, and package size already exists at this branch.",
+    ),
     "PHARMACY_LISTING_SKU_ALREADY_EXISTS": (409, "This seller SKU is already used at this branch."),
     "PHARMACY_LISTING_VERSION_CONFLICT": (409, "The listing was modified elsewhere. Please refresh and try again."),
     "PHARMACY_LISTING_NOT_EDITABLE": (409, "This listing field cannot be changed through this endpoint."),
@@ -51,7 +60,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "PHARMACY_PRICE_NOT_FOUND": (404, "No current price exists for this listing and currency."),
     # Inventory
     "PHARMACY_INVENTORY_BALANCE_NOT_FOUND": (404, "No inventory balance exists for this listing."),
-    "PHARMACY_INVENTORY_VERSION_CONFLICT": (409, "The inventory balance was modified elsewhere. Please refresh and try again."),
+    "PHARMACY_INVENTORY_VERSION_CONFLICT": (
+        409,
+        "The inventory balance was modified elsewhere. Please refresh and try again.",
+    ),
     "PHARMACY_INVENTORY_BATCH_NOT_FOUND": (404, "The inventory batch was not found."),
     "PHARMACY_INVENTORY_INSUFFICIENT": (409, "Insufficient stock is available for this operation."),
     "PHARMACY_INVENTORY_NEGATIVE_BALANCE": (422, "This adjustment would result in a negative balance."),
@@ -78,4 +90,6 @@ class PharmacyError(AppError):
         details: dict | None = None,
     ) -> PharmacyError:
         status_code, default_message = _REGISTRY.get(code, (400, "The request could not be completed."))
-        return cls(code=code, message=message or default_message, status_code=status_code, fields=fields, details=details)
+        return cls(
+            code=code, message=message or default_message, status_code=status_code, fields=fields, details=details
+        )

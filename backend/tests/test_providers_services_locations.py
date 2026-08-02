@@ -205,7 +205,9 @@ async def test_deactivate_only_physical_location_used_by_active_service_blocked(
 
 async def test_edit_institution_owned_location_rejected(client, session_factory):
     headers, provider_id = await _provider_headers(session_factory)
-    r = await client.post("/api/v1/providers/me/locations", json={**_LOCATION_PAYLOAD, "isPrimary": False}, headers=headers)
+    r = await client.post(
+        "/api/v1/providers/me/locations", json={**_LOCATION_PAYLOAD, "isPrimary": False}, headers=headers
+    )
     location_id = r.json()["data"]["id"]
 
     from app.modules.providers.domain.models import ProviderLocation

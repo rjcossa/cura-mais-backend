@@ -19,7 +19,13 @@ from tests.conftest import (
 async def test_public_search_returns_available_slots(client, session_factory):
     provider = await make_bookable_provider(session_factory)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)
-    await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30))
+    await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+    )
 
     r = await client.get(
         f"/api/v1/public/providers/{provider.provider_id}/availability",
@@ -39,11 +45,23 @@ async def test_public_search_returns_available_slots(client, session_factory):
 async def test_public_search_excludes_full_slots(client, session_factory):
     provider = await make_bookable_provider(session_factory)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)
-    await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30), status="BOOKED", capacity=1)
+    await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+        status="BOOKED",
+        capacity=1,
+    )
 
     r = await client.get(
         f"/api/v1/public/providers/{provider.provider_id}/availability",
-        params={"serviceId": str(provider.service_id), "dateFrom": start_at.date().isoformat(), "dateTo": (start_at.date() + datetime.timedelta(days=1)).isoformat()},
+        params={
+            "serviceId": str(provider.service_id),
+            "dateFrom": start_at.date().isoformat(),
+            "dateTo": (start_at.date() + datetime.timedelta(days=1)).isoformat(),
+        },
     )
     assert r.status_code == 200
     assert r.json()["data"]["slots"] == []
@@ -52,16 +70,28 @@ async def test_public_search_excludes_full_slots(client, session_factory):
 async def test_create_hold_reserves_capacity(client, session_factory):
     provider = await make_bookable_provider(session_factory)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)
-    slot_id = await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30))
+    slot_id = await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+    )
 
     patient_id = await make_user_with_role(session_factory, "PATIENT")
     headers = auth_header(await token_for(patient_id, ["PATIENT"], APPOINTMENT_PATIENT_PERMISSIONS))
 
-    r = await client.post("/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id), "participantCount": 1}, headers=headers)
+    r = await client.post(
+        "/api/v1/appointments/holds",
+        json={"slotId": str(slot_id), "patientId": str(patient_id), "participantCount": 1},
+        headers=headers,
+    )
     assert r.status_code == 200, r.text
     data = r.json()["data"]
     assert data["holdToken"]
-    assert data["pricing"]["paymentRequired"] is False  # this route doesn't resolve service pricing — see schema default
+    assert (
+        data["pricing"]["paymentRequired"] is False
+    )  # this route doesn't resolve service pricing — see schema default
 
     from app.modules.appointments.infrastructure.repositories import SqlAlchemySlotRepository
 
@@ -74,17 +104,30 @@ async def test_create_hold_reserves_capacity(client, session_factory):
 async def test_hold_full_slot_fails(client, session_factory):
     provider = await make_bookable_provider(session_factory)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)
-    slot_id = await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30), capacity=1)
+    slot_id = await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+        capacity=1,
+    )
 
     patient_id = await make_user_with_role(session_factory, "PATIENT")
     headers = auth_header(await token_for(patient_id, ["PATIENT"], APPOINTMENT_PATIENT_PERMISSIONS))
 
-    ok = await client.post("/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers)
+    ok = await client.post(
+        "/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers
+    )
     assert ok.status_code == 200, ok.text
 
     other_patient_id = await make_user_with_role(session_factory, "PATIENT")
     other_headers = auth_header(await token_for(other_patient_id, ["PATIENT"], APPOINTMENT_PATIENT_PERMISSIONS))
-    full = await client.post("/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(other_patient_id)}, headers=other_headers)
+    full = await client.post(
+        "/api/v1/appointments/holds",
+        json={"slotId": str(slot_id), "patientId": str(other_patient_id)},
+        headers=other_headers,
+    )
     assert full.status_code == 409, full.text
     assert full.json()["error"]["code"] == "APPOINTMENT_SLOT_FULL"
 
@@ -102,17 +145,33 @@ async def test_concurrent_holds_on_last_capacity_only_one_succeeds(session_facto
 
     provider = await make_bookable_provider(session_factory)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)
-    slot_id = await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30), capacity=1)
+    slot_id = await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+        capacity=1,
+    )
 
     patient_a = await make_user_with_role(session_factory, "PATIENT")
     patient_b = await make_user_with_role(session_factory, "PATIENT")
 
     async def attempt(patient_id):
         async with session_factory() as session:
-            service = SlotHoldService(SqlAlchemyHoldRepository(session), SqlAlchemySlotRepository(session), SqlAlchemyOutboxRepository(session), get_settings())
+            service = SlotHoldService(
+                SqlAlchemyHoldRepository(session),
+                SqlAlchemySlotRepository(session),
+                SqlAlchemyOutboxRepository(session),
+                get_settings(),
+            )
             try:
                 hold, _token = await service.create_hold(
-                    slot_id=slot_id, booking_user_id=patient_id, patient_id=patient_id, participant_count=1, idempotency_key=None,
+                    slot_id=slot_id,
+                    booking_user_id=patient_id,
+                    patient_id=patient_id,
+                    participant_count=1,
+                    idempotency_key=None,
                     now=datetime.datetime.now(datetime.UTC),
                 )
                 await session.commit()
@@ -132,11 +191,19 @@ async def test_concurrent_holds_on_last_capacity_only_one_succeeds(session_facto
 async def test_release_hold_restores_capacity(client, session_factory):
     provider = await make_bookable_provider(session_factory)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)
-    slot_id = await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30))
+    slot_id = await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+    )
     patient_id = await make_user_with_role(session_factory, "PATIENT")
     headers = auth_header(await token_for(patient_id, ["PATIENT"], APPOINTMENT_PATIENT_PERMISSIONS))
 
-    hold = await client.post("/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers)
+    hold = await client.post(
+        "/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers
+    )
     hold_id = hold.json()["data"]["holdId"]
 
     r = await client.delete(f"/api/v1/appointments/holds/{hold_id}", headers=headers)
@@ -154,11 +221,19 @@ async def test_release_hold_restores_capacity(client, session_factory):
 async def test_release_hold_by_non_owner_rejected(client, session_factory):
     provider = await make_bookable_provider(session_factory)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)
-    slot_id = await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30))
+    slot_id = await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+    )
     patient_id = await make_user_with_role(session_factory, "PATIENT")
     headers = auth_header(await token_for(patient_id, ["PATIENT"], APPOINTMENT_PATIENT_PERMISSIONS))
 
-    hold = await client.post("/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers)
+    hold = await client.post(
+        "/api/v1/appointments/holds", json={"slotId": str(slot_id), "patientId": str(patient_id)}, headers=headers
+    )
     hold_id = hold.json()["data"]["holdId"]
 
     other_id = await make_user_with_role(session_factory, "PATIENT")
@@ -178,19 +253,42 @@ async def test_expire_hold_releases_capacity(session_factory):
 
     provider = await make_bookable_provider(session_factory)
     start_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=2)
-    slot_id = await make_slot(session_factory, provider.provider_id, provider.service_id, start_at=start_at, end_at=start_at + datetime.timedelta(minutes=30))
+    slot_id = await make_slot(
+        session_factory,
+        provider.provider_id,
+        provider.service_id,
+        start_at=start_at,
+        end_at=start_at + datetime.timedelta(minutes=30),
+    )
     patient_id = await make_user_with_role(session_factory, "PATIENT")
 
     now = datetime.datetime.now(datetime.UTC)
     async with session_factory() as session:
-        service = SlotHoldService(SqlAlchemyHoldRepository(session), SqlAlchemySlotRepository(session), SqlAlchemyOutboxRepository(session), get_settings())
-        hold, _token = await service.create_hold(slot_id=slot_id, booking_user_id=patient_id, patient_id=patient_id, participant_count=1, idempotency_key=None, now=now)
+        service = SlotHoldService(
+            SqlAlchemyHoldRepository(session),
+            SqlAlchemySlotRepository(session),
+            SqlAlchemyOutboxRepository(session),
+            get_settings(),
+        )
+        hold, _token = await service.create_hold(
+            slot_id=slot_id,
+            booking_user_id=patient_id,
+            patient_id=patient_id,
+            participant_count=1,
+            idempotency_key=None,
+            now=now,
+        )
         await session.commit()
 
     # Fast-forward past expiry using a synthetic "later" clock rather than sleeping.
     later = now + datetime.timedelta(minutes=get_settings().appointment_hold_duration_minutes + 1)
     async with session_factory() as session:
-        service = SlotHoldService(SqlAlchemyHoldRepository(session), SqlAlchemySlotRepository(session), SqlAlchemyOutboxRepository(session), get_settings())
+        service = SlotHoldService(
+            SqlAlchemyHoldRepository(session),
+            SqlAlchemySlotRepository(session),
+            SqlAlchemyOutboxRepository(session),
+            get_settings(),
+        )
         expired_count = await service.process_expired_holds(now=later)
         await session.commit()
     assert expired_count == 1

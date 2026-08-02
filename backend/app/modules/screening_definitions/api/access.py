@@ -28,7 +28,9 @@ async def require_template_read_access(auth: CurrentAuth, db: DbSession, templat
         or PermissionCode.SCREENING_TEMPLATE_CREATE_PLATFORM.value in auth.claims.permissions
     ):
         return
-    if PermissionCode.SCREENING_TEMPLATE_READ_SELF.value in auth.claims.permissions and await _owns_provider_template(auth, db, template):
+    if PermissionCode.SCREENING_TEMPLATE_READ_SELF.value in auth.claims.permissions and await _owns_provider_template(
+        auth, db, template
+    ):
         return
     raise PermissionDeniedError()
 
@@ -36,7 +38,9 @@ async def require_template_read_access(auth: CurrentAuth, db: DbSession, templat
 async def require_template_write_access(auth: CurrentAuth, db: DbSession, template: ScreeningTemplate) -> None:
     if PermissionCode.SCREENING_TEMPLATE_UPDATE_PLATFORM.value in auth.claims.permissions:
         return
-    if PermissionCode.SCREENING_TEMPLATE_UPDATE_SELF.value in auth.claims.permissions and await _owns_provider_template(auth, db, template):
+    if PermissionCode.SCREENING_TEMPLATE_UPDATE_SELF.value in auth.claims.permissions and await _owns_provider_template(
+        auth, db, template
+    ):
         return
     raise PermissionDeniedError()
 
@@ -44,7 +48,9 @@ async def require_template_write_access(auth: CurrentAuth, db: DbSession, templa
 async def require_template_submit_access(auth: CurrentAuth, db: DbSession, template: ScreeningTemplate) -> None:
     if PermissionCode.SCREENING_TEMPLATE_UPDATE_PLATFORM.value in auth.claims.permissions:
         return
-    if PermissionCode.SCREENING_TEMPLATE_SUBMIT_SELF.value in auth.claims.permissions and await _owns_provider_template(auth, db, template):
+    if PermissionCode.SCREENING_TEMPLATE_SUBMIT_SELF.value in auth.claims.permissions and await _owns_provider_template(
+        auth, db, template
+    ):
         return
     raise PermissionDeniedError()
 

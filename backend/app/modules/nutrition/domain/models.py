@@ -81,10 +81,13 @@ Deliberate deviations from the literal spec DDL:
   `before_hash`/`after_hash` — a leaner forensic record for this session;
   add back once a real audit-detail consumer needs them.
 - Columns the spec marks `_encrypted` (`closure_comments_encrypted`,
-  `interpreted_summary_encrypted`, `description_encrypted`) are plain
-  `Text` columns, unencrypted — no field-level encryption key is
-  provisioned for Nutrition yet, same documented gap Orders'
-  `contact_snapshot_encrypted` already carries.
+  `interpreted_summary_encrypted`, `description_encrypted`) are
+  `LargeBinary` and really are encrypted, via
+  `infrastructure/crypto.NutritionContentCipher` (Fernet, keyed by
+  `settings.nutrition_content_encryption_key`). Until 2026-08-01 they
+  were plain `Text` holding plaintext — carrying a name that promised
+  protection the data did not have. Encrypt on write and decrypt on read
+  in the application layer; never read these columns raw.
 - Cross-module IDs (patient/dependant/institution/nutritionist-provider/
   nutritionist-user/appointment/consultation user IDs) are bare UUID
   columns with no foreign key, per spec section 4.3 and this codebase's
@@ -117,10 +120,12 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     SmallInteger,
     String,
     Text,
+    Time,
     UniqueConstraint,
     func,
     text,
@@ -180,7 +185,7 @@ _MEASUREMENT_SOURCE_VALUES = (
 )
 _MEASUREMENT_VERIFICATION_VALUES = "'UNVERIFIED','PENDING_REVIEW','VERIFIED','FLAGGED','REJECTED','SUPERSEDED'"
 _ACTOR_TYPE_VALUES = "'PATIENT','PROVIDER','BACK_OFFICE','SYSTEM'"
-_ENTITY_TYPE_VALUES = "'ENGAGEMENT','ASSESSMENT','GOAL'"
+_ENTITY_TYPE_VALUES = "'ENGAGEMENT','ASSESSMENT','GOAL','PLAN'"
 _AUDIT_OUTCOME_VALUES = "'SUCCESS','FAILURE','DENIED'"
 _CALCULATION_TYPE_VALUES = (
     "'BMI','BMR','TDEE','ENERGY_TARGET','PROTEIN_TARGET','CARBOHYDRATE_TARGET','FAT_TARGET',"
@@ -192,6 +197,17 @@ _CALCULATION_REVIEW_VALUES = "'NOT_REQUIRED','PENDING','ACCEPTED','OVERRIDDEN','
 _RECIPE_STATUS_VALUES = "'ACTIVE','ARCHIVED'"
 _RECIPE_VISIBILITY_VALUES = "'PRIVATE','ORGANISATION','PLATFORM'"
 _RECIPE_VERSION_STATUS_VALUES = "'DRAFT','PENDING_MODERATION','REJECTED','PUBLISHED','SUPERSEDED','ARCHIVED'"
+_PLAN_STATUS_VALUES = "'ACTIVE','ARCHIVED'"
+_PLAN_TYPE_VALUES = "'MEAL_PLAN','THERAPEUTIC','SPORTS','WEIGHT_MANAGEMENT','MATERNAL','PAEDIATRIC','OTHER'"
+_PLAN_VERSION_STATUS_VALUES = "'DRAFT','PENDING_REVIEW','REJECTED','PUBLISHED','SUPERSEDED','WITHDRAWN'"
+_PLAN_VALIDATION_STATUS_VALUES = "'NOT_RUN','PASSED','PASSED_WITH_WARNINGS','FAILED'"
+_PLAN_TARGET_SOURCE_VALUES = "'CALCULATION','MANUAL'"
+_PLAN_ITEM_TYPE_VALUES = "'RECIPE','FOOD','FREE_TEXT'"
+_PLAN_MEAL_CODE_VALUES = (
+    "'BREAKFAST','MORNING_SNACK','LUNCH','AFTERNOON_SNACK','DINNER','EVENING_SNACK',"
+    "'PRE_WORKOUT','POST_WORKOUT','OTHER'"
+)
+_PLAN_FINDING_SEVERITY_VALUES = "'INFO','WARNING','ERROR'"
 
 
 # --- 23.2 — nutrition engagements -------------------------------------------
@@ -228,7 +244,7 @@ class NutritionEngagement(Base):
     expected_end_date: Mapped[datetime.date | None] = mapped_column(Date)
     ended_at: Mapped[datetime.datetime | None] = mapped_column()
     closure_reason_code: Mapped[str | None] = mapped_column(String(100))
-    closure_comments_encrypted: Mapped[str | None] = mapped_column(Text)
+    closure_comments_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
 
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
@@ -239,7 +255,9 @@ class NutritionEngagement(Base):
     __mapper_args__ = {"version_id_col": version}
 
     __table_args__ = (
-        CheckConstraint("dependant_id IS NULL OR dependant_id <> patient_id", name="nutrition_engagement_subject_check"),
+        CheckConstraint(
+            "dependant_id IS NULL OR dependant_id <> patient_id", name="nutrition_engagement_subject_check"
+        ),
         CheckConstraint(f"engagement_type IN ({_ENGAGEMENT_TYPE_VALUES})", name="nutrition_engagement_type_check"),
         CheckConstraint(f"status IN ({_ENGAGEMENT_STATUS_VALUES})", name="nutrition_engagement_status_check"),
         CheckConstraint(
@@ -355,7 +373,7 @@ class NutritionAssessment(Base):
 
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="DRAFT")
 
-    interpreted_summary_encrypted: Mapped[str | None] = mapped_column(Text)
+    interpreted_summary_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
 
     authored_by_provider_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     authored_by_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
@@ -409,7 +427,9 @@ class NutritionAssessmentFact(Base):
         CheckConstraint(f"fact_category IN ({_FACT_CATEGORY_VALUES})", name="nutrition_fact_category_check"),
         CheckConstraint(f"value_type IN ({_FACT_VALUE_TYPE_VALUES})", name="nutrition_fact_value_type_check"),
         CheckConstraint(f"source_type IN ({_FACT_SOURCE_VALUES})", name="nutrition_fact_source_check"),
-        CheckConstraint(f"verification_status IN ({_FACT_VERIFICATION_VALUES})", name="nutrition_fact_verification_check"),
+        CheckConstraint(
+            f"verification_status IN ({_FACT_VERIFICATION_VALUES})", name="nutrition_fact_verification_check"
+        ),
         UniqueConstraint("assessment_id", "fact_category", "fact_code", name="ux_nutrition_assessment_fact"),
         Index("ix_nutrition_facts_assessment", "assessment_id", "fact_category"),
     )
@@ -432,7 +452,7 @@ class NutritionGoal(Base):
 
     goal_type: Mapped[str] = mapped_column(String(50), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
-    description_encrypted: Mapped[str | None] = mapped_column(Text)
+    description_encrypted: Mapped[bytes | None] = mapped_column(LargeBinary)
 
     baseline_value: Mapped[float | None] = mapped_column(_QTY)
     baseline_unit_code: Mapped[str | None] = mapped_column(String(30))
@@ -536,9 +556,7 @@ class NutritionMeasurement(Base):
             f"verification_status IN ({_MEASUREMENT_VERIFICATION_VALUES})",
             name="nutrition_measurement_verification_check",
         ),
-        CheckConstraint(
-            "measurement_type = 'CUSTOM' OR original_value >= 0", name="nutrition_measurement_value_check"
-        ),
+        CheckConstraint("measurement_type = 'CUSTOM' OR original_value >= 0", name="nutrition_measurement_value_check"),
         Index("ix_nutrition_measurement_engagement", "engagement_id", "measurement_type", "measured_at"),
         Index("ix_nutrition_measurement_patient", "patient_id", "measured_at"),
     )
@@ -607,7 +625,9 @@ class NutritionEventOutbox(Base):
     processed_at: Mapped[datetime.datetime | None] = mapped_column()
 
     __table_args__ = (
-        CheckConstraint("status IN ('PENDING','PROCESSING','PROCESSED','FAILED')", name="nutrition_outbox_status_check"),
+        CheckConstraint(
+            "status IN ('PENDING','PROCESSING','PROCESSED','FAILED')", name="nutrition_outbox_status_check"
+        ),
         Index("ix_nutrition_outbox_due", "status", "created_at"),
     )
 
@@ -694,7 +714,9 @@ class NutritionCalculationRecord(Base):
 
     __table_args__ = (
         CheckConstraint(f"calculation_type IN ({_CALCULATION_TYPE_VALUES})", name="nutrition_calculation_type_check"),
-        CheckConstraint(f"calculation_status IN ({_CALCULATION_STATUS_VALUES})", name="nutrition_calculation_status_check"),
+        CheckConstraint(
+            f"calculation_status IN ({_CALCULATION_STATUS_VALUES})", name="nutrition_calculation_status_check"
+        ),
         CheckConstraint(f"review_status IN ({_CALCULATION_REVIEW_VALUES})", name="nutrition_calculation_review_check"),
         CheckConstraint(f"calculated_by_type IN ({_ACTOR_TYPE_VALUES})", name="nutrition_calculation_actor_check"),
         # A clamped result must keep both numbers — spec 21.6's "store raw
@@ -766,9 +788,7 @@ class NutritionRecipeTemplate(Base):
 
     __table_args__ = (
         CheckConstraint(f"status IN ({_RECIPE_STATUS_VALUES})", name="nutrition_recipe_status_check"),
-        CheckConstraint(
-            f"visibility_scope IN ({_RECIPE_VISIBILITY_VALUES})", name="nutrition_recipe_visibility_check"
-        ),
+        CheckConstraint(f"visibility_scope IN ({_RECIPE_VISIBILITY_VALUES})", name="nutrition_recipe_visibility_check"),
         Index("ix_nutrition_recipes_owner", "owner_provider_id", "status", text("created_at DESC")),
         Index(
             "ix_nutrition_recipes_published",
@@ -924,8 +944,525 @@ class NutritionRecipeIngredient(Base):
         UniqueConstraint("recipe_version_id", "sequence_number", name="ux_nutrition_recipe_ingredient_sequence"),
         # One line per food per version: two "200 g rice" lines is an edit
         # mistake, not a recipe, and would double-count silently.
-        UniqueConstraint(
-            "recipe_version_id", "food_catalogue_item_id", name="ux_nutrition_recipe_ingredient_food"
-        ),
+        UniqueConstraint("recipe_version_id", "food_catalogue_item_id", name="ux_nutrition_recipe_ingredient_food"),
         Index("ix_nutrition_recipe_ingredients_version", "recipe_version_id", "sequence_number"),
+    )
+
+
+# --- 23.10 / 23.11 / 23.12 — plans -------------------------------------------
+
+
+class NutritionPlan(Base):
+    """The stable identity of a nutrition plan (spec 14, 23.10).
+
+    Thin for the same reason `NutritionRecipeTemplate` is: a plan holds
+    *which engagement it belongs to and what it is called*, and nothing a
+    nutritionist could revise. Days, meals, items and targets all live on
+    `NutritionPlanVersion`, which is what makes "the plan the patient was
+    given is the plan we can still read back" true rather than aspirational.
+
+    Engagement-scoped, not patient-scoped: a plan belongs to one care
+    relationship, and `engagement_id` is what every authorization check in
+    `application/access.py` keys off. A patient with two nutritionists has
+    two engagements and therefore two independent plan histories, which is
+    the intended reading of spec 6.4.
+
+    `current_version_id`/`published_version_id` are bare UUIDs with no FK —
+    the same unresolvable-cycle exception `NutritionRecipeTemplate` and
+    `nutrition_goals.baseline_measurement_id` already take.
+    """
+
+    __tablename__ = "nutrition_plans"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+
+    plan_number: Mapped[str] = mapped_column(String(60), nullable=False, unique=True)
+
+    engagement_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("nutrition_engagements.id"), nullable=False
+    )
+
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text)
+    plan_type: Mapped[str] = mapped_column(String(40), nullable=False)
+
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="ACTIVE")
+
+    current_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    published_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+
+    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+    archived_at: Mapped[datetime.datetime | None] = mapped_column()
+
+    version: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+
+    __mapper_args__ = {"version_id_col": version}
+
+    __table_args__ = (
+        CheckConstraint(f"status IN ({_PLAN_STATUS_VALUES})", name="nutrition_plan_status_check"),
+        CheckConstraint(f"plan_type IN ({_PLAN_TYPE_VALUES})", name="nutrition_plan_type_check"),
+        Index("ix_nutrition_plans_engagement", "engagement_id", "status", text("created_at DESC")),
+    )
+
+
+class NutritionPlanVersion(Base):
+    """One revision of a plan, and the unit that is actually published
+    (spec 14, 16.1, 23.10).
+
+    Mirrors `NutritionRecipeVersion` deliberately — a future reader who has
+    understood one has understood both:
+
+    - **`DRAFT` is the only mutable state.** Days, meals, items,
+      alternatives and targets can only be added, changed or removed while
+      the version is a draft. That is what makes `nutrient_summary` and
+      `validation_status` on a `PUBLISHED` version trustworthy: they are not
+      a cache that may be stale, they are the values computed from exactly
+      the rows the version froze with.
+    - **Publishing supersedes, it does not overwrite.** A patient already
+      following version 1 keeps seeing version 1.
+    - **`nutrient_summary` is a snapshot.** It sums the *stored*
+      `nutrient_summary` of each referenced published recipe version rather
+      than re-aggregating from ingredients — the recipe already froze its
+      numbers, and re-deriving them would reintroduce exactly the
+      catalogue-drift problem that snapshot exists to prevent.
+
+    `validation_status` gates publication: `NOT_RUN` and `FAILED` both block
+    it. This is the one place a plan differs meaningfully from a recipe — a
+    recipe is a thing; a plan is an instruction given to a specific patient,
+    so it must be checked against that patient before it can be given.
+
+    `WITHDRAWN` is distinct from `SUPERSEDED` on purpose: superseded means
+    "a newer version replaced this normally", withdrawn means "this was
+    pulled back". A safety recall needs to be able to tell those apart.
+    """
+
+    __tablename__ = "nutrition_plan_versions"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+
+    plan_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("nutrition_plans.id"), nullable=False)
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="DRAFT")
+
+    duration_days: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    nutrient_summary: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    computation_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    allergen_summary: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+
+    validation_status: Mapped[str] = mapped_column(String(30), nullable=False, default="NOT_RUN")
+    last_validation_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+
+    submitted_at: Mapped[datetime.datetime | None] = mapped_column()
+    submitted_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    reviewed_at: Mapped[datetime.datetime | None] = mapped_column()
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    review_reason_code: Mapped[str | None] = mapped_column(String(120))
+    review_comments: Mapped[str | None] = mapped_column(Text)
+
+    published_at: Mapped[datetime.datetime | None] = mapped_column()
+    superseded_by_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    withdrawn_at: Mapped[datetime.datetime | None] = mapped_column()
+    withdrawal_reason_code: Mapped[str | None] = mapped_column(String(120))
+
+    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+    version: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+
+    __mapper_args__ = {"version_id_col": version}
+
+    __table_args__ = (
+        CheckConstraint(f"status IN ({_PLAN_VERSION_STATUS_VALUES})", name="nutrition_plan_version_status_check"),
+        CheckConstraint(
+            f"validation_status IN ({_PLAN_VALIDATION_STATUS_VALUES})",
+            name="nutrition_plan_version_validation_check",
+        ),
+        CheckConstraint("duration_days BETWEEN 1 AND 366", name="nutrition_plan_version_duration_check"),
+        # A published version must carry both the numbers and the validation
+        # verdict it was published on. Publishing with an empty summary would
+        # hand every downstream consumer a plan whose nutrients read as "{}";
+        # publishing on NOT_RUN/FAILED would defeat the gate entirely.
+        CheckConstraint(
+            "status <> 'PUBLISHED' OR ("
+            "published_at IS NOT NULL AND nutrient_summary <> '{}'::jsonb "
+            "AND validation_status IN ('PASSED','PASSED_WITH_WARNINGS'))",
+            name="nutrition_plan_version_published_check",
+        ),
+        CheckConstraint(
+            "status <> 'REJECTED' OR review_reason_code IS NOT NULL",
+            name="nutrition_plan_version_rejection_check",
+        ),
+        CheckConstraint(
+            "status <> 'WITHDRAWN' OR (withdrawn_at IS NOT NULL AND withdrawal_reason_code IS NOT NULL)",
+            name="nutrition_plan_version_withdrawal_check",
+        ),
+        UniqueConstraint("plan_id", "version_number", name="ux_nutrition_plan_version_number"),
+        # At most one open draft per plan. Without this, two parallel "start a
+        # new draft" calls each produce one and the second publish silently
+        # discards the first's work — the same race `ux_nutrition_recipe_open_draft`
+        # closes for recipes.
+        Index(
+            "ux_nutrition_plan_open_draft",
+            "plan_id",
+            unique=True,
+            postgresql_where=text("status IN ('DRAFT', 'PENDING_REVIEW')"),
+        ),
+        Index("ix_nutrition_plan_versions_plan", "plan_id", text("version_number DESC")),
+    )
+
+
+class NutritionPlanTarget(Base):
+    """One nutrient target a plan version is built against (spec 23.11).
+
+    `calculation_record_id` is a real FK to `nutrition_calculation_records`,
+    not a copied number, and that is the whole point: it makes "this plan's
+    protein target came from this formula, these inputs, and this
+    professional's override" answerable months later. A `MANUAL` target has
+    no calculation behind it and carries `NULL` there — enforced by the
+    check constraint below, so the two source types cannot be confused.
+
+    Targets are per *version*, not per plan: revising the targets is a
+    revision of the plan, and a published version must keep the targets it
+    was published against.
+    """
+
+    __tablename__ = "nutrition_plan_targets"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+
+    plan_version_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("nutrition_plan_versions.id"), nullable=False
+    )
+
+    target_code: Mapped[str] = mapped_column(String(80), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(30), nullable=False)
+
+    calculation_record_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("nutrition_calculation_records.id")
+    )
+
+    minimum_value: Mapped[float | None] = mapped_column(_QTY)
+    preferred_value: Mapped[float | None] = mapped_column(_QTY)
+    maximum_value: Mapped[float | None] = mapped_column(_QTY)
+    unit_code: Mapped[str] = mapped_column(String(40), nullable=False)
+
+    created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        CheckConstraint(f"source_type IN ({_PLAN_TARGET_SOURCE_VALUES})", name="nutrition_plan_target_source_check"),
+        CheckConstraint(
+            "(source_type = 'CALCULATION' AND calculation_record_id IS NOT NULL) "
+            "OR (source_type = 'MANUAL' AND calculation_record_id IS NULL)",
+            name="nutrition_plan_target_provenance_check",
+        ),
+        # A target that constrains nothing is a data-entry mistake, not a
+        # target — it would silently pass every validation check.
+        CheckConstraint(
+            "num_nonnulls(minimum_value, preferred_value, maximum_value) >= 1",
+            name="nutrition_plan_target_value_present_check",
+        ),
+        CheckConstraint(
+            "minimum_value IS NULL OR maximum_value IS NULL OR minimum_value <= maximum_value",
+            name="nutrition_plan_target_range_check",
+        ),
+        UniqueConstraint("plan_version_id", "target_code", name="ux_nutrition_plan_target_code"),
+    )
+
+
+class NutritionPlanDay(Base):
+    """One day of a plan version (spec 14, 23.10).
+
+    `day_number` is an offset within the plan (1..`duration_days`), not a
+    calendar date: a plan is a repeatable pattern, and the date it maps onto
+    is decided at *assignment* time (Iteration 5). Storing a date here would
+    make a plan un-reassignable, which is the opposite of what a plan is for.
+    """
+
+    __tablename__ = "nutrition_plan_days"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+
+    plan_version_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("nutrition_plan_versions.id"), nullable=False
+    )
+
+    day_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    label: Mapped[str | None] = mapped_column(String(200))
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        CheckConstraint("day_number > 0", name="nutrition_plan_day_number_check"),
+        UniqueConstraint("plan_version_id", "day_number", name="ux_nutrition_plan_day_number"),
+        Index("ix_nutrition_plan_days_version", "plan_version_id", "day_number"),
+    )
+
+
+class NutritionPlanMeal(Base):
+    """One meal within a plan day (spec 14, 23.10).
+
+    `scheduled_time` is a wall-clock time-of-day, deliberately not a
+    timestamp: "breakfast at 07:00" is an instruction about the patient's
+    day, not an instant, and attaching a timezone to it would be a false
+    precision that breaks the moment the patient travels.
+    """
+
+    __tablename__ = "nutrition_plan_meals"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+
+    plan_day_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("nutrition_plan_days.id"), nullable=False
+    )
+
+    meal_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    sequence_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    scheduled_time: Mapped[datetime.time | None] = mapped_column(Time)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        CheckConstraint(f"meal_code IN ({_PLAN_MEAL_CODE_VALUES})", name="nutrition_plan_meal_code_check"),
+        CheckConstraint("sequence_number > 0", name="nutrition_plan_meal_sequence_check"),
+        UniqueConstraint("plan_day_id", "sequence_number", name="ux_nutrition_plan_meal_sequence"),
+        Index("ix_nutrition_plan_meals_day", "plan_day_id", "sequence_number"),
+    )
+
+
+class NutritionPlanItem(Base):
+    """One thing to eat within a meal (spec 14, 23.10).
+
+    `recipe_version_id` points at a **published recipe version**, never at a
+    `nutrition_recipe_templates` row. Pointing at the template would mean a
+    later edit to the recipe silently restates a plan the patient is already
+    following — the exact failure the recipe-versioning design exists to
+    prevent. It is a bare UUID rather than an FK for the same
+    module-internal-cycle reason as elsewhere in this file, and because the
+    validation run re-checks that the version is still published anyway.
+
+    `nutrient_contribution` is snapshotted at write time from the recipe
+    version's own frozen `nutrient_summary` (scaled by `servings`) or from
+    the Food Catalogue, and never re-read afterwards.
+
+    The check constraint below enforces that each `item_type` carries
+    exactly the reference it needs and none it doesn't — a `FREE_TEXT` item
+    with a `recipe_version_id` is a contradiction, and one that would make
+    the nutrient summary silently wrong.
+    """
+
+    __tablename__ = "nutrition_plan_items"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+
+    plan_meal_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("nutrition_plan_meals.id"), nullable=False
+    )
+
+    sequence_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    item_type: Mapped[str] = mapped_column(String(30), nullable=False)
+
+    recipe_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    food_catalogue_item_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+
+    description: Mapped[str | None] = mapped_column(Text)
+
+    servings: Mapped[float | None] = mapped_column(_QTY)
+    quantity: Mapped[float | None] = mapped_column(_QTY)
+    quantity_unit_code: Mapped[str | None] = mapped_column(String(80))
+    canonical_quantity_g: Mapped[float | None] = mapped_column(_QTY)
+
+    source_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    nutrient_contribution: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    allergens: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        CheckConstraint(f"item_type IN ({_PLAN_ITEM_TYPE_VALUES})", name="nutrition_plan_item_type_check"),
+        CheckConstraint("sequence_number > 0", name="nutrition_plan_item_sequence_check"),
+        CheckConstraint(
+            "(item_type = 'RECIPE' AND recipe_version_id IS NOT NULL AND food_catalogue_item_id IS NULL "
+            "AND servings IS NOT NULL) "
+            "OR (item_type = 'FOOD' AND food_catalogue_item_id IS NOT NULL AND recipe_version_id IS NULL "
+            "AND quantity IS NOT NULL AND quantity_unit_code IS NOT NULL) "
+            "OR (item_type = 'FREE_TEXT' AND recipe_version_id IS NULL AND food_catalogue_item_id IS NULL "
+            "AND description IS NOT NULL)",
+            name="nutrition_plan_item_reference_check",
+        ),
+        CheckConstraint("servings IS NULL OR servings > 0", name="nutrition_plan_item_servings_check"),
+        CheckConstraint("quantity IS NULL OR quantity > 0", name="nutrition_plan_item_quantity_check"),
+        UniqueConstraint("plan_meal_id", "sequence_number", name="ux_nutrition_plan_item_sequence"),
+        Index("ix_nutrition_plan_items_meal", "plan_meal_id", "sequence_number"),
+        # Answers "which plans reference this recipe version?" — the query a
+        # recipe withdrawal or food recall has to run.
+        Index(
+            "ix_nutrition_plan_items_recipe_version",
+            "recipe_version_id",
+            postgresql_where=text("recipe_version_id IS NOT NULL"),
+        ),
+    )
+
+
+class NutritionPlanItemAlternative(Base):
+    """A swap a patient may make for a plan item (spec 14).
+
+    Same shape and the same reference rules as `NutritionPlanItem`, and
+    deliberately a separate table rather than a self-referencing
+    `parent_item_id` on the item: an alternative is never itself
+    substitutable, so allowing arbitrary nesting would model a state the
+    domain does not have.
+
+    Alternatives do **not** contribute to the version's `nutrient_summary` —
+    that summary describes the plan as prescribed. Their nutrients are still
+    snapshotted so that a patient who takes the swap can be shown what it
+    costs them, and so validation can check an alternative does not
+    reintroduce an allergen the primary item avoided.
+    """
+
+    __tablename__ = "nutrition_plan_item_alternatives"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+
+    plan_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("nutrition_plan_items.id"), nullable=False
+    )
+
+    sequence_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    item_type: Mapped[str] = mapped_column(String(30), nullable=False)
+
+    recipe_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    food_catalogue_item_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+
+    description: Mapped[str | None] = mapped_column(Text)
+
+    servings: Mapped[float | None] = mapped_column(_QTY)
+    quantity: Mapped[float | None] = mapped_column(_QTY)
+    quantity_unit_code: Mapped[str | None] = mapped_column(String(80))
+    canonical_quantity_g: Mapped[float | None] = mapped_column(_QTY)
+
+    source_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    nutrient_contribution: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    allergens: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        CheckConstraint(f"item_type IN ({_PLAN_ITEM_TYPE_VALUES})", name="nutrition_plan_alternative_type_check"),
+        CheckConstraint("sequence_number > 0", name="nutrition_plan_alternative_sequence_check"),
+        CheckConstraint(
+            "(item_type = 'RECIPE' AND recipe_version_id IS NOT NULL AND food_catalogue_item_id IS NULL "
+            "AND servings IS NOT NULL) "
+            "OR (item_type = 'FOOD' AND food_catalogue_item_id IS NOT NULL AND recipe_version_id IS NULL "
+            "AND quantity IS NOT NULL AND quantity_unit_code IS NOT NULL) "
+            "OR (item_type = 'FREE_TEXT' AND recipe_version_id IS NULL AND food_catalogue_item_id IS NULL "
+            "AND description IS NOT NULL)",
+            name="nutrition_plan_alternative_reference_check",
+        ),
+        CheckConstraint("servings IS NULL OR servings > 0", name="nutrition_plan_alternative_servings_check"),
+        CheckConstraint("quantity IS NULL OR quantity > 0", name="nutrition_plan_alternative_quantity_check"),
+        UniqueConstraint("plan_item_id", "sequence_number", name="ux_nutrition_plan_alternative_sequence"),
+        Index("ix_nutrition_plan_alternatives_item", "plan_item_id", "sequence_number"),
+    )
+
+
+class NutritionPlanValidationRun(Base):
+    """One execution of the plan validation checks (spec 14, 23.12).
+
+    Runs are append-only history, not a mutable "current result": a
+    nutritionist needs to be able to show *when* a plan was checked and what
+    it said at the time, especially for a plan that later had to be
+    withdrawn. `NutritionPlanVersion.last_validation_run_id` points at the
+    most recent one, and `validation_status` mirrors its outcome so the
+    publication gate is a single column read.
+
+    `context_snapshot` records what the run was checked *against* — the
+    patient allergen set, the targets, the recipe versions and their
+    publication state at that moment. Without it, a finding is unfalsifiable
+    a month later.
+    """
+
+    __tablename__ = "nutrition_plan_validation_runs"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+
+    plan_version_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("nutrition_plan_versions.id"), nullable=False
+    )
+
+    run_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False)
+
+    error_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    warning_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    context_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+
+    triggered_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint(
+            f"status IN ({_PLAN_VALIDATION_STATUS_VALUES}) AND status <> 'NOT_RUN'",
+            name="nutrition_plan_validation_run_status_check",
+        ),
+        CheckConstraint("run_number > 0", name="nutrition_plan_validation_run_number_check"),
+        CheckConstraint("error_count >= 0 AND warning_count >= 0", name="nutrition_plan_validation_counts_check"),
+        # The status must agree with the counts it claims to summarise.
+        CheckConstraint(
+            "(status = 'FAILED' AND error_count > 0) "
+            "OR (status = 'PASSED_WITH_WARNINGS' AND error_count = 0 AND warning_count > 0) "
+            "OR (status = 'PASSED' AND error_count = 0 AND warning_count = 0)",
+            name="nutrition_plan_validation_consistency_check",
+        ),
+        UniqueConstraint("plan_version_id", "run_number", name="ux_nutrition_plan_validation_run_number"),
+        Index("ix_nutrition_plan_validation_runs_version", "plan_version_id", text("run_number DESC")),
+    )
+
+
+class NutritionPlanValidationFinding(Base):
+    """One thing a validation run found (spec 14, 23.12).
+
+    `subject_type`/`subject_id` locate the finding precisely (which item, in
+    which meal, on which day) so the UI can point at it rather than making
+    the nutritionist hunt. `subject_id` is a bare UUID with no FK because it
+    references different tables depending on `subject_type` — the same
+    polymorphic-reference exception `nutrition_status_history` already takes.
+    """
+
+    __tablename__ = "nutrition_plan_validation_findings"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+
+    validation_run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("nutrition_plan_validation_runs.id"), nullable=False
+    )
+
+    severity: Mapped[str] = mapped_column(String(20), nullable=False)
+    finding_code: Mapped[str] = mapped_column(String(120), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+
+    subject_type: Mapped[str | None] = mapped_column(String(40))
+    subject_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+
+    details: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+
+    created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint(f"severity IN ({_PLAN_FINDING_SEVERITY_VALUES})", name="nutrition_plan_finding_severity_check"),
+        Index("ix_nutrition_plan_findings_run", "validation_run_id", "severity"),
     )

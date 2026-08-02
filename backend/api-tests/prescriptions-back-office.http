@@ -17,6 +17,7 @@
 
 ### Log in as back-office approver
 # @name approverLogin
+# Test Case: TC-RX-BO-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -30,12 +31,14 @@ Content-Type: application/json
 @approverToken = {{approverLogin.response.body.$.data.accessToken}}
 
 ### Search prescriptions
+# Test Case: TC-RX-BO-002
 GET {{apiPrefix}}/back-office/prescriptions?status=ISSUED&page=0&size=20
 Authorization: Bearer {{approverToken}}
 
 ###
 
 ### Get restricted detail
+# Test Case: TC-RX-BO-003
 GET {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}
 Authorization: Bearer {{approverToken}}
 
@@ -43,12 +46,14 @@ Authorization: Bearer {{approverToken}}
 
 ### Verify integrity (rebuilds the canonical payload and re-checks the
 ### signature against the stored hash)
+# Test Case: TC-RX-BO-004
 POST {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}/verify-integrity
 Authorization: Bearer {{approverToken}}
 
 ###
 
 ### Block dispensing
+# Test Case: TC-RX-BO-005
 POST {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}/block-dispensing
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json
@@ -61,6 +66,7 @@ Content-Type: application/json
 ###
 
 ### Unblock dispensing
+# Test Case: TC-RX-BO-006
 POST {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}/unblock-dispensing
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json
@@ -74,12 +80,14 @@ Content-Type: application/json
 
 ### Re-fetch for current version before voiding
 # @name getForVoid
+# Test Case: TC-RX-BO-007
 GET {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}
 Authorization: Bearer {{approverToken}}
 
 ###
 
 ### Void prescription (exceptional — requires elevated permission)
+# Test Case: TC-RX-BO-008
 POST {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}/void
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json
@@ -100,6 +108,7 @@ Content-Type: application/json
 @recalledMedicationId = 00000000-0000-0000-0000-000000000001
 
 ### Apply a recall
+# Test Case: TC-RX-BO-009
 POST {{apiPrefix}}/back-office/prescriptions/medication-recalls/{{recalledMedicationId}}/apply
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json
@@ -112,6 +121,7 @@ Content-Type: application/json
 ###
 
 ### Lift a recall
+# Test Case: TC-RX-BO-010
 POST {{apiPrefix}}/back-office/prescriptions/medication-recalls/{{recalledMedicationId}}/lift
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json
@@ -119,3 +129,13 @@ Content-Type: application/json
 {
   "comments": "Recall lifted after investigation concluded."
 }
+
+###
+
+### Fulfilment history across every pharmacy
+### Unscoped, unlike the pharmacy-facing view: investigating a dispensing
+### dispute is exactly the case where all activity on one prescription has
+### to be visible in one place.
+# Test Case: TC-RX-BO-011
+GET {{apiPrefix}}/back-office/prescriptions/{{prescriptionId}}/fulfilments
+Authorization: Bearer {{approverToken}}

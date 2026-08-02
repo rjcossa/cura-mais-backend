@@ -129,8 +129,14 @@ async def test_withdraw_consent_during_active_encounter_creates_incident(client,
         consultation = await session.get(Consultation, consultation_id)
         assert consultation.consent_state == "WITHDRAWN"
         incidents = (
-            await session.execute(select(ConsultationIncident).where(ConsultationIncident.consultation_id == consultation_id))
-        ).scalars().all()
+            (
+                await session.execute(
+                    select(ConsultationIncident).where(ConsultationIncident.consultation_id == consultation_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert len(incidents) == 1
         assert incidents[0].category == "CONSENT_CONCERN"
 
@@ -154,8 +160,14 @@ async def test_withdraw_consent_before_start_does_not_create_incident(client, se
 
     async with session_factory() as session:
         incidents = (
-            await session.execute(select(ConsultationIncident).where(ConsultationIncident.consultation_id == consultation_id))
-        ).scalars().all()
+            (
+                await session.execute(
+                    select(ConsultationIncident).where(ConsultationIncident.consultation_id == consultation_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert len(incidents) == 0
 
 
@@ -226,7 +238,9 @@ async def test_invite_rejects_non_assigned_provider(client, session_factory):
     appt = await make_confirmed_appointment(session_factory)
     consultation_id = await create_consultation_via_adapter(session_factory, appt.appointment_id)
     other_provider = await make_bookable_provider(session_factory)
-    other_provider_token = await token_for(other_provider.user_id, ["DOCTOR"], CONSULTATION_PROVIDER_PERMISSIONS, mfa_verified=True)
+    other_provider_token = await token_for(
+        other_provider.user_id, ["DOCTOR"], CONSULTATION_PROVIDER_PERMISSIONS, mfa_verified=True
+    )
     other_user_id = await make_user_with_role(session_factory, "PATIENT")
 
     r = await client.post(
@@ -261,7 +275,8 @@ async def test_accept_rejects_wrong_user(client, session_factory):
     wrong_user = await make_user_with_role(session_factory, "PATIENT")
     wrong_token = await token_for(wrong_user, ["PATIENT"], CONSULTATION_PATIENT_PERMISSIONS)
     r2 = await client.post(
-        f"/api/v1/consultations/{consultation_id}/participants/{participant_id}/accept", headers=auth_header(wrong_token)
+        f"/api/v1/consultations/{consultation_id}/participants/{participant_id}/accept",
+        headers=auth_header(wrong_token),
     )
     assert r2.status_code == 403
 
@@ -291,7 +306,10 @@ async def test_revoke_participant_revokes_access_grants(client, session_factory)
 
     async with session_factory() as session:
         comm_session = ConsultationCommunicationSession(
-            consultation_id=consultation_id, provider_code="MOCK_REALTIME", external_session_id=f"mock-{_uuid.uuid4().hex[:8]}", status="READY"
+            consultation_id=consultation_id,
+            provider_code="MOCK_REALTIME",
+            external_session_id=f"mock-{_uuid.uuid4().hex[:8]}",
+            status="READY",
         )
         session.add(comm_session)
         await session.flush()
@@ -320,7 +338,9 @@ async def test_revoke_participant_revokes_access_grants(client, session_factory)
     async with session_factory() as session:
         grant = (
             await session.execute(
-                select(ConsultationAccessGrant).where(ConsultationAccessGrant.participant_id == _uuid.UUID(participant_id))
+                select(ConsultationAccessGrant).where(
+                    ConsultationAccessGrant.participant_id == _uuid.UUID(participant_id)
+                )
             )
         ).scalar_one()
         assert grant.revoked_at is not None
@@ -331,7 +351,9 @@ async def test_invite_requires_mfa_verified_session(client, session_factory):
     consultation_id = await create_consultation_via_adapter(session_factory, appt.appointment_id)
     other_user_id = await make_user_with_role(session_factory, "PATIENT")
 
-    non_mfa_token = await token_for(appt.provider_user_id, ["DOCTOR"], CONSULTATION_PROVIDER_PERMISSIONS, mfa_verified=False)
+    non_mfa_token = await token_for(
+        appt.provider_user_id, ["DOCTOR"], CONSULTATION_PROVIDER_PERMISSIONS, mfa_verified=False
+    )
     r = await client.post(
         f"/api/v1/provider/consultations/{consultation_id}/participants/invitations",
         json={

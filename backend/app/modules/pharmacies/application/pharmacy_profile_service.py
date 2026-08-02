@@ -83,7 +83,9 @@ class PharmacyProfileService:
             raise PharmacyError.for_code("PHARMACY_NOT_FOUND")
         return pharmacy
 
-    async def update_profile(self, pharmacy: Pharmacy, *, updates: dict, expected_version: int) -> tuple[Pharmacy, bool]:
+    async def update_profile(
+        self, pharmacy: Pharmacy, *, updates: dict, expected_version: int
+    ) -> tuple[Pharmacy, bool]:
         if pharmacy.version != expected_version:
             raise PharmacyError.for_code("PHARMACY_VERSION_CONFLICT")
 
@@ -96,17 +98,24 @@ class PharmacyProfileService:
                 changed = True
         return pharmacy, changed
 
-    async def activate_pharmacy(self, pharmacy: Pharmacy, *, approval_reference: str, now: datetime.datetime) -> Pharmacy:
+    async def activate_pharmacy(
+        self, pharmacy: Pharmacy, *, approval_reference: str, now: datetime.datetime
+    ) -> Pharmacy:
         pharmacy.operational_status = "ACTIVE"
         pharmacy.verification_status = "VERIFIED"
         pharmacy.onboarding_approval_reference = approval_reference or pharmacy.onboarding_approval_reference
         pharmacy.activated_at = now
         await self._outbox.enqueue(
-            PharmacyEvent.ACTIVATED, {"pharmacyId": str(pharmacy.id)}, aggregate_id=pharmacy.id, aggregate_type="Pharmacy"
+            PharmacyEvent.ACTIVATED,
+            {"pharmacyId": str(pharmacy.id)},
+            aggregate_id=pharmacy.id,
+            aggregate_type="Pharmacy",
         )
         return pharmacy
 
-    async def suspend_pharmacy(self, pharmacy: Pharmacy, *, reason_code: str, now: datetime.datetime, comments: str | None = None) -> Pharmacy:
+    async def suspend_pharmacy(
+        self, pharmacy: Pharmacy, *, reason_code: str, now: datetime.datetime, comments: str | None = None
+    ) -> Pharmacy:
         pharmacy.operational_status = "SUSPENDED"
         pharmacy.verification_status = "SUSPENDED"
         pharmacy.suspended_at = now
@@ -118,7 +127,9 @@ class PharmacyProfileService:
         )
         return pharmacy
 
-    async def reinstate_pharmacy(self, pharmacy: Pharmacy, *, approval_reference: str, comments: str | None = None) -> Pharmacy:
+    async def reinstate_pharmacy(
+        self, pharmacy: Pharmacy, *, approval_reference: str, comments: str | None = None
+    ) -> Pharmacy:
         pharmacy.operational_status = "ACTIVE"
         pharmacy.verification_status = "VERIFIED"
         pharmacy.suspended_at = None
@@ -136,7 +147,10 @@ class PharmacyProfileService:
             raise PharmacyError.for_code("PHARMACY_NOT_ACTIVE")
         pharmacy.marketplace_status = "PUBLISHED"
         await self._outbox.enqueue(
-            PharmacyEvent.MARKETPLACE_PUBLISHED, {"pharmacyId": str(pharmacy.id)}, aggregate_id=pharmacy.id, aggregate_type="Pharmacy"
+            PharmacyEvent.MARKETPLACE_PUBLISHED,
+            {"pharmacyId": str(pharmacy.id)},
+            aggregate_id=pharmacy.id,
+            aggregate_type="Pharmacy",
         )
         return pharmacy
 
@@ -151,7 +165,10 @@ class PharmacyProfileService:
         return pharmacy
 
     async def is_pharmacy_tradeable(self, pharmacy: Pharmacy) -> bool:
-        return pharmacy.operational_status == "ACTIVE" and pharmacy.verification_status in {"VERIFIED", "CONDITIONALLY_VERIFIED"}
+        return pharmacy.operational_status == "ACTIVE" and pharmacy.verification_status in {
+            "VERIFIED",
+            "CONDITIONALLY_VERIFIED",
+        }
 
     async def search(self, **kwargs) -> tuple[list[Pharmacy], int]:
         return await self._pharmacies.search(**kwargs)

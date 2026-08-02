@@ -84,7 +84,9 @@ def iter_leaves(node: Any, *, path: str = "") -> Iterator[tuple[dict, str]]:
     yield node, path or "conditions[0]"
 
 
-def validate_tree_shape(node: Any, *, path: str = "$", error_code: str = "SCREENING_VISIBILITY_RULE_INVALID") -> list[ValidationIssue]:
+def validate_tree_shape(
+    node: Any, *, path: str = "$", error_code: str = "SCREENING_VISIBILITY_RULE_INVALID"
+) -> list[ValidationIssue]:
     """Structural validation only: every group node has a recognised
     operator and a non-empty `conditions` list (exactly one for NOT), and
     every leaf has a `comparison` from the fixed whitelist. Does not
@@ -124,7 +126,9 @@ def validate_tree_shape(node: Any, *, path: str = "$", error_code: str = "SCREEN
     has_reference = bool(node.get("source_question_code") or node.get("source_code"))
     if not has_reference:
         issues.append(ValidationIssue(error_code, "A condition must reference a source question or code.", path))
-    if comparison == ComparisonOperator.BETWEEN.value and not (isinstance(node.get("value"), list) and len(node["value"]) == 2):
+    if comparison == ComparisonOperator.BETWEEN.value and not (
+        isinstance(node.get("value"), list) and len(node["value"]) == 2
+    ):
         issues.append(ValidationIssue(error_code, "BETWEEN requires a value of exactly two elements.", path))
     return issues
 
@@ -257,10 +261,14 @@ def full_validate_version(
         target_code = _resolve_target_code(rule, sections_by_id, questions_by_id)
         if target_code is None:
             issues.append(
-                ValidationIssue("SCREENING_VISIBILITY_RULE_INVALID", "The rule target could not be resolved.", "visibilityRules")
+                ValidationIssue(
+                    "SCREENING_VISIBILITY_RULE_INVALID", "The rule target could not be resolved.", "visibilityRules"
+                )
             )
             continue
-        graph_key = target_code if rule.target_type == VisibilityTargetType.QUESTION.value else f"__section__{target_code}"
+        graph_key = (
+            target_code if rule.target_type == VisibilityTargetType.QUESTION.value else f"__section__{target_code}"
+        )
 
         issues.extend(validate_tree_shape(rule.expression, path=f"visibilityRules[{graph_key}]"))
 
@@ -271,7 +279,9 @@ def full_validate_version(
             if not source_code or source_code not in questions_by_code:
                 issues.append(
                     ValidationIssue(
-                        "SCREENING_VISIBILITY_RULE_INVALID", f"Unknown source question '{source_code}'.", "visibilityRules"
+                        "SCREENING_VISIBILITY_RULE_INVALID",
+                        f"Unknown source question '{source_code}'.",
+                        "visibilityRules",
                     )
                 )
                 continue
@@ -301,7 +311,9 @@ def full_validate_version(
     if cycle is not None:
         issues.append(
             ValidationIssue(
-                "SCREENING_VISIBILITY_RULE_CYCLE", f"Circular visibility dependency: {' -> '.join(cycle)}.", "visibilityRules"
+                "SCREENING_VISIBILITY_RULE_CYCLE",
+                f"Circular visibility dependency: {' -> '.join(cycle)}.",
+                "visibilityRules",
             )
         )
 
@@ -310,7 +322,9 @@ def full_validate_version(
         if rule.question_code not in questions_by_code:
             issues.append(
                 ValidationIssue(
-                    "SCREENING_SCORING_RULE_INVALID", f"Unknown question code '{rule.question_code}'.", "scoringDimensions"
+                    "SCREENING_SCORING_RULE_INVALID",
+                    f"Unknown question code '{rule.question_code}'.",
+                    "scoringDimensions",
                 )
             )
 
@@ -329,7 +343,9 @@ def full_validate_version(
         condition = conditions_by_rule.get(rule.id)
         if condition is None:
             issues.append(
-                ValidationIssue("SCREENING_EVALUATION_RULE_INVALID", f"Rule '{rule.code}' has no condition.", "evaluationRules")
+                ValidationIssue(
+                    "SCREENING_EVALUATION_RULE_INVALID", f"Rule '{rule.code}' has no condition.", "evaluationRules"
+                )
             )
         else:
             issues.extend(
@@ -345,7 +361,9 @@ def full_validate_version(
                 if source_type == ConditionSourceType.ANSWER.value and code not in questions_by_code:
                     issues.append(
                         ValidationIssue(
-                            "SCREENING_EVALUATION_RULE_INVALID", f"Unknown question reference '{code}'.", "evaluationRules"
+                            "SCREENING_EVALUATION_RULE_INVALID",
+                            f"Unknown question reference '{code}'.",
+                            "evaluationRules",
                         )
                     )
                 elif source_type == ConditionSourceType.SCORE.value and code not in dimension_codes:
@@ -360,7 +378,9 @@ def full_validate_version(
         action_types = [a.action_type for a in actions_by_rule.get(rule.id, [])]
         if not action_types:
             issues.append(
-                ValidationIssue("SCREENING_EVALUATION_RULE_INVALID", f"Rule '{rule.code}' has no actions.", "evaluationRules")
+                ValidationIssue(
+                    "SCREENING_EVALUATION_RULE_INVALID", f"Rule '{rule.code}' has no actions.", "evaluationRules"
+                )
             )
         if rule.rule_category == RuleCategory.EMERGENCY.value and not emergency_rule_has_acknowledgement(action_types):
             issues.append(

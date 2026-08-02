@@ -73,7 +73,9 @@ async def run_once() -> None:
 
             # 1. Rolling slot generation.
             generation = SlotGenerationService(slot_repo, rule_repo, exception_repo, appointment_repo, outbox_repo)
-            await generation.run_rolling_generation(now=now, window_days=settings.appointment_slot_generation_window_days)
+            await generation.run_rolling_generation(
+                now=now, window_days=settings.appointment_slot_generation_window_days
+            )
 
             # 2. Slot expiry.
             for slot in await slot_repo.list_expired_candidates(now=now):
@@ -84,12 +86,19 @@ async def run_once() -> None:
 
             # 4. Payment-deadline expiry.
             payment_events = PaymentEventService(
-                appointment_repo, status_history_repo, slot_repo, SqlAlchemyProcessedEventRepository(session), reminders, outbox_repo
+                appointment_repo,
+                status_history_repo,
+                slot_repo,
+                SqlAlchemyProcessedEventRepository(session),
+                reminders,
+                outbox_repo,
             )
             await payment_events.handle_payment_expiry(now=now)
 
             # 5. Check-in opening.
-            await CheckInService(appointment_repo, participant_repo, status_history_repo, outbox_repo).open_due_check_ins(now=now)
+            await CheckInService(
+                appointment_repo, participant_repo, status_history_repo, outbox_repo
+            ).open_due_check_ins(now=now)
 
             # 6. Reminder dispatch.
             await reminders.process_due_reminders(now=now)
@@ -121,7 +130,9 @@ async def run_once() -> None:
 
 
 async def run_polling_loop(interval_seconds: float | None = None, stop_event: asyncio.Event | None = None) -> None:
-    interval = interval_seconds if interval_seconds is not None else get_settings().appointment_scheduled_task_interval_seconds
+    interval = (
+        interval_seconds if interval_seconds is not None else get_settings().appointment_scheduled_task_interval_seconds
+    )
     logger.info("Appointments scheduled-task loop started (interval=%.0fs)", interval)
     while stop_event is None or not stop_event.is_set():
         try:

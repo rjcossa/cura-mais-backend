@@ -41,6 +41,7 @@ from app.modules.nutrition.domain.repositories import (
     NutritionStatusHistoryRepository,
     OutboxRepository,
 )
+from app.modules.nutrition.infrastructure.crypto import get_content_cipher
 from app.modules.nutrition.infrastructure.screening_adapter import ScreeningAdapter
 
 _MUTABLE_ASSESSMENT_STATUSES = {"DRAFT", "IN_PROGRESS"}
@@ -218,7 +219,7 @@ class NutritionAssessmentService:
         previous = assessment.status
         assessment.status = "COMPLETED"
         assessment.completed_at = now
-        assessment.interpreted_summary_encrypted = professional_summary
+        assessment.interpreted_summary_encrypted = get_content_cipher().encrypt(professional_summary)
 
         await self._history.add(
             NutritionStatusHistory(
@@ -258,7 +259,9 @@ class NutritionAssessmentService:
         facts = await self._facts.list_for_assessment(assessment_id)
         return assessment, facts
 
-    async def list_for_engagement(self, engagement_id: uuid.UUID, *, actor_user_id: uuid.UUID) -> list[NutritionAssessment]:
+    async def list_for_engagement(
+        self, engagement_id: uuid.UUID, *, actor_user_id: uuid.UUID
+    ) -> list[NutritionAssessment]:
         engagement = await self._require_engagement(engagement_id)
         await access.require_read_access(engagement, self._members, actor_user_id)
         return await self._assessments.list_for_engagement(engagement_id)

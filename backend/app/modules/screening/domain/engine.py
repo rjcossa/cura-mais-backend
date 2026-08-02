@@ -163,9 +163,7 @@ def _evaluate_condition(cond: RuleCondition, ctx: RuleEvalContext) -> tuple[bool
     return matched, detail
 
 
-def _evaluate_node(
-    node: RuleCondition | RuleConditionGroup, ctx: RuleEvalContext
-) -> tuple[bool, list[dict[str, Any]]]:
+def _evaluate_node(node: RuleCondition | RuleConditionGroup, ctx: RuleEvalContext) -> tuple[bool, list[dict[str, Any]]]:
     if isinstance(node, RuleCondition):
         matched, detail = _evaluate_condition(node, ctx)
         return matched, [detail]
@@ -270,7 +268,9 @@ def calculate_scores(
         elif dimension.aggregation == "MAX":
             raw_score = max(c.points for c in matched)
         else:
-            raise RuleEngineError(f"Unsupported scoring aggregation '{dimension.aggregation}' on dimension '{dimension.code}'")
+            raise RuleEngineError(
+                f"Unsupported scoring aggregation '{dimension.aggregation}' on dimension '{dimension.code}'"
+            )
 
         normalised = raw_score
         if dimension.min_score is not None:
@@ -355,7 +355,9 @@ def resolve_outcome(rule_matches: list[RuleMatchResult], definition: EvaluationD
                 booking_candidates.append((params["bookingEligibility"], match.rule_code))
             elif action_type == RuleActionType.ADD_FLAG.value:
                 flags.append(
-                    FlagResult(code=params["code"], severity=params.get("severity", "MEDIUM"), source_rule_code=match.rule_code)
+                    FlagResult(
+                        code=params["code"], severity=params.get("severity", "MEDIUM"), source_rule_code=match.rule_code
+                    )
                 )
             elif action_type == RuleActionType.ADD_RECOMMENDATION.value:
                 recommendations.append(

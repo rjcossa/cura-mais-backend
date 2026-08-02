@@ -67,11 +67,15 @@ async def test_change_primary_speciality(client, session_factory):
     assert len(specialities) >= 2
 
     r1 = await client.post(
-        "/api/v1/providers/me/specialities", json={"specialityId": specialities[0]["id"], "isPrimary": True}, headers=headers
+        "/api/v1/providers/me/specialities",
+        json={"specialityId": specialities[0]["id"], "isPrimary": True},
+        headers=headers,
     )
     first_assignment_id = r1.json()["data"]["id"]
     r2 = await client.post(
-        "/api/v1/providers/me/specialities", json={"specialityId": specialities[1]["id"], "isPrimary": False}, headers=headers
+        "/api/v1/providers/me/specialities",
+        json={"specialityId": specialities[1]["id"], "isPrimary": False},
+        headers=headers,
     )
     second_assignment_id = r2.json()["data"]["id"]
 
@@ -88,7 +92,9 @@ async def test_change_primary_speciality(client, session_factory):
 async def test_add_language(client, session_factory):
     headers, _ = await _provider_headers(session_factory)
     r = await client.post(
-        "/api/v1/providers/me/languages", json={"languageCode": "pt-MZ", "proficiency": "FLUENT", "canConsult": True}, headers=headers
+        "/api/v1/providers/me/languages",
+        json={"languageCode": "pt-MZ", "proficiency": "FLUENT", "canConsult": True},
+        headers=headers,
     )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["proficiency"] == "FLUENT"
@@ -106,7 +112,9 @@ async def test_duplicate_language_rejected(client, session_factory):
 async def test_invalid_language_code_rejected(client, session_factory):
     headers, _ = await _provider_headers(session_factory)
     r = await client.post(
-        "/api/v1/providers/me/languages", json={"languageCode": "!!not-a-code!!", "proficiency": "BASIC"}, headers=headers
+        "/api/v1/providers/me/languages",
+        json={"languageCode": "!!not-a-code!!", "proficiency": "BASIC"},
+        headers=headers,
     )
     assert r.status_code == 422, r.text
     assert r.json()["error"]["code"] == "PROVIDER_LANGUAGE_INVALID"
@@ -114,7 +122,9 @@ async def test_invalid_language_code_rejected(client, session_factory):
 
 async def test_remove_last_language_succeeds_and_recalculates_completeness(client, session_factory):
     headers, _ = await _provider_headers(session_factory)
-    await client.post("/api/v1/providers/me/languages", json={"languageCode": "pt", "proficiency": "NATIVE"}, headers=headers)
+    await client.post(
+        "/api/v1/providers/me/languages", json={"languageCode": "pt", "proficiency": "NATIVE"}, headers=headers
+    )
 
     r = await client.get("/api/v1/providers/me/completeness", headers=headers)
     assert "CONSULTATION_LANGUAGE" not in r.json()["data"]["missingRelationships"]

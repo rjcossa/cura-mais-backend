@@ -28,7 +28,11 @@ from app.modules.providers.application.schemas import (
     UpdateProviderProfileRequest,
 )
 
-router = APIRouter(prefix="/providers/me", tags=["Providers — Self-Service"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/providers/me",
+    tags=["Providers — Self-Service"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require_self_permission(auth: CurrentAuth, code: str) -> None:
@@ -40,7 +44,9 @@ def _require_self_permission(auth: CurrentAuth, code: str) -> None:
 async def get_my_profile(auth: CurrentAuth, service: Annotated[ProfileService, Depends(get_profile_service)]):
     _require_self_permission(auth, PermissionCode.PROVIDER_PROFILE_READ_SELF.value)
     provider = await service.require_by_user_id(auth.user.id)
-    return success(ProviderProfileOut.model_validate(provider, from_attributes=True).model_dump(by_alias=True, mode="json"))
+    return success(
+        ProviderProfileOut.model_validate(provider, from_attributes=True).model_dump(by_alias=True, mode="json")
+    )
 
 
 @router.patch("", summary="Update the current provider's profile")
@@ -55,7 +61,9 @@ async def update_my_profile(
     updates = body.model_dump(exclude={"version"}, exclude_unset=True)
     provider, _material_change = await service.update_profile(provider, updates=updates, expected_version=body.version)
     await flush_and_refresh(db, provider)
-    return success(ProviderProfileOut.model_validate(provider, from_attributes=True).model_dump(by_alias=True, mode="json"))
+    return success(
+        ProviderProfileOut.model_validate(provider, from_attributes=True).model_dump(by_alias=True, mode="json")
+    )
 
 
 @router.get("/completeness", summary="Get the current provider's profile completeness")
@@ -91,7 +99,9 @@ async def publish_my_profile(
     provider = await profile_service.require_by_user_id(auth.user.id)
     provider = await publication_service.publish(provider, performed_by=auth.user.id)
     await flush_and_refresh(db, provider)
-    return success(ProviderProfileOut.model_validate(provider, from_attributes=True).model_dump(by_alias=True, mode="json"))
+    return success(
+        ProviderProfileOut.model_validate(provider, from_attributes=True).model_dump(by_alias=True, mode="json")
+    )
 
 
 @router.post("/publication/unpublish", summary="Unpublish the current provider's profile")
@@ -105,4 +115,6 @@ async def unpublish_my_profile(
     provider = await profile_service.require_by_user_id(auth.user.id)
     provider = await publication_service.unpublish(provider, performed_by=auth.user.id)
     await flush_and_refresh(db, provider)
-    return success(ProviderProfileOut.model_validate(provider, from_attributes=True).model_dump(by_alias=True, mode="json"))
+    return success(
+        ProviderProfileOut.model_validate(provider, from_attributes=True).model_dump(by_alias=True, mode="json")
+    )

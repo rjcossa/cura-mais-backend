@@ -27,14 +27,14 @@ codebase-wide precedent:
 - `pharmacy_orders.inventory_reservation_id` <-> `pharmacy_inventory_reservations.order_id`
   is a genuine circular reference (spec 22.19's closing `ALTER TABLE`).
   The `ForeignKey(..., use_alter=True)` below keeps SQLAlchemy's DDL
-  sorter happy; the migration adds it as a separate `op.create_foreign_key`
-  **which was never actually written** — so this FK exists in the model and
-  not in the database. That drift is why every autogenerate run in this
-  repo proposes creating `fk_pharmacy_order_inventory_reservation` and every
-  recent migration has had to strip the proposal by hand. Fixing it means
-  either adding the constraint in a migration of its own or dropping the
-  `use_alter=True` declaration; it has not been done because the tables
-  involved are dormant (see below).
+  sorter happy, and the constraint is created as a separate
+  `op.create_foreign_key` in
+  `alembic/versions/c4b1e07a92f3_pharmacy_order_inventory_reservation_fk.py`.
+  That migration exists because the original Pharmacies migration omitted
+  it, leaving the FK declared on the model but absent from the database —
+  drift that made every autogenerate run propose creating it, and forced
+  three later migrations to strip the proposal by hand. Model and database
+  now agree; `alembic check` passes.
 
 ## Dormant, Orders-superseded tables — do not build on these
 
@@ -170,14 +170,17 @@ class Pharmacy(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "verification_status IN ('PENDING','VERIFIED','CONDITIONALLY_VERIFIED','REJECTED','SUSPENDED','EXPIRED','REVOKED')",
+            "verification_status IN "
+            "('PENDING','VERIFIED','CONDITIONALLY_VERIFIED','REJECTED','SUSPENDED','EXPIRED','REVOKED')",
             name="pharmacy_verification_status_check",
         ),
         CheckConstraint(
             "operational_status IN ('DRAFT','INACTIVE','ACTIVE','SUSPENDED','DEACTIVATED','ARCHIVED')",
             name="pharmacy_operational_status_check",
         ),
-        CheckConstraint(f"marketplace_status IN ({_MARKETPLACE_STATUS_VALUES})", name="pharmacy_marketplace_status_check"),
+        CheckConstraint(
+            f"marketplace_status IN ({_MARKETPLACE_STATUS_VALUES})", name="pharmacy_marketplace_status_check"
+        ),
         UniqueConstraint("onboarding_application_id", name="ux_pharmacies_onboarding_application"),
         UniqueConstraint("onboarding_approval_reference", name="ux_pharmacies_approval_reference"),
         Index(
@@ -249,16 +252,25 @@ class PharmacyBranch(Base):
             "status IN ('DRAFT','ACTIVE','TEMPORARILY_CLOSED','SUSPENDED','DEACTIVATED','ARCHIVED')",
             name="pharmacy_branch_status_check",
         ),
-        CheckConstraint(f"marketplace_status IN ({_MARKETPLACE_STATUS_VALUES})", name="pharmacy_branch_marketplace_status_check"),
+        CheckConstraint(
+            f"marketplace_status IN ({_MARKETPLACE_STATUS_VALUES})", name="pharmacy_branch_marketplace_status_check"
+        ),
         CheckConstraint("latitude IS NULL OR latitude BETWEEN -90 AND 90", name="pharmacy_branch_latitude_check"),
         CheckConstraint("longitude IS NULL OR longitude BETWEEN -180 AND 180", name="pharmacy_branch_longitude_check"),
         UniqueConstraint("pharmacy_id", "branch_code", name="ux_pharmacy_branch_code"),
         Index(
-            "ux_pharmacy_primary_branch", "pharmacy_id", unique=True, postgresql_where=text("is_primary = TRUE AND deleted_at IS NULL")
+            "ux_pharmacy_primary_branch",
+            "pharmacy_id",
+            unique=True,
+            postgresql_where=text("is_primary = TRUE AND deleted_at IS NULL"),
         ),
         Index("ix_pharmacy_branches_status", "pharmacy_id", "status", "marketplace_status"),
         Index(
-            "ix_pharmacy_branches_location", "country_code", "province", "city", postgresql_where=text("deleted_at IS NULL")
+            "ix_pharmacy_branches_location",
+            "country_code",
+            "province",
+            "city",
+            postgresql_where=text("deleted_at IS NULL"),
         ),
     )
 
@@ -300,8 +312,12 @@ class PharmacyStaffAssignment(Base):
             "'INVENTORY_MANAGER','ORDER_FULFILMENT_AGENT','CUSTOMER_SUPPORT','FINANCE_VIEWER')",
             name="pharmacy_staff_role_check",
         ),
-        CheckConstraint("status IN ('PENDING','ACTIVE','SUSPENDED','ENDED','REVOKED')", name="pharmacy_staff_status_check"),
-        CheckConstraint("effective_until IS NULL OR effective_until >= effective_from", name="pharmacy_staff_date_check"),
+        CheckConstraint(
+            "status IN ('PENDING','ACTIVE','SUSPENDED','ENDED','REVOKED')", name="pharmacy_staff_status_check"
+        ),
+        CheckConstraint(
+            "effective_until IS NULL OR effective_until >= effective_from", name="pharmacy_staff_date_check"
+        ),
         Index(
             "ux_pharmacy_active_staff_assignment",
             "pharmacy_id",
@@ -368,7 +384,9 @@ class PharmacyListing(Base):
     __mapper_args__ = {"version_id_col": version}
 
     __table_args__ = (
-        CheckConstraint(f"prescription_classification IN ({_CLASSIFICATION_VALUES})", name="pharmacy_listing_classification_check"),
+        CheckConstraint(
+            f"prescription_classification IN ({_CLASSIFICATION_VALUES})", name="pharmacy_listing_classification_check"
+        ),
         CheckConstraint(
             "status IN ('DRAFT','PENDING_REVIEW','ACTIVE','INACTIVE','SUSPENDED','RECALLED','ARCHIVED')",
             name="pharmacy_listing_status_check",
@@ -379,7 +397,8 @@ class PharmacyListing(Base):
         ),
         CheckConstraint("units_per_sale_unit > 0", name="pharmacy_listing_units_check"),
         CheckConstraint(
-            "maximum_quantity_per_order IS NULL OR maximum_quantity_per_order > 0", name="pharmacy_listing_max_order_check"
+            "maximum_quantity_per_order IS NULL OR maximum_quantity_per_order > 0",
+            name="pharmacy_listing_max_order_check",
         ),
         UniqueConstraint("branch_id", "seller_sku", name="ux_pharmacy_listing_sku"),
         Index(
@@ -407,7 +426,9 @@ class PharmacyListingPrice(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False)
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False
+    )
 
     amount: Mapped[float] = mapped_column(_MONEY, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
@@ -429,7 +450,13 @@ class PharmacyListingPrice(Base):
         CheckConstraint(
             "effective_until IS NULL OR effective_until > effective_from", name="pharmacy_listing_price_date_check"
         ),
-        Index("ux_pharmacy_listing_current_price", "listing_id", "currency", unique=True, postgresql_where=text("is_current = TRUE")),
+        Index(
+            "ux_pharmacy_listing_current_price",
+            "listing_id",
+            "currency",
+            unique=True,
+            postgresql_where=text("is_current = TRUE"),
+        ),
         Index("ix_pharmacy_listing_price_history", "listing_id", text("effective_from DESC")),
     )
 
@@ -440,7 +467,9 @@ class PharmacyListingPrice(Base):
 class PharmacyInventoryBalance(Base):
     __tablename__ = "pharmacy_inventory_balances"
 
-    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), primary_key=True)
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), primary_key=True
+    )
 
     pharmacy_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacies.id"), nullable=False)
     branch_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_branches.id"), nullable=False)
@@ -473,7 +502,13 @@ class PharmacyInventoryBalance(Base):
         ),
         CheckConstraint("reorder_level IS NULL OR reorder_level >= 0", name="pharmacy_inventory_reorder_check"),
         Index("ix_pharmacy_inventory_branch", "branch_id", "available_quantity"),
-        Index("ix_pharmacy_inventory_low_stock", "branch_id", "reorder_level", "available_quantity", postgresql_where=text("reorder_level IS NOT NULL")),
+        Index(
+            "ix_pharmacy_inventory_low_stock",
+            "branch_id",
+            "reorder_level",
+            "available_quantity",
+            postgresql_where=text("reorder_level IS NOT NULL"),
+        ),
     )
 
 
@@ -482,7 +517,9 @@ class PharmacyInventoryBatch(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False)
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False
+    )
     pharmacy_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacies.id"), nullable=False)
     branch_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_branches.id"), nullable=False)
 
@@ -515,7 +552,8 @@ class PharmacyInventoryBatch(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "status IN ('AVAILABLE','QUARANTINED','RECALLED','EXPIRED','DEPLETED','DISPOSED')", name="pharmacy_batch_status_check"
+            "status IN ('AVAILABLE','QUARANTINED','RECALLED','EXPIRED','DEPLETED','DISPOSED')",
+            name="pharmacy_batch_status_check",
         ),
         CheckConstraint(
             "on_hand_quantity >= 0 AND reserved_quantity >= 0 AND quarantined_quantity >= 0 "
@@ -524,7 +562,9 @@ class PharmacyInventoryBatch(Base):
         ),
         UniqueConstraint("listing_id", "batch_number", "product_expiry_date", name="ux_pharmacy_inventory_batch"),
         Index("ix_pharmacy_batches_fefo", "listing_id", "status", "product_expiry_date"),
-        Index("ix_pharmacy_batches_expiry", "status", "product_expiry_date", postgresql_where=text("status = 'AVAILABLE'")),
+        Index(
+            "ix_pharmacy_batches_expiry", "status", "product_expiry_date", postgresql_where=text("status = 'AVAILABLE'")
+        ),
     )
 
 
@@ -535,7 +575,9 @@ class PharmacyInventoryMovement(Base):
 
     pharmacy_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacies.id"), nullable=False)
     branch_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_branches.id"), nullable=False)
-    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False)
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False
+    )
     batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_inventory_batches.id"))
 
     movement_type: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -632,7 +674,8 @@ class PharmacyCatalogueImportJob(Base):
             name="pharmacy_import_status_check",
         ),
         CheckConstraint(
-            "total_rows >= 0 AND valid_rows >= 0 AND warning_rows >= 0 AND error_rows >= 0", name="pharmacy_import_counts_check"
+            "total_rows >= 0 AND valid_rows >= 0 AND warning_rows >= 0 AND error_rows >= 0",
+            name="pharmacy_import_counts_check",
         ),
         Index(
             "ux_pharmacy_import_idempotency",
@@ -650,7 +693,9 @@ class PharmacyCatalogueImportRow(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    import_job_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_catalogue_import_jobs.id"), nullable=False)
+    import_job_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_catalogue_import_jobs.id"), nullable=False
+    )
 
     row_number: Mapped[int] = mapped_column(Integer, nullable=False)
     row_hash: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -661,7 +706,9 @@ class PharmacyCatalogueImportRow(Base):
     validation_errors: Mapped[list | dict | None] = mapped_column(JSONB)
     validation_warnings: Mapped[list | dict | None] = mapped_column(JSONB)
 
-    resulting_listing_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"))
+    resulting_listing_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_listings.id")
+    )
 
     committed_at: Mapped[datetime.datetime | None] = mapped_column()
 
@@ -717,13 +764,17 @@ class MarketplaceCart(Base):
     __mapper_args__ = {"version_id_col": version}
 
     __table_args__ = (
-        CheckConstraint("customer_user_id IS NOT NULL OR guest_session_hash IS NOT NULL", name="marketplace_cart_owner_check"),
+        CheckConstraint(
+            "customer_user_id IS NOT NULL OR guest_session_hash IS NOT NULL", name="marketplace_cart_owner_check"
+        ),
         CheckConstraint("order_type IN ('OTC','PRESCRIPTION_ONLY','MIXED')", name="marketplace_cart_type_check"),
         CheckConstraint(
-            "status IN ('ACTIVE','CHECKOUT_IN_PROGRESS','CONVERTED','EXPIRED','ABANDONED')", name="marketplace_cart_status_check"
+            "status IN ('ACTIVE','CHECKOUT_IN_PROGRESS','CONVERTED','EXPIRED','ABANDONED')",
+            name="marketplace_cart_status_check",
         ),
         CheckConstraint(
-            f"fulfilment_mode IS NULL OR fulfilment_mode IN ({_FULFILMENT_MODE_VALUES})", name="marketplace_cart_fulfilment_check"
+            f"fulfilment_mode IS NULL OR fulfilment_mode IN ({_FULFILMENT_MODE_VALUES})",
+            name="marketplace_cart_fulfilment_check",
         ),
         CheckConstraint(
             "estimated_subtotal >= 0 AND estimated_discount >= 0 AND estimated_tax >= 0 "
@@ -738,7 +789,10 @@ class MarketplaceCart(Base):
             postgresql_where=text("customer_user_id IS NOT NULL"),
         ),
         Index(
-            "ix_marketplace_carts_expiry", "status", "expires_at", postgresql_where=text("status IN ('ACTIVE', 'CHECKOUT_IN_PROGRESS')")
+            "ix_marketplace_carts_expiry",
+            "status",
+            "expires_at",
+            postgresql_where=text("status IN ('ACTIVE', 'CHECKOUT_IN_PROGRESS')"),
         ),
     )
 
@@ -749,7 +803,9 @@ class MarketplaceCartItem(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
 
     cart_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("marketplace_carts.id"), nullable=False)
-    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False)
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False
+    )
 
     quantity: Mapped[float] = mapped_column(_QTY, nullable=False)
     quantity_unit_code: Mapped[str] = mapped_column(String(80), nullable=False)
@@ -786,7 +842,9 @@ class PharmacyOrder(Base):
 
     order_number: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
 
-    source_cart_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("marketplace_carts.id"), nullable=False, unique=True)
+    source_cart_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("marketplace_carts.id"), nullable=False, unique=True
+    )
 
     pharmacy_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacies.id"), nullable=False)
     branch_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_branches.id"), nullable=False)
@@ -816,7 +874,9 @@ class PharmacyOrder(Base):
 
     inventory_reservation_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("pharmacy_inventory_reservations.id", use_alter=True, name="fk_pharmacy_order_inventory_reservation"),
+        ForeignKey(
+            "pharmacy_inventory_reservations.id", use_alter=True, name="fk_pharmacy_order_inventory_reservation"
+        ),
     )
     reservation_expires_at: Mapped[datetime.datetime | None] = mapped_column()
 
@@ -847,7 +907,9 @@ class PharmacyOrder(Base):
     __mapper_args__ = {"version_id_col": version}
 
     __table_args__ = (
-        CheckConstraint("customer_user_id IS NOT NULL OR guest_checkout_reference IS NOT NULL", name="pharmacy_order_customer_check"),
+        CheckConstraint(
+            "customer_user_id IS NOT NULL OR guest_checkout_reference IS NOT NULL", name="pharmacy_order_customer_check"
+        ),
         CheckConstraint("order_type IN ('OTC','PRESCRIPTION_ONLY','MIXED')", name="pharmacy_order_type_check"),
         CheckConstraint(
             "order_status IN ('CREATED','PENDING_PRESCRIPTION_REVIEW','CLARIFICATION_REQUIRED','PENDING_PAYMENT',"
@@ -864,7 +926,9 @@ class PharmacyOrder(Base):
             "'PARTIALLY_REFUNDED','REFUNDED')",
             name="pharmacy_order_payment_status_check",
         ),
-        CheckConstraint(f"fulfilment_status IN ({_FULFILMENT_STATUS_VALUES})", name="pharmacy_order_fulfilment_status_check"),
+        CheckConstraint(
+            f"fulfilment_status IN ({_FULFILMENT_STATUS_VALUES})", name="pharmacy_order_fulfilment_status_check"
+        ),
         CheckConstraint(f"fulfilment_mode IN ({_FULFILMENT_MODE_VALUES})", name="pharmacy_order_fulfilment_mode_check"),
         CheckConstraint(
             "subtotal_amount >= 0 AND discount_amount >= 0 AND tax_amount >= 0 AND delivery_fee_amount >= 0 "
@@ -875,14 +939,20 @@ class PharmacyOrder(Base):
             "order_type = 'OTC' OR (customer_user_id IS NOT NULL AND patient_id IS NOT NULL)",
             name="pharmacy_order_rx_customer_check",
         ),
-        Index("ix_pharmacy_orders_customer", "customer_user_id", text("created_at DESC"), postgresql_where=text("customer_user_id IS NOT NULL")),
+        Index(
+            "ix_pharmacy_orders_customer",
+            "customer_user_id",
+            text("created_at DESC"),
+            postgresql_where=text("customer_user_id IS NOT NULL"),
+        ),
         Index("ix_pharmacy_orders_branch_queue", "branch_id", "order_status", "prescription_status", "created_at"),
         Index(
             "ix_pharmacy_orders_reservation_expiry",
             "order_status",
             "reservation_expires_at",
             postgresql_where=text(
-                "order_status IN ('CREATED','PENDING_PRESCRIPTION_REVIEW','CLARIFICATION_REQUIRED','PENDING_PAYMENT','PAYMENT_PROCESSING')"
+                "order_status IN ('CREATED','PENDING_PRESCRIPTION_REVIEW','CLARIFICATION_REQUIRED',"
+                "'PENDING_PAYMENT','PAYMENT_PROCESSING')"
             ),
         ),
         Index("ix_pharmacy_orders_shipment", "shipment_id", postgresql_where=text("shipment_id IS NOT NULL")),
@@ -895,7 +965,9 @@ class PharmacyOrderItem(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
 
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_orders.id"), nullable=False)
-    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False)
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False
+    )
 
     medication_catalogue_item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     medication_catalogue_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -930,7 +1002,9 @@ class PharmacyOrderItem(Base):
     restriction_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False)
     unit_conversion_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False)
 
-    original_order_item_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_order_items.id"))
+    original_order_item_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_order_items.id")
+    )
 
     substitution_status: Mapped[str | None] = mapped_column(String(40))
     substitution_reference: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
@@ -943,7 +1017,10 @@ class PharmacyOrderItem(Base):
     __mapper_args__ = {"version_id_col": version}
 
     __table_args__ = (
-        CheckConstraint(f"prescription_classification IN ({_CLASSIFICATION_VALUES})", name="pharmacy_order_item_classification_check"),
+        CheckConstraint(
+            f"prescription_classification IN ({_CLASSIFICATION_VALUES})",
+            name="pharmacy_order_item_classification_check",
+        ),
         CheckConstraint(
             "ordered_quantity > 0 AND approved_quantity >= 0 AND rejected_quantity >= 0 AND fulfilled_quantity >= 0 "
             "AND cancelled_quantity >= 0 AND approved_quantity + rejected_quantity <= ordered_quantity "
@@ -960,7 +1037,8 @@ class PharmacyOrderItem(Base):
             name="pharmacy_order_item_amount_check",
         ),
         CheckConstraint(
-            "substitution_status IS NULL OR substitution_status IN ('PROPOSED','PENDING_APPROVAL','APPROVED','REJECTED','APPLIED')",
+            "substitution_status IS NULL OR substitution_status IN "
+            "('PROPOSED','PENDING_APPROVAL','APPROVED','REJECTED','APPLIED')",
             name="pharmacy_order_item_substitution_check",
         ),
         UniqueConstraint("order_id", "listing_id", name="ux_pharmacy_order_listing"),
@@ -1002,7 +1080,8 @@ class PharmacyExternalPrescriptionSubmission(Base):
             name="external_prescription_processing_check",
         ),
         CheckConstraint(
-            "review_status IN ('NOT_STARTED','PENDING','IN_REVIEW','APPROVED','REJECTED','CLARIFICATION_REQUIRED','EXPIRED')",
+            "review_status IN "
+            "('NOT_STARTED','PENDING','IN_REVIEW','APPROVED','REJECTED','CLARIFICATION_REQUIRED','EXPIRED')",
             name="external_prescription_review_check",
         ),
         Index("ix_external_prescriptions_document_hash", "document_hash", text("created_at DESC")),
@@ -1047,8 +1126,10 @@ class PharmacyOrderPrescription(Base):
             "source_type IN ('PLATFORM_E_PRESCRIPTION','EXTERNAL_PRESCRIPTION')", name="order_prescription_source_check"
         ),
         CheckConstraint(
-            "(source_type = 'PLATFORM_E_PRESCRIPTION' AND prescription_id IS NOT NULL AND external_submission_id IS NULL) "
-            "OR (source_type = 'EXTERNAL_PRESCRIPTION' AND prescription_id IS NULL AND external_submission_id IS NOT NULL)",
+            "(source_type = 'PLATFORM_E_PRESCRIPTION' AND prescription_id IS NOT NULL AND external_submission_id IS "
+            "NULL) "
+            "OR (source_type = 'EXTERNAL_PRESCRIPTION' AND prescription_id IS NULL AND external_submission_id IS NOT "
+            "NULL)",
             name="order_prescription_reference_check",
         ),
         CheckConstraint(
@@ -1057,7 +1138,11 @@ class PharmacyOrderPrescription(Base):
             name="order_prescription_coordination_check",
         ),
         Index(
-            "ux_order_platform_prescription", "order_id", "prescription_id", unique=True, postgresql_where=text("prescription_id IS NOT NULL")
+            "ux_order_platform_prescription",
+            "order_id",
+            "prescription_id",
+            unique=True,
+            postgresql_where=text("prescription_id IS NOT NULL"),
         ),
         Index(
             "ux_order_external_prescription",
@@ -1066,7 +1151,9 @@ class PharmacyOrderPrescription(Base):
             unique=True,
             postgresql_where=text("external_submission_id IS NOT NULL"),
         ),
-        Index("ix_order_prescription_claim", "dispense_claim_id", postgresql_where=text("dispense_claim_id IS NOT NULL")),
+        Index(
+            "ix_order_prescription_claim", "dispense_claim_id", postgresql_where=text("dispense_claim_id IS NOT NULL")
+        ),
     )
 
 
@@ -1075,8 +1162,12 @@ class PharmacyOrderItemPrescriptionAllocation(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    order_item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_order_items.id"), nullable=False)
-    order_prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_order_prescriptions.id"), nullable=False)
+    order_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_order_items.id"), nullable=False
+    )
+    order_prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_order_prescriptions.id"), nullable=False
+    )
 
     prescription_item_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     external_prescription_item_reference: Mapped[str | None] = mapped_column(String(255))
@@ -1130,7 +1221,9 @@ class PharmacyInventoryReservation(Base):
     __mapper_args__ = {"version_id_col": version}
 
     __table_args__ = (
-        CheckConstraint("cart_id IS NOT NULL OR order_id IS NOT NULL", name="pharmacy_inventory_reservation_owner_check"),
+        CheckConstraint(
+            "cart_id IS NOT NULL OR order_id IS NOT NULL", name="pharmacy_inventory_reservation_owner_check"
+        ),
         CheckConstraint(
             "status IN ('ACTIVE','PARTIALLY_CONSUMED','CONSUMED','RELEASED','EXPIRED','CANCELLED','INVALIDATED')",
             name="pharmacy_inventory_reservation_status_check",
@@ -1149,7 +1242,10 @@ class PharmacyInventoryReservation(Base):
             postgresql_where=text("order_id IS NOT NULL AND status IN ('ACTIVE', 'PARTIALLY_CONSUMED')"),
         ),
         Index(
-            "ix_inventory_reservations_expiry", "status", "expires_at", postgresql_where=text("status IN ('ACTIVE', 'PARTIALLY_CONSUMED')")
+            "ix_inventory_reservations_expiry",
+            "status",
+            "expires_at",
+            postgresql_where=text("status IN ('ACTIVE', 'PARTIALLY_CONSUMED')"),
         ),
     )
 
@@ -1159,8 +1255,12 @@ class PharmacyInventoryReservationItem(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    reservation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_inventory_reservations.id"), nullable=False)
-    listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False)
+    reservation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_inventory_reservations.id"), nullable=False
+    )
+    listing_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_listings.id"), nullable=False
+    )
 
     reserved_quantity: Mapped[float] = mapped_column(_QTY, nullable=False)
     quantity_unit_code: Mapped[str] = mapped_column(String(80), nullable=False)
@@ -1182,7 +1282,9 @@ class PharmacyInventoryReservationAllocation(Base):
     reservation_item_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("pharmacy_inventory_reservation_items.id"), nullable=False
     )
-    batch_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_inventory_batches.id"), nullable=False)
+    batch_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_inventory_batches.id"), nullable=False
+    )
 
     allocated_quantity: Mapped[float] = mapped_column(_QTY, nullable=False)
     released_quantity: Mapped[float] = mapped_column(_QTY, nullable=False, default=0)
@@ -1232,10 +1334,12 @@ class PharmacyOrderPaymentReference(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "payment_type IN ('PAYMENT','ADDITIONAL_PAYMENT','REFUND','PARTIAL_REFUND')", name="order_payment_type_check"
+            "payment_type IN ('PAYMENT','ADDITIONAL_PAYMENT','REFUND','PARTIAL_REFUND')",
+            name="order_payment_type_check",
         ),
         CheckConstraint(
-            "status IN ('PENDING','AUTHORISED','COMPLETED','FAILED','CANCELLED','REFUNDED')", name="order_payment_status_check"
+            "status IN ('PENDING','AUTHORISED','COMPLETED','FAILED','CANCELLED','REFUNDED')",
+            name="order_payment_status_check",
         ),
         CheckConstraint("amount >= 0", name="order_payment_amount_check"),
         UniqueConstraint("payment_reference", name="ux_order_payment_reference"),
@@ -1274,7 +1378,8 @@ class PharmacyOrderStatusHistory(Base):
             name="order_status_history_dimension_check",
         ),
         CheckConstraint(
-            "actor_type IN ('CUSTOMER','PHARMACIST','PHARMACY_STAFF','BACK_OFFICE','SYSTEM','PAYMENT_PROVIDER','DELIVERY_PROVIDER')",
+            "actor_type IN ('CUSTOMER','PHARMACIST','PHARMACY_STAFF','BACK_OFFICE','SYSTEM',"
+            "'PAYMENT_PROVIDER','DELIVERY_PROVIDER')",
             name="order_status_history_actor_check",
         ),
         Index("ix_order_status_history", "order_id", "created_at"),
@@ -1306,14 +1411,24 @@ class PharmacyOrderCancellation(Base):
     completed_at: Mapped[datetime.datetime | None] = mapped_column()
 
     __table_args__ = (
-        CheckConstraint("canceller_type IN ('CUSTOMER','PHARMACY','BACK_OFFICE','SYSTEM')", name="order_cancellation_actor_check"),
-        CheckConstraint(f"stock_compensation_status IN ({_COMPENSATION_STATUS_VALUES})", name="order_cancellation_stock_status_check"),
         CheckConstraint(
-            f"prescription_compensation_status IN ({_COMPENSATION_STATUS_VALUES})", name="order_cancellation_prescription_status_check"
+            "canceller_type IN ('CUSTOMER','PHARMACY','BACK_OFFICE','SYSTEM')", name="order_cancellation_actor_check"
         ),
-        CheckConstraint(f"payment_compensation_status IN ({_COMPENSATION_STATUS_VALUES})", name="order_cancellation_payment_status_check"),
         CheckConstraint(
-            f"delivery_compensation_status IN ({_COMPENSATION_STATUS_VALUES})", name="order_cancellation_delivery_status_check"
+            f"stock_compensation_status IN ({_COMPENSATION_STATUS_VALUES})",
+            name="order_cancellation_stock_status_check",
+        ),
+        CheckConstraint(
+            f"prescription_compensation_status IN ({_COMPENSATION_STATUS_VALUES})",
+            name="order_cancellation_prescription_status_check",
+        ),
+        CheckConstraint(
+            f"payment_compensation_status IN ({_COMPENSATION_STATUS_VALUES})",
+            name="order_cancellation_payment_status_check",
+        ),
+        CheckConstraint(
+            f"delivery_compensation_status IN ({_COMPENSATION_STATUS_VALUES})",
+            name="order_cancellation_delivery_status_check",
         ),
         CheckConstraint("refund_amount IS NULL OR refund_amount >= 0", name="order_cancellation_refund_check"),
         Index("ix_order_cancellations_order", "order_id", text("created_at DESC")),
@@ -1328,7 +1443,9 @@ class PharmacyFulfilment(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_orders.id"), nullable=False, unique=True)
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_orders.id"), nullable=False, unique=True
+    )
 
     pharmacy_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacies.id"), nullable=False)
     branch_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_branches.id"), nullable=False)
@@ -1380,8 +1497,12 @@ class PharmacyFulfilmentItem(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    fulfilment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_fulfilments.id"), nullable=False)
-    order_item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_order_items.id"), nullable=False)
+    fulfilment_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_fulfilments.id"), nullable=False
+    )
+    order_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_order_items.id"), nullable=False
+    )
 
     intended_quantity: Mapped[float] = mapped_column(_QTY, nullable=False)
     packed_quantity: Mapped[float] = mapped_column(_QTY, nullable=False, default=0)
@@ -1406,7 +1527,8 @@ class PharmacyFulfilmentItem(Base):
             name="fulfilment_item_quantity_check",
         ),
         CheckConstraint(
-            "item_status IN ('PENDING','PICKED','PACKED','HANDED_OVER','UNAVAILABLE','CANCELLED','RETURNED','QUARANTINED')",
+            "item_status IN "
+            "('PENDING','PICKED','PACKED','HANDED_OVER','UNAVAILABLE','CANCELLED','RETURNED','QUARANTINED')",
             name="fulfilment_item_status_check",
         ),
         UniqueConstraint("fulfilment_id", "order_item_id", name="ux_fulfilment_order_item"),
@@ -1419,8 +1541,12 @@ class PharmacyFulfilmentBatchAllocation(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    fulfilment_item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_fulfilment_items.id"), nullable=False)
-    inventory_batch_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("pharmacy_inventory_batches.id"), nullable=False)
+    fulfilment_item_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_fulfilment_items.id"), nullable=False
+    )
+    inventory_batch_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pharmacy_inventory_batches.id"), nullable=False
+    )
 
     quantity: Mapped[float] = mapped_column(Numeric(18, 4), nullable=False)
     quantity_unit: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -1475,6 +1601,8 @@ class EventOutbox(Base):
     processed_at: Mapped[datetime.datetime | None] = mapped_column()
 
     __table_args__ = (
-        CheckConstraint("status IN ('PENDING','PROCESSING','PROCESSED','FAILED')", name="pharmacies_event_outbox_status_check"),
+        CheckConstraint(
+            "status IN ('PENDING','PROCESSING','PROCESSED','FAILED')", name="pharmacies_event_outbox_status_check"
+        ),
         Index("ix_pharmacies_event_outbox_pending", "created_at", postgresql_where=text("status = 'PENDING'")),
     )

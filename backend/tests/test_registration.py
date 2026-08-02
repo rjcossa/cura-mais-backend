@@ -91,9 +91,7 @@ async def test_weak_password_rejected(client, weak_password):
 
 
 async def test_missing_consent_rejected(client):
-    r = await client.post(
-        "/api/v1/auth/register/patient", json=patient_payload(healthDataConsentAccepted=False)
-    )
+    r = await client.post("/api/v1/auth/register/patient", json=patient_payload(healthDataConsentAccepted=False))
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "CONSENT_REQUIRED"
 

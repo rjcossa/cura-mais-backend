@@ -30,6 +30,7 @@
 
 ### Log in as the provider
 # @name providerLogin
+# Test Case: TC-CONS-SS-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -44,6 +45,7 @@ Content-Type: application/json
 
 ### Log in as the patient
 # @name patientLogin
+# Test Case: TC-CONS-SS-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -58,6 +60,7 @@ Content-Type: application/json
 
 ### Get the patient's user id (needed for booking + consent subject id)
 # @name patientMe
+# Test Case: TC-CONS-SS-003
 GET {{apiPrefix}}/users/me
 Authorization: Bearer {{patientToken}}
 
@@ -68,6 +71,7 @@ Authorization: Bearer {{patientToken}}
 ### Get the provider's id (providers.id, not the identity user id — needed
 ### for the public availability search below)
 # @name providerMe
+# Test Case: TC-CONS-SS-004
 GET {{apiPrefix}}/providers/me
 Authorization: Bearer {{providerToken}}
 
@@ -82,6 +86,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Create a pro-bono VIDEO service (auto-confirms on booking — no payment step)
 # @name createService
+# Test Case: TC-CONS-SS-005
 POST {{apiPrefix}}/providers/me/services
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -101,6 +106,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Create a weekly availability rule
 # @name createRule
+# Test Case: TC-CONS-SS-006
 POST {{apiPrefix}}/appointments/provider/availability-rules
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -121,6 +127,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Search availability — adjust dateFrom/dateTo to a Mon/Wed/Fri after effectiveFrom
 # @name search
+# Test Case: TC-CONS-SS-007
 GET {{apiPrefix}}/public/providers/{{providerId}}/availability?serviceId={{serviceId}}&dateFrom=2026-08-03&dateTo=2026-08-14&deliveryMode=VIDEO&timezone=Africa/Maputo
 
 ###
@@ -129,6 +136,7 @@ GET {{apiPrefix}}/public/providers/{{providerId}}/availability?serviceId={{servi
 
 ### Hold the first available slot
 # @name createHold
+# Test Case: TC-CONS-SS-008
 POST {{apiPrefix}}/appointments/holds
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -146,6 +154,7 @@ Idempotency-Key: consult-hold-{{$guid}}
 
 ### Book — pro-bono service means this lands straight at CONFIRMED
 # @name book
+# Test Case: TC-CONS-SS-009
 POST {{apiPrefix}}/appointments
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -166,6 +175,7 @@ Idempotency-Key: consult-book-{{$guid}}
 ### Wait ~2-3 seconds after `book` above before sending this (the
 ### Appointments outbox dispatcher polls periodically, it isn't synchronous).
 # @name getConsultationByAppointment
+# Test Case: TC-CONS-SS-010
 GET {{apiPrefix}}/appointments/{{appointmentId}}/consultation
 Authorization: Bearer {{patientToken}}
 
@@ -180,10 +190,12 @@ Authorization: Bearer {{patientToken}}
 ###############################################################################
 
 ### List my consultations (patient)
+# Test Case: TC-CONS-SS-011
 GET {{apiPrefix}}/consultations/me?role=PATIENT&page=0&size=20
 Authorization: Bearer {{patientToken}}
 
 ### Get authorised consultation view
+# Test Case: TC-CONS-SS-012
 GET {{apiPrefix}}/consultations/{{consultationId}}
 Authorization: Bearer {{patientToken}}
 
@@ -194,6 +206,7 @@ Authorization: Bearer {{patientToken}}
 
 ### Grant TELECONSULTATION consent
 # @name consentTeleconsultation
+# Test Case: TC-CONS-SS-013
 POST {{apiPrefix}}/consultations/{{consultationId}}/consents
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -211,6 +224,7 @@ Authorization: Bearer {{patientToken}}
 @teleconsentId = {{consentTeleconsultation.response.body.$.data.id}}
 
 ### Grant CLINICAL_DATA_PROCESSING consent
+# Test Case: TC-CONS-SS-014
 POST {{apiPrefix}}/consultations/{{consultationId}}/consents
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -224,6 +238,7 @@ Authorization: Bearer {{patientToken}}
 }
 
 ### List consent state (consentState on the consultation should now be SATISFIED)
+# Test Case: TC-CONS-SS-015
 GET {{apiPrefix}}/consultations/{{consultationId}}/consents
 Authorization: Bearer {{patientToken}}
 
@@ -247,6 +262,7 @@ Authorization: Bearer {{patientToken}}
 ### ~30 min before the scheduled start; use the back-office provisioning/retry
 ### request in consultations-back-office.http to force it early for testing)
 # @name joinAccess
+# Test Case: TC-CONS-SS-016
 POST {{apiPrefix}}/consultations/{{consultationId}}/join-access
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -256,6 +272,7 @@ Authorization: Bearer {{patientToken}}
 }
 
 ### Run a connection check
+# Test Case: TC-CONS-SS-017
 POST {{apiPrefix}}/consultations/{{consultationId}}/connection-checks
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -273,6 +290,7 @@ Authorization: Bearer {{patientToken}}
 
 ### Patient sends a message
 # @name sendMessage
+# Test Case: TC-CONS-SS-018
 POST {{apiPrefix}}/consultations/{{consultationId}}/messages
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -284,10 +302,12 @@ Authorization: Bearer {{patientToken}}
 }
 
 ### Provider lists messages
+# Test Case: TC-CONS-SS-019
 GET {{apiPrefix}}/consultations/{{consultationId}}/messages?afterSequence=0&size=50
 Authorization: Bearer {{providerToken}}
 
 ### Provider replies
+# Test Case: TC-CONS-SS-020
 POST {{apiPrefix}}/consultations/{{consultationId}}/messages
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -305,6 +325,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Patient requests an upload
 # @name attachmentUpload
+# Test Case: TC-CONS-SS-021
 POST {{apiPrefix}}/consultations/{{consultationId}}/attachments/upload-request
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -322,6 +343,7 @@ Authorization: Bearer {{patientToken}}
 @attachmentId = {{attachmentUpload.response.body.$.data.attachmentId}}
 
 ### Patient confirms the upload
+# Test Case: TC-CONS-SS-022
 POST {{apiPrefix}}/consultations/{{consultationId}}/attachments/{{attachmentId}}/confirm
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -333,6 +355,7 @@ Authorization: Bearer {{patientToken}}
 }
 
 ### List authorised attachments (provider side too — visible per PATIENT_AND_PROVIDER)
+# Test Case: TC-CONS-SS-023
 GET {{apiPrefix}}/consultations/{{consultationId}}/attachments
 Authorization: Bearer {{providerToken}}
 
@@ -347,5 +370,6 @@ Authorization: Bearer {{providerToken}}
 ###############################################################################
 
 ### Read the signed summary
+# Test Case: TC-CONS-SS-024
 GET {{apiPrefix}}/consultations/{{consultationId}}/summary
 Authorization: Bearer {{patientToken}}

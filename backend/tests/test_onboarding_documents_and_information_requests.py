@@ -19,7 +19,9 @@ async def _under_review_application(client, session_factory):
     applicant_token = await token_for(applicant_id, ["PATIENT"], ONBOARDING_APPLICANT_PERMISSIONS)
     applicant_headers = auth_header(applicant_token)
 
-    r = await client.post("/api/v1/onboarding/me/application", json={"applicantType": "DOCTOR"}, headers=applicant_headers)
+    r = await client.post(
+        "/api/v1/onboarding/me/application", json={"applicantType": "DOCTOR"}, headers=applicant_headers
+    )
     application_id = r.json()["data"]["id"]
     await fill_doctor_application_sections(client, applicant_headers)
     await upload_doctor_documents(client, applicant_headers)
@@ -129,7 +131,12 @@ async def test_upload_request_rejects_disallowed_document_type(client, session_f
     headers = await _applicant_with_application(client, session_factory)
     r = await client.post(
         "/api/v1/onboarding/me/application/documents/upload-request",
-        json={"documentType": "NOT_A_REAL_DOCUMENT_TYPE", "fileName": "x.pdf", "mimeType": "application/pdf", "fileSize": 1000},
+        json={
+            "documentType": "NOT_A_REAL_DOCUMENT_TYPE",
+            "fileName": "x.pdf",
+            "mimeType": "application/pdf",
+            "fileSize": 1000,
+        },
         headers=headers,
     )
     assert r.status_code == 422
@@ -140,7 +147,12 @@ async def test_upload_request_rejects_disallowed_mime_type(client, session_facto
     headers = await _applicant_with_application(client, session_factory)
     r = await client.post(
         "/api/v1/onboarding/me/application/documents/upload-request",
-        json={"documentType": "MEDICAL_COUNCIL_CERTIFICATE", "fileName": "x.png", "mimeType": "image/png", "fileSize": 1000},
+        json={
+            "documentType": "MEDICAL_COUNCIL_CERTIFICATE",
+            "fileName": "x.png",
+            "mimeType": "image/png",
+            "fileSize": 1000,
+        },
         headers=headers,
     )
     assert r.status_code == 422
@@ -171,7 +183,9 @@ async def test_replace_document_supersedes_old_version(client, session_factory):
         headers=headers,
     )
     old_id = r.json()["data"]["applicationDocumentId"]
-    await client.post(f"/api/v1/onboarding/me/application/documents/{old_id}/confirm", json={"checksum": "a"}, headers=headers)
+    await client.post(
+        f"/api/v1/onboarding/me/application/documents/{old_id}/confirm", json={"checksum": "a"}, headers=headers
+    )
 
     r2 = await client.post(
         f"/api/v1/onboarding/me/application/documents/{old_id}/replace",

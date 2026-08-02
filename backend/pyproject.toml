@@ -45,7 +45,12 @@ asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
 
 [tool.ruff]
-line-length = 110
+# 120 rather than 110: the house style writes wide signatures, wide
+# `mapped_column(...)` declarations and wide error-code tables, and the median
+# over-length line in the pre-cleanup codebase was 121 characters. `ruff format`
+# below is the enforcement mechanism — line length is a formatter setting first
+# and a lint rule second, so the two must agree.
+line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
@@ -53,6 +58,12 @@ select = ["E", "F", "I", "UP", "B", "ASYNC"]
 ignore = [
     "B008",  # FastAPI's Depends()/Query()/etc. as a parameter default is the required, correct pattern.
 ]
+
+[tool.ruff.format]
+# `make fmt` applies this; `make lint` verifies it. Formatting is checked in CI
+# so the lint gate cannot rot the way it did between 2026-07-22 (1,941
+# violations) and 2026-08-01 (3,317) while it was manual-only.
+docstring-code-format = false
 
 [build-system]
 requires = ["hatchling"]

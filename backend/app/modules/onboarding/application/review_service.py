@@ -140,7 +140,9 @@ class ReviewService:
                 "ONBOARDING_DOCUMENT_NOT_AVAILABLE", "Only the current document version may be reviewed."
             )
         if decision == "REJECTED" and not comments:
-            raise OnboardingError.for_code("ONBOARDING_DOCUMENT_METADATA_INVALID", "Comments are required to reject a document.")
+            raise OnboardingError.for_code(
+                "ONBOARDING_DOCUMENT_METADATA_INVALID", "Comments are required to reject a document."
+            )
 
         review = OnboardingDocumentReview(
             application_document_id=application_document.id,

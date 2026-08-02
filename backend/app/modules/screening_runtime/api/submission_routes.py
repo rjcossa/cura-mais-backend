@@ -23,7 +23,11 @@ from app.modules.screening_runtime.application.session_service import SessionSer
 from app.modules.screening_runtime.application.submission_service import SubmissionService
 from app.modules.screening_runtime.domain.models import ScreeningSession
 
-router = APIRouter(prefix="/screenings/sessions", tags=["Screening — Submission"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screenings/sessions",
+    tags=["Screening — Submission"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:
@@ -59,5 +63,7 @@ async def submit_session(
         now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, session, assignment)
-    out = SubmitSessionOut(session_id=session.id, response_snapshot_id=snapshot.id, status=session.status, evaluation_status="PENDING")
+    out = SubmitSessionOut(
+        session_id=session.id, response_snapshot_id=snapshot.id, status=session.status, evaluation_status="PENDING"
+    )
     return success(out.model_dump(by_alias=True, mode="json"))

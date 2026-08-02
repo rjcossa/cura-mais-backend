@@ -54,7 +54,12 @@ async def _completed_review_evaluation(client, session_factory, *, provider_id, 
         ],
     )
     r = await _simulate(
-        client, bo_headers, version_id=version_id, patient_id=patient_id, answers={"anything": "yes"}, provider_id=provider_id
+        client,
+        bo_headers,
+        version_id=version_id,
+        patient_id=patient_id,
+        answers={"anything": "yes"},
+        provider_id=provider_id,
     )
     assert r.status_code == 200, r.text
     body = r.json()["data"]
@@ -100,14 +105,18 @@ async def test_unauthorised_provider_cannot_access_review(client, session_factor
 
 async def test_accept_automated_outcome(client, session_factory):
     provider_id, provider_headers = await _provider(session_factory)
-    evaluation_id, _, _ = await _completed_review_evaluation(client, session_factory, provider_id=provider_id, priority="URGENT")
+    evaluation_id, _, _ = await _completed_review_evaluation(
+        client, session_factory, provider_id=provider_id, priority="URGENT"
+    )
 
     async with session_factory() as session:
         from app.modules.screening.infrastructure.repositories import SqlAlchemyProviderReviewRepository
 
         review = await SqlAlchemyProviderReviewRepository(session).get_for_evaluation(uuid.UUID(evaluation_id))
 
-    start = await client.post(f"/api/v1/providers/me/screening-reviews/{review.id}/start", json={}, headers=provider_headers)
+    start = await client.post(
+        f"/api/v1/providers/me/screening-reviews/{review.id}/start", json={}, headers=provider_headers
+    )
     assert start.status_code == 200, start.text
     assert start.json()["data"]["status"] == "IN_PROGRESS"
 
@@ -132,7 +141,9 @@ async def test_accept_automated_outcome(client, session_factory):
 
 async def test_downgrade_emergency_without_elevated_permission_is_rejected(client, session_factory):
     provider_id, provider_headers = await _provider(session_factory)  # not elevated
-    evaluation_id, _, _ = await _completed_review_evaluation(client, session_factory, provider_id=provider_id, priority="EMERGENCY")
+    evaluation_id, _, _ = await _completed_review_evaluation(
+        client, session_factory, provider_id=provider_id, priority="EMERGENCY"
+    )
 
     async with session_factory() as session:
         from app.modules.screening.infrastructure.repositories import SqlAlchemyProviderReviewRepository
@@ -141,7 +152,12 @@ async def test_downgrade_emergency_without_elevated_permission_is_rejected(clien
 
     resp = await client.post(
         f"/api/v1/providers/me/screening-reviews/{review.id}/complete",
-        json={"decision": "DOWNGRADE_PRIORITY", "finalPriority": "STANDARD", "comments": "Patient is stable now.", "version": review.version},
+        json={
+            "decision": "DOWNGRADE_PRIORITY",
+            "finalPriority": "STANDARD",
+            "comments": "Patient is stable now.",
+            "version": review.version,
+        },
         headers=provider_headers,
     )
     assert resp.status_code == 403, resp.text
@@ -150,7 +166,9 @@ async def test_downgrade_emergency_without_elevated_permission_is_rejected(clien
 
 async def test_downgrade_emergency_with_elevated_permission_requires_comments_and_audits(client, session_factory):
     provider_id, provider_headers = await _provider(session_factory, elevated=True)
-    evaluation_id, _, _ = await _completed_review_evaluation(client, session_factory, provider_id=provider_id, priority="EMERGENCY")
+    evaluation_id, _, _ = await _completed_review_evaluation(
+        client, session_factory, provider_id=provider_id, priority="EMERGENCY"
+    )
 
     async with session_factory() as session:
         from app.modules.screening.infrastructure.repositories import SqlAlchemyProviderReviewRepository
@@ -200,7 +218,9 @@ async def test_downgrade_emergency_with_elevated_permission_requires_comments_an
 
 async def test_request_more_information_triggers_follow_up_assignment(client, session_factory):
     provider_id, provider_headers = await _provider(session_factory)
-    evaluation_id, patient_id, _ = await _completed_review_evaluation(client, session_factory, provider_id=provider_id, priority="URGENT")
+    evaluation_id, patient_id, _ = await _completed_review_evaluation(
+        client, session_factory, provider_id=provider_id, priority="URGENT"
+    )
 
     async with session_factory() as session:
         from app.modules.screening.infrastructure.repositories import SqlAlchemyProviderReviewRepository
@@ -225,12 +245,16 @@ async def test_backoffice_search_filters_by_status_and_priority(client, session_
     bo_headers = await _backoffice_headers(session_factory)
     patient_id, _ = await _patient(session_factory)
     version_id = await _register_definition(
-        client, bo_headers, rules=[rule("EMERG", "EMERGENCY", 1, group("AND"), [action("SET_PRIORITY", priority="EMERGENCY")])]
+        client,
+        bo_headers,
+        rules=[rule("EMERG", "EMERGENCY", 1, group("AND"), [action("SET_PRIORITY", priority="EMERGENCY")])],
     )
     r = await _simulate(client, bo_headers, version_id=version_id, patient_id=patient_id, answers={"anything": "yes"})
     assert r.json()["data"]["overallPriority"] == "EMERGENCY"
 
-    search = await client.get("/api/v1/back-office/screening-evaluations?priority=EMERGENCY&status=COMPLETED", headers=bo_headers)
+    search = await client.get(
+        "/api/v1/back-office/screening-evaluations?priority=EMERGENCY&status=COMPLETED", headers=bo_headers
+    )
     assert search.status_code == 200, search.text
     body = search.json()["data"]
     assert body["total"] >= 1
@@ -239,12 +263,18 @@ async def test_backoffice_search_filters_by_status_and_priority(client, session_
 
 async def test_backoffice_escalate_requires_clinical_role_for_override(client, session_factory):
     non_clinical_user = await make_user_with_role(session_factory, "BACK_OFFICE_REVIEWER")
-    non_clinical_headers = auth_header(await token_for(non_clinical_user, ["BACK_OFFICE_REVIEWER"], SCREENING_BACKOFFICE_PERMISSIONS))
-    clinical_headers = await _backoffice_headers(session_factory)  # BACK_OFFICE_APPROVER — has SCREENING_PRIORITY_OVERRIDE
+    non_clinical_headers = auth_header(
+        await token_for(non_clinical_user, ["BACK_OFFICE_REVIEWER"], SCREENING_BACKOFFICE_PERMISSIONS)
+    )
+    clinical_headers = await _backoffice_headers(
+        session_factory
+    )  # BACK_OFFICE_APPROVER — has SCREENING_PRIORITY_OVERRIDE
 
     patient_id, _ = await _patient(session_factory)
     version_id = await _register_definition(client, clinical_headers, rules=[])
-    r = await _simulate(client, clinical_headers, version_id=version_id, patient_id=patient_id, answers={"anything": "yes"})
+    r = await _simulate(
+        client, clinical_headers, version_id=version_id, patient_id=patient_id, answers={"anything": "yes"}
+    )
     evaluation_id = r.json()["data"]["evaluationId"]
 
     denied = await client.post(
@@ -280,9 +310,27 @@ async def test_appointment_integration_queries(client, session_factory):
     version_id = await _register_definition(
         client,
         bo_headers,
-        rules=[rule("BLOCK", "STANDARD", 1, group("AND"), [action("SET_PRIORITY", priority="STANDARD"), action("SET_BOOKING_ELIGIBILITY", bookingEligibility="BLOCKED")])],
+        rules=[
+            rule(
+                "BLOCK",
+                "STANDARD",
+                1,
+                group("AND"),
+                [
+                    action("SET_PRIORITY", priority="STANDARD"),
+                    action("SET_BOOKING_ELIGIBILITY", bookingEligibility="BLOCKED"),
+                ],
+            )
+        ],
     )
-    r = await _simulate(client, bo_headers, version_id=version_id, patient_id=patient_id, answers={"anything": "yes"}, appointment_id=appointment_id)
+    r = await _simulate(
+        client,
+        bo_headers,
+        version_id=version_id,
+        patient_id=patient_id,
+        answers={"anything": "yes"},
+        appointment_id=appointment_id,
+    )
     assert r.json()["data"]["bookingEligibility"] == "BLOCKED"
 
     from app.core.database import get_session_factory

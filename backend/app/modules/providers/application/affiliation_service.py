@@ -66,7 +66,9 @@ class AffiliationService:
         if affiliation_type not in {t.value for t in AffiliationType}:
             raise ProviderError.for_code("PROVIDER_AFFILIATION_STATE_INVALID", "Unsupported affiliation type.")
         if end_date and start_date and end_date < start_date:
-            raise ProviderError.for_code("PROVIDER_AFFILIATION_STATE_INVALID", "End date cannot precede the start date.")
+            raise ProviderError.for_code(
+                "PROVIDER_AFFILIATION_STATE_INVALID", "End date cannot precede the start date."
+            )
 
         existing = await self._affiliations.find_active(provider.id, institution_id, department_id, affiliation_type)
         if existing is not None:
@@ -88,7 +90,11 @@ class AffiliationService:
 
         await self._outbox.enqueue(
             ProviderEvent.AFFILIATION_REQUESTED,
-            {"providerId": str(provider.id), "affiliationId": str(affiliation.id), "institutionId": str(institution_id)},
+            {
+                "providerId": str(provider.id),
+                "affiliationId": str(affiliation.id),
+                "institutionId": str(institution_id),
+            },
             aggregate_id=provider.id,
         )
         return affiliation

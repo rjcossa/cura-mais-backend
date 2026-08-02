@@ -440,15 +440,23 @@ class SellerOrder(Base):
         CheckConstraint(
             f"commercial_status IN ({_SELLER_COMMERCIAL_STATUS_VALUES})", name="seller_order_commercial_status_check"
         ),
-        CheckConstraint(f"validation_status IN ({_VALIDATION_STATUS_VALUES})", name="seller_order_validation_status_check"),
-        CheckConstraint(f"inventory_status IN ({_INVENTORY_STATUS_VALUES})", name="seller_order_inventory_status_check"),
+        CheckConstraint(
+            f"validation_status IN ({_VALIDATION_STATUS_VALUES})", name="seller_order_validation_status_check"
+        ),
+        CheckConstraint(
+            f"inventory_status IN ({_INVENTORY_STATUS_VALUES})", name="seller_order_inventory_status_check"
+        ),
         CheckConstraint(
             f"prescription_status IN ({_PRESCRIPTION_STATUS_VALUES})", name="seller_order_prescription_status_check"
         ),
         CheckConstraint(f"payment_status IN ({_PAYMENT_STATUS_VALUES})", name="seller_order_payment_status_check"),
-        CheckConstraint(f"fulfilment_status IN ({_FULFILMENT_STATUS_VALUES})", name="seller_order_fulfilment_status_check"),
+        CheckConstraint(
+            f"fulfilment_status IN ({_FULFILMENT_STATUS_VALUES})", name="seller_order_fulfilment_status_check"
+        ),
         CheckConstraint(f"refund_status IN ({_REFUND_STATUS_VALUES})", name="seller_order_refund_status_check"),
-        CheckConstraint(f"settlement_status IN ({_SETTLEMENT_STATUS_VALUES})", name="seller_order_settlement_status_check"),
+        CheckConstraint(
+            f"settlement_status IN ({_SETTLEMENT_STATUS_VALUES})", name="seller_order_settlement_status_check"
+        ),
         CheckConstraint(
             "subtotal_amount >= 0 AND discount_amount >= 0 AND tax_amount >= 0 AND delivery_amount >= 0 "
             "AND service_fee_amount >= 0 AND total_amount >= 0 AND authorised_amount >= 0 "
@@ -459,7 +467,12 @@ class SellerOrder(Base):
         UniqueConstraint("order_id", "seller_id", "branch_id", "fulfilment_group_key", name="ux_order_seller_branch"),
         Index("ix_seller_orders_order", "order_id", "created_at"),
         Index(
-            "ix_seller_orders_queue", "branch_id", "commercial_status", "prescription_status", "fulfilment_status", "created_at"
+            "ix_seller_orders_queue",
+            "branch_id",
+            "commercial_status",
+            "prescription_status",
+            "fulfilment_status",
+            "created_at",
         ),
     )
 
@@ -473,7 +486,9 @@ class OrderItem(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
 
     order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("orders.id"), nullable=False)
-    seller_order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("seller_orders.id"), nullable=False)
+    seller_order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seller_orders.id"), nullable=False
+    )
 
     listing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     listing_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -632,7 +647,9 @@ class OrderRequiredAction(Base):
 
     __table_args__ = (
         CheckConstraint(f"action_type IN ({_REQUIRED_ACTION_TYPE_VALUES})", name="order_required_action_type_check"),
-        CheckConstraint(f"audience IN ({_REQUIRED_ACTION_AUDIENCE_VALUES})", name="order_required_action_audience_check"),
+        CheckConstraint(
+            f"audience IN ({_REQUIRED_ACTION_AUDIENCE_VALUES})", name="order_required_action_audience_check"
+        ),
         CheckConstraint(f"status IN ({_REQUIRED_ACTION_STATUS_VALUES})", name="order_required_action_status_check"),
         Index(
             "ix_order_required_actions_open",
@@ -678,7 +695,9 @@ class OrderExternalReference(Base):
     updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (
-        CheckConstraint(f"reference_type IN ({_EXTERNAL_REFERENCE_TYPE_VALUES})", name="order_external_reference_type_check"),
+        CheckConstraint(
+            f"reference_type IN ({_EXTERNAL_REFERENCE_TYPE_VALUES})", name="order_external_reference_type_check"
+        ),
         UniqueConstraint("external_system", "reference_type", "external_reference", name="ux_order_external_reference"),
         Index("ix_order_external_references_order", "order_id", "seller_order_id", "reference_type"),
     )
@@ -785,7 +804,9 @@ class OrderPricingComponent(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint(f"component_type IN ({_PRICING_COMPONENT_TYPE_VALUES})", name="order_pricing_component_type_check"),
+        CheckConstraint(
+            f"component_type IN ({_PRICING_COMPONENT_TYPE_VALUES})", name="order_pricing_component_type_check"
+        ),
         CheckConstraint("effect IN ('ADD','DEDUCT')", name="order_pricing_effect_check"),
         CheckConstraint("amount >= 0", name="order_pricing_amount_check"),
         Index("ix_order_pricing_components_order", "order_id", "seller_order_id", "order_item_id"),
@@ -831,7 +852,9 @@ class SellerOrderStatusHistory(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    seller_order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("seller_orders.id"), nullable=False)
+    seller_order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seller_orders.id"), nullable=False
+    )
 
     status_dimension: Mapped[str] = mapped_column(String(40), nullable=False)
     previous_status: Mapped[str | None] = mapped_column(String(60))
@@ -853,7 +876,9 @@ class SellerOrderStatusHistory(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint(f"status_dimension IN ({_STATUS_DIMENSION_VALUES})", name="seller_order_history_dimension_check"),
+        CheckConstraint(
+            f"status_dimension IN ({_STATUS_DIMENSION_VALUES})", name="seller_order_history_dimension_check"
+        ),
         CheckConstraint(f"actor_type IN ({_ACTOR_TYPE_VALUES})", name="seller_order_history_actor_type_check"),
         Index("ix_seller_order_status_history", "seller_order_id", "created_at"),
     )
@@ -977,7 +1002,9 @@ class OrderInventoryReservation(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    seller_order_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("seller_orders.id"), nullable=False)
+    seller_order_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("seller_orders.id"), nullable=False
+    )
 
     reservation_reference: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, default=uuid.uuid4)
     status: Mapped[str] = mapped_column(String(40), nullable=False, default="PENDING")

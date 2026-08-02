@@ -73,6 +73,8 @@ _REGISTRY: dict[str, tuple[int, str]] = {
 
 class IdentityError(AppError):
     @classmethod
-    def for_code(cls, code: str, message: str | None = None, *, fields: list[ErrorField] | None = None) -> IdentityError:
+    def for_code(
+        cls, code: str, message: str | None = None, *, fields: list[ErrorField] | None = None
+    ) -> IdentityError:
         status_code, default_message = _REGISTRY.get(code, (400, "The request could not be completed."))
         return cls(code=code, message=message or default_message, status_code=status_code, fields=fields)

@@ -37,7 +37,9 @@ async def test_submit_valid_version_becomes_in_review(client, session_factory):
     _template_id, version_id = await make_screening_template(session_factory, actor_id=author_id)
     await add_minimal_valid_content(session_factory, version_id)
 
-    r = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=headers)
+    r = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=headers
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["status"] == "IN_REVIEW"
 
@@ -47,7 +49,9 @@ async def test_submit_invalid_version_stays_draft(client, session_factory):
     _template_id, version_id = await make_screening_template(session_factory, actor_id=author_id)
     # No sections/questions added — must fail validation.
 
-    r = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=headers)
+    r = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=headers
+    )
     assert r.status_code == 200, r.text
     body = r.json()["data"]
     assert body["status"] == "DRAFT"
@@ -70,7 +74,9 @@ async def test_emergency_rule_without_disclaimer_fails_validation_until_set(clie
     from app.modules.screening_definitions.domain.models import ScreeningTemplateVersion
 
     async with session_factory() as session:
-        version = (await session.execute(select(ScreeningTemplateVersion).where(ScreeningTemplateVersion.id == version_id))).scalar_one()
+        version = (
+            await session.execute(select(ScreeningTemplateVersion).where(ScreeningTemplateVersion.id == version_id))
+        ).scalar_one()
         version.emergency_disclaimer_content = None
         await session.commit()
 
@@ -84,7 +90,10 @@ async def test_emergency_rule_without_disclaimer_fails_validation_until_set(clie
 
     update = await client.patch(
         f"/api/v1/screening-definitions/versions/{version_id}",
-        json={"emergencyDisclaimerContent": {"en": "This platform is not an emergency service."}, "version": current_version},
+        json={
+            "emergencyDisclaimerContent": {"en": "This platform is not an emergency service."},
+            "version": current_version,
+        },
         headers=headers,
     )
     assert update.status_code == 200, update.text
@@ -112,10 +121,16 @@ async def test_different_approver_can_approve(client, session_factory):
     author_id, author_headers = await _reviewer(session_factory)
     _template_id, version_id = await make_screening_template(session_factory, actor_id=author_id)
     await add_minimal_valid_content(session_factory, version_id)
-    await client.post(f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers)
+    await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers
+    )
 
     _approver_id, approver_headers = await _approver(session_factory)
-    r = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/approve", json={"comments": "Looks good."}, headers=approver_headers)
+    r = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/approve",
+        json={"comments": "Looks good."},
+        headers=approver_headers,
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["status"] == "APPROVED"
 
@@ -128,10 +143,14 @@ async def test_reviewer_cannot_approve_maker_checker_permission_split(client, se
     author_id, author_headers = await _approver(session_factory)
     _template_id, version_id = await make_screening_template(session_factory, actor_id=author_id)
     await add_minimal_valid_content(session_factory, version_id)
-    await client.post(f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers)
+    await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers
+    )
 
     _reviewer_id, reviewer_headers = await _reviewer(session_factory)
-    r = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/approve", json={}, headers=reviewer_headers)
+    r = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/approve", json={}, headers=reviewer_headers
+    )
     assert r.status_code == 403, r.text
 
 
@@ -139,7 +158,9 @@ async def test_reviewer_rejects_with_reason_and_comments_stored(client, session_
     author_id, author_headers = await _approver(session_factory)
     _template_id, version_id = await make_screening_template(session_factory, actor_id=author_id)
     await add_minimal_valid_content(session_factory, version_id)
-    await client.post(f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers)
+    await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers
+    )
 
     _approver_id, approver_headers = await _approver(session_factory)
     r = await client.post(
@@ -164,7 +185,9 @@ async def _approved_version(client, session_factory):
     author_id, author_headers = await _reviewer(session_factory)
     _template_id, version_id = await make_screening_template(session_factory, actor_id=author_id)
     await add_minimal_valid_content(session_factory, version_id)
-    await client.post(f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers)
+    await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=author_headers
+    )
     _approver_id, approver_headers = await _approver(session_factory)
     await client.post(f"/api/v1/screening-definitions/versions/{version_id}/approve", json={}, headers=approver_headers)
     return version_id, approver_headers
@@ -182,7 +205,9 @@ async def test_publish_approved_version(client, session_factory):
 
 async def test_publish_without_approval_rejected(client, session_factory):
     author_id, headers = await _approver(session_factory)
-    _template_id, version_id = await make_screening_template(session_factory, actor_id=author_id, requires_clinical_approval=True)
+    _template_id, version_id = await make_screening_template(
+        session_factory, actor_id=author_id, requires_clinical_approval=True
+    )
     await add_minimal_valid_content(session_factory, version_id)
     await client.post(f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=headers)
 
@@ -193,7 +218,9 @@ async def test_publish_without_approval_rejected(client, session_factory):
 
 async def test_publish_draft_without_clinical_approval_requirement_fast_path(client, session_factory):
     author_id, headers = await _approver(session_factory)
-    _template_id, version_id = await make_screening_template(session_factory, actor_id=author_id, requires_clinical_approval=False)
+    _template_id, version_id = await make_screening_template(
+        session_factory, actor_id=author_id, requires_clinical_approval=False
+    )
     await add_minimal_valid_content(session_factory, version_id)
 
     r = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=headers)
@@ -203,7 +230,9 @@ async def test_publish_draft_without_clinical_approval_requirement_fast_path(cli
 
 async def test_publish_invalid_version_rejected(client, session_factory):
     author_id, headers = await _approver(session_factory)
-    _template_id, version_id = await make_screening_template(session_factory, actor_id=author_id, requires_clinical_approval=False)
+    _template_id, version_id = await make_screening_template(
+        session_factory, actor_id=author_id, requires_clinical_approval=False
+    )
     # No content — publish must re-run full validation and fail.
 
     r = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=headers)
@@ -213,39 +242,53 @@ async def test_publish_invalid_version_rejected(client, session_factory):
 
 async def test_edit_after_publication_all_mutation_apis_fail(client, session_factory):
     version_id, headers = await _approved_version(client, session_factory)
-    publish = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=headers)
+    publish = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=headers
+    )
     assert publish.status_code == 200, publish.text
 
     detail = (await client.get(f"/api/v1/screening-definitions/versions/{version_id}", headers=headers)).json()["data"]
     section_id = detail["sections"][0]["id"]
 
     add_section = await client.post(
-        f"/api/v1/screening-definitions/versions/{version_id}/sections", json={"code": "NEW", "title": {"en": "New"}, "displayOrder": 99}, headers=headers
+        f"/api/v1/screening-definitions/versions/{version_id}/sections",
+        json={"code": "NEW", "title": {"en": "New"}, "displayOrder": 99},
+        headers=headers,
     )
     assert add_section.status_code == 409
     assert add_section.json()["error"]["code"] == "SCREENING_VERSION_NOT_EDITABLE"
 
-    update_section = await client.patch(f"/api/v1/screening-definitions/sections/{section_id}", json={"optional": True, "version": 0}, headers=headers)
+    update_section = await client.patch(
+        f"/api/v1/screening-definitions/sections/{section_id}", json={"optional": True, "version": 0}, headers=headers
+    )
     assert update_section.status_code == 409
     assert update_section.json()["error"]["code"] == "SCREENING_VERSION_NOT_EDITABLE"
 
 
 async def test_publish_supersedes_previous_published_version(client, session_factory):
     version_id, headers = await _approved_version(client, session_factory)
-    publish = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=headers)
+    publish = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=headers
+    )
     template_id = publish.json()["data"]["templateId"]
 
     # Cloning and submitting as the same actor is fine — maker-checker
     # only gates the *approve* step, so a second, distinct approver is
     # needed only there.
-    clone = (await client.post(f"/api/v1/screening-definitions/versions/{version_id}/clone", json={}, headers=headers)).json()["data"]
+    clone = (
+        await client.post(f"/api/v1/screening-definitions/versions/{version_id}/clone", json={}, headers=headers)
+    ).json()["data"]
     await client.post(f"/api/v1/screening-definitions/versions/{clone['id']}/submit-review", json={}, headers=headers)
 
     _second_approver_id, second_approver_headers = await _approver(session_factory)
-    approve = await client.post(f"/api/v1/screening-definitions/versions/{clone['id']}/approve", json={}, headers=second_approver_headers)
+    approve = await client.post(
+        f"/api/v1/screening-definitions/versions/{clone['id']}/approve", json={}, headers=second_approver_headers
+    )
     assert approve.status_code == 200, approve.text
 
-    second_publish = await client.post(f"/api/v1/screening-definitions/versions/{clone['id']}/publish", json={}, headers=headers)
+    second_publish = await client.post(
+        f"/api/v1/screening-definitions/versions/{clone['id']}/publish", json={}, headers=headers
+    )
     assert second_publish.status_code == 200, second_publish.text
 
     old_version = await client.get(f"/api/v1/screening-definitions/versions/{version_id}", headers=headers)

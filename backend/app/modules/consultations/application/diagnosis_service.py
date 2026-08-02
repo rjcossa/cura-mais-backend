@@ -30,7 +30,10 @@ _LOCKED_DOCUMENTATION_STATUSES = frozenset({"SIGNED", "AMENDED"})
 
 class DiagnosisService:
     def __init__(
-        self, consultation_repo: ConsultationRepository, diagnosis_repo: DiagnosisRepository, outbox_repo: OutboxRepository
+        self,
+        consultation_repo: ConsultationRepository,
+        diagnosis_repo: DiagnosisRepository,
+        outbox_repo: OutboxRepository,
     ) -> None:
         self._consultations = consultation_repo
         self._diagnoses = diagnosis_repo
@@ -112,7 +115,13 @@ class DiagnosisService:
         return diagnosis
 
     async def retract(
-        self, consultation_id: uuid.UUID, diagnosis_id: uuid.UUID, *, provider_id: uuid.UUID, reason: str, now: datetime.datetime
+        self,
+        consultation_id: uuid.UUID,
+        diagnosis_id: uuid.UUID,
+        *,
+        provider_id: uuid.UUID,
+        reason: str,
+        now: datetime.datetime,
     ) -> ConsultationDiagnosis:
         consultation = await self._consultations.get_by_id(consultation_id)
         if consultation is None:

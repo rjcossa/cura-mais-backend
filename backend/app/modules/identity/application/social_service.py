@@ -128,9 +128,7 @@ class SocialAuthService:
                 # from account settings instead.
                 raise IdentityError.for_code("SOCIAL_ACCOUNT_LINKING_REQUIRED")
 
-        role_code = (
-            RoleCode.DOCTOR_APPLICANT if requested_account_type.upper() == "DOCTOR" else RoleCode.PATIENT
-        )
+        role_code = RoleCode.DOCTOR_APPLICANT if requested_account_type.upper() == "DOCTOR" else RoleCode.PATIENT
         role = await self._roles.get_role_by_code(role_code.value)
         if role is None:
             raise IdentityError.for_code("ROLE_NOT_FOUND", f"Role '{role_code.value}' is not configured.")
@@ -178,9 +176,7 @@ class SocialAuthService:
             mfa_required=False,
         )
 
-    async def link_provider(
-        self, user: User, provider_code: str, identity_token: str, *, nonce: str | None
-    ) -> None:
+    async def link_provider(self, user: User, provider_code: str, identity_token: str, *, nonce: str | None) -> None:
         provider = self._provider_for(provider_code)
         result = await provider.validate_token(identity_token, nonce=nonce)
 
@@ -204,7 +200,9 @@ class SocialAuthService:
         )
         await self._security_log.add_security_event(
             IdentitySecurityEvent(
-                user_id=user.id, event_type="SocialProviderLinked", severity="INFO",
+                user_id=user.id,
+                event_type="SocialProviderLinked",
+                severity="INFO",
                 details={"provider": provider_code.upper()},
             )
         )
@@ -223,7 +221,9 @@ class SocialAuthService:
         await self._users.delete_auth_identity(target)
         await self._security_log.add_security_event(
             IdentitySecurityEvent(
-                user_id=user.id, event_type="SocialProviderUnlinked", severity="MEDIUM",
+                user_id=user.id,
+                event_type="SocialProviderUnlinked",
+                severity="MEDIUM",
                 details={"provider": provider_code.upper()},
             )
         )

@@ -17,7 +17,10 @@ from __future__ import annotations
 GUIDANCE_MESSAGES: dict[str, dict[str, str]] = {
     "SEEK_EMERGENCY_HELP": {
         "label": "Possible medical emergency",
-        "message": "Your answers may indicate an emergency. Seek immediate medical assistance or contact local emergency services.",
+        "message": (
+            "Your answers may indicate an emergency. "
+            "Seek immediate medical assistance or contact local emergency services."
+        ),
     },
     "CONTACT_PROVIDER_URGENTLY": {
         "label": "Urgent review recommended",

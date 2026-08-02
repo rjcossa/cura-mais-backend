@@ -74,13 +74,7 @@ class SqlAlchemyPharmacyRepository:
         count_stmt = select(func.count()).select_from(Pharmacy).where(*conditions)
         total = (await self._session.execute(count_stmt)).scalar_one()
 
-        stmt = (
-            select(Pharmacy)
-            .where(*conditions)
-            .order_by(Pharmacy.trading_name)
-            .offset(page * size)
-            .limit(size)
-        )
+        stmt = select(Pharmacy).where(*conditions).order_by(Pharmacy.trading_name).offset(page * size).limit(size)
         rows = list((await self._session.execute(stmt)).scalars().all())
         return rows, total
 
@@ -107,7 +101,9 @@ class SqlAlchemyPharmacyBranchRepository:
 
     async def get_by_code(self, pharmacy_id: uuid.UUID, branch_code: str) -> PharmacyBranch | None:
         stmt = select(PharmacyBranch).where(
-            PharmacyBranch.pharmacy_id == pharmacy_id, PharmacyBranch.branch_code == branch_code, PharmacyBranch.deleted_at.is_(None)
+            PharmacyBranch.pharmacy_id == pharmacy_id,
+            PharmacyBranch.branch_code == branch_code,
+            PharmacyBranch.deleted_at.is_(None),
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
@@ -136,7 +132,9 @@ class SqlAlchemyPharmacyStaffAssignmentRepository:
         stmt = select(PharmacyStaffAssignment).where(PharmacyStaffAssignment.id == assignment_id).with_for_update()
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def list_for_pharmacy(self, pharmacy_id: uuid.UUID, *, status: str | None = None) -> list[PharmacyStaffAssignment]:
+    async def list_for_pharmacy(
+        self, pharmacy_id: uuid.UUID, *, status: str | None = None
+    ) -> list[PharmacyStaffAssignment]:
         conditions = [PharmacyStaffAssignment.pharmacy_id == pharmacy_id]
         if status:
             conditions.append(PharmacyStaffAssignment.status == status)
@@ -159,7 +157,9 @@ class SqlAlchemyPharmacyStaffAssignmentRepository:
             PharmacyStaffAssignment.status == "ACTIVE",
         ]
         if branch_id is not None:
-            conditions.append((PharmacyStaffAssignment.branch_id == branch_id) | (PharmacyStaffAssignment.branch_id.is_(None)))
+            conditions.append(
+                (PharmacyStaffAssignment.branch_id == branch_id) | (PharmacyStaffAssignment.branch_id.is_(None))
+            )
         stmt = select(PharmacyStaffAssignment).where(*conditions).order_by(PharmacyStaffAssignment.branch_id.is_(None))
         return (await self._session.execute(stmt)).scalars().first()
 
@@ -186,7 +186,9 @@ class SqlAlchemyPharmacyListingRepository:
 
     async def get_by_sku(self, branch_id: uuid.UUID, seller_sku: str) -> PharmacyListing | None:
         stmt = select(PharmacyListing).where(
-            PharmacyListing.branch_id == branch_id, PharmacyListing.seller_sku == seller_sku, PharmacyListing.deleted_at.is_(None)
+            PharmacyListing.branch_id == branch_id,
+            PharmacyListing.seller_sku == seller_sku,
+            PharmacyListing.deleted_at.is_(None),
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
@@ -204,7 +206,13 @@ class SqlAlchemyPharmacyListingRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_branch(
-        self, branch_id: uuid.UUID, *, status: str | None = None, catalogue_item_id: uuid.UUID | None = None, page: int = 0, size: int = 50
+        self,
+        branch_id: uuid.UUID,
+        *,
+        status: str | None = None,
+        catalogue_item_id: uuid.UUID | None = None,
+        page: int = 0,
+        size: int = 50,
     ) -> tuple[list[PharmacyListing], int]:
         conditions = [PharmacyListing.branch_id == branch_id, PharmacyListing.deleted_at.is_(None)]
         if status:
@@ -212,8 +220,16 @@ class SqlAlchemyPharmacyListingRepository:
         if catalogue_item_id:
             conditions.append(PharmacyListing.medication_catalogue_item_id == catalogue_item_id)
 
-        total = (await self._session.execute(select(func.count()).select_from(PharmacyListing).where(*conditions))).scalar_one()
-        stmt = select(PharmacyListing).where(*conditions).order_by(PharmacyListing.created_at.desc()).offset(page * size).limit(size)
+        total = (
+            await self._session.execute(select(func.count()).select_from(PharmacyListing).where(*conditions))
+        ).scalar_one()
+        stmt = (
+            select(PharmacyListing)
+            .where(*conditions)
+            .order_by(PharmacyListing.created_at.desc())
+            .offset(page * size)
+            .limit(size)
+        )
         rows = list((await self._session.execute(stmt)).scalars().all())
         return rows, total
 
@@ -258,8 +274,16 @@ class SqlAlchemyPharmacyListingRepository:
                 | (PharmacyListing.catalogue_snapshot["genericName"].astext.ilike(like))
             )
 
-        total = (await self._session.execute(select(func.count()).select_from(PharmacyListing).where(*conditions))).scalar_one()
-        stmt = select(PharmacyListing).where(*conditions).order_by(PharmacyListing.created_at.desc()).offset(page * size).limit(size)
+        total = (
+            await self._session.execute(select(func.count()).select_from(PharmacyListing).where(*conditions))
+        ).scalar_one()
+        stmt = (
+            select(PharmacyListing)
+            .where(*conditions)
+            .order_by(PharmacyListing.created_at.desc())
+            .offset(page * size)
+            .limit(size)
+        )
         rows = list((await self._session.execute(stmt)).scalars().all())
         return rows, total
 
@@ -271,6 +295,8 @@ class SqlAlchemyPharmacyListingRepository:
         catalogue_item_id: uuid.UUID | None = None,
         status: str | None = None,
         moderation_status: str | None = None,
+        classification: str | None = None,
+        recalled: bool | None = None,
         page: int = 0,
         size: int = 50,
     ) -> tuple[list[PharmacyListing], int]:
@@ -285,9 +311,26 @@ class SqlAlchemyPharmacyListingRepository:
             conditions.append(PharmacyListing.status == status)
         if moderation_status:
             conditions.append(PharmacyListing.moderation_status == moderation_status)
+        if classification:
+            conditions.append(PharmacyListing.prescription_classification == classification)
+        if recalled is not None:
+            # `recalled_at` is the recall record; `status == 'RECALLED'` is the
+            # operational consequence and can be lifted independently, so the
+            # timestamp is the truthful filter for "has this been recalled".
+            conditions.append(
+                PharmacyListing.recalled_at.is_not(None) if recalled else PharmacyListing.recalled_at.is_(None)
+            )
 
-        total = (await self._session.execute(select(func.count()).select_from(PharmacyListing).where(*conditions))).scalar_one()
-        stmt = select(PharmacyListing).where(*conditions).order_by(PharmacyListing.created_at.desc()).offset(page * size).limit(size)
+        total = (
+            await self._session.execute(select(func.count()).select_from(PharmacyListing).where(*conditions))
+        ).scalar_one()
+        stmt = (
+            select(PharmacyListing)
+            .where(*conditions)
+            .order_by(PharmacyListing.created_at.desc())
+            .offset(page * size)
+            .limit(size)
+        )
         rows = list((await self._session.execute(stmt)).scalars().all())
         return rows, total
 
@@ -302,20 +345,30 @@ class SqlAlchemyPharmacyListingPriceRepository:
 
     async def get_current(self, listing_id: uuid.UUID, currency: str) -> PharmacyListingPrice | None:
         stmt = select(PharmacyListingPrice).where(
-            PharmacyListingPrice.listing_id == listing_id, PharmacyListingPrice.currency == currency, PharmacyListingPrice.is_current.is_(True)
+            PharmacyListingPrice.listing_id == listing_id,
+            PharmacyListingPrice.currency == currency,
+            PharmacyListingPrice.is_current.is_(True),
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def get_current_for_update(self, listing_id: uuid.UUID, currency: str) -> PharmacyListingPrice | None:
         stmt = (
             select(PharmacyListingPrice)
-            .where(PharmacyListingPrice.listing_id == listing_id, PharmacyListingPrice.currency == currency, PharmacyListingPrice.is_current.is_(True))
+            .where(
+                PharmacyListingPrice.listing_id == listing_id,
+                PharmacyListingPrice.currency == currency,
+                PharmacyListingPrice.is_current.is_(True),
+            )
             .with_for_update()
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_history(self, listing_id: uuid.UUID) -> list[PharmacyListingPrice]:
-        stmt = select(PharmacyListingPrice).where(PharmacyListingPrice.listing_id == listing_id).order_by(PharmacyListingPrice.effective_from.desc())
+        stmt = (
+            select(PharmacyListingPrice)
+            .where(PharmacyListingPrice.listing_id == listing_id)
+            .order_by(PharmacyListingPrice.effective_from.desc())
+        )
         return list((await self._session.execute(stmt)).scalars().all())
 
 
@@ -332,7 +385,9 @@ class SqlAlchemyPharmacyInventoryBalanceRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def get_by_listing_for_update(self, listing_id: uuid.UUID) -> PharmacyInventoryBalance | None:
-        stmt = select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id).with_for_update()
+        stmt = (
+            select(PharmacyInventoryBalance).where(PharmacyInventoryBalance.listing_id == listing_id).with_for_update()
+        )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_branch(
@@ -342,7 +397,9 @@ class SqlAlchemyPharmacyInventoryBalanceRepository:
         if low_stock:
             conditions.append(PharmacyInventoryBalance.reorder_level.is_not(None))
             conditions.append(PharmacyInventoryBalance.available_quantity <= PharmacyInventoryBalance.reorder_level)
-        total = (await self._session.execute(select(func.count()).select_from(PharmacyInventoryBalance).where(*conditions))).scalar_one()
+        total = (
+            await self._session.execute(select(func.count()).select_from(PharmacyInventoryBalance).where(*conditions))
+        ).scalar_one()
         stmt = select(PharmacyInventoryBalance).where(*conditions).offset(page * size).limit(size)
         rows = list((await self._session.execute(stmt)).scalars().all())
         return rows, total
@@ -364,7 +421,9 @@ class SqlAlchemyPharmacyInventoryBatchRepository:
         stmt = select(PharmacyInventoryBatch).where(PharmacyInventoryBatch.id == batch_id).with_for_update()
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def get_by_number(self, listing_id: uuid.UUID, batch_number: str, expiry_date: datetime.date) -> PharmacyInventoryBatch | None:
+    async def get_by_number(
+        self, listing_id: uuid.UUID, batch_number: str, expiry_date: datetime.date
+    ) -> PharmacyInventoryBatch | None:
         stmt = select(PharmacyInventoryBatch).where(
             PharmacyInventoryBatch.listing_id == listing_id,
             PharmacyInventoryBatch.batch_number == batch_number,
@@ -405,9 +464,13 @@ class SqlAlchemyPharmacyInventoryMovementRepository:
         self._session.add(movement)
         await self._session.flush()
 
-    async def list_for_listing(self, listing_id: uuid.UUID, *, page: int = 0, size: int = 50) -> tuple[list[PharmacyInventoryMovement], int]:
+    async def list_for_listing(
+        self, listing_id: uuid.UUID, *, page: int = 0, size: int = 50
+    ) -> tuple[list[PharmacyInventoryMovement], int]:
         conditions = [PharmacyInventoryMovement.listing_id == listing_id]
-        total = (await self._session.execute(select(func.count()).select_from(PharmacyInventoryMovement).where(*conditions))).scalar_one()
+        total = (
+            await self._session.execute(select(func.count()).select_from(PharmacyInventoryMovement).where(*conditions))
+        ).scalar_one()
         stmt = (
             select(PharmacyInventoryMovement)
             .where(*conditions)
@@ -454,7 +517,9 @@ class SqlAlchemyPharmacyCatalogueImportRowRepository:
         self._session.add_all(rows)
         await self._session.flush()
 
-    async def list_for_job(self, job_id: uuid.UUID, *, validation_status: str | None = None) -> list[PharmacyCatalogueImportRow]:
+    async def list_for_job(
+        self, job_id: uuid.UUID, *, validation_status: str | None = None
+    ) -> list[PharmacyCatalogueImportRow]:
         conditions = [PharmacyCatalogueImportRow.import_job_id == job_id]
         if validation_status:
             conditions.append(PharmacyCatalogueImportRow.validation_status == validation_status)
@@ -474,7 +539,9 @@ class SqlAlchemyPharmacyProcessedEventRepository:
         self, event_id: uuid.UUID, event_type: str, *, aggregate_id: uuid.UUID | None, payload_hash: str | None
     ) -> None:
         self._session.add(
-            PharmacyProcessedEvent(event_id=event_id, event_type=event_type, aggregate_id=aggregate_id, payload_hash=payload_hash)
+            PharmacyProcessedEvent(
+                event_id=event_id, event_type=event_type, aggregate_id=aggregate_id, payload_hash=payload_hash
+            )
         )
         await self._session.flush()
 
@@ -492,6 +559,8 @@ class SqlAlchemyOutboxRepository:
         aggregate_type: str = "PharmacyOrder",
     ) -> None:
         self._session.add(
-            EventOutbox(event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload)
+            EventOutbox(
+                event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload
+            )
         )
         await self._session.flush()

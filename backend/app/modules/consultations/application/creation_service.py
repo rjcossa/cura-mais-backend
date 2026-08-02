@@ -125,7 +125,8 @@ class CreationService:
                 "deliveryMode": delivery_mode,
                 "locationSnapshot": appointment.location_snapshot,
             },
-            provider_snapshot=appointment.provider_snapshot or {"id": str(appointment.provider_id), "displayName": provider_display_name},
+            provider_snapshot=appointment.provider_snapshot
+            or {"id": str(appointment.provider_id), "displayName": provider_display_name},
             patient_snapshot={"id": str(patient_participant.patient_id), "displayName": patient_display_name},
             service_snapshot=appointment.service_snapshot or {"id": str(appointment.service_id)},
             screening_response_id=appointment.screening_response_id,

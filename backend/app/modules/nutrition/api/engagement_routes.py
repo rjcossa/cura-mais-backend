@@ -46,7 +46,9 @@ from app.modules.nutrition.application.schemas import (
     UpdateEngagementRequest,
 )
 
-router = APIRouter(prefix="/nutrition/engagements", tags=["Nutrition — Engagements"], responses={401: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/nutrition/engagements", tags=["Nutrition — Engagements"], responses={401: {"model": ErrorEnvelope}}
+)
 
 ServiceDep = Annotated[NutritionEngagementService, Depends(get_engagement_service)]
 
@@ -103,12 +105,16 @@ async def list_engagements(
     provider_id: CurrentProviderId,
     status: str | None = None,
     engagement_type: Annotated[str | None, Query(alias="engagementType")] = None,
-    page: int = 0,
-    size: int = 20,
+    page: Annotated[int, Query(ge=0)] = 0,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
 ):
     require_permission(auth, PermissionCode.NUTRITION_ENGAGEMENT_READ_SELF.value)
     rows, total = await service.list_for_provider(
-        primary_nutritionist_provider_id=provider_id, status=status, engagement_type=engagement_type, page=page, size=size
+        primary_nutritionist_provider_id=provider_id,
+        status=status,
+        engagement_type=engagement_type,
+        page=page,
+        size=size,
     )
     return success(
         {

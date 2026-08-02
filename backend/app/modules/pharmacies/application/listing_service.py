@@ -22,7 +22,13 @@ from app.modules.pharmacies.domain.repositories import (
 )
 from app.modules.pharmacies.infrastructure.catalogue_adapter import CatalogueAdapter
 
-_EDITABLE_FIELDS = {"seller_sku", "maximum_quantity_per_order", "collection_enabled", "delivery_enabled", "pharmacy_notes"}
+_EDITABLE_FIELDS = {
+    "seller_sku",
+    "maximum_quantity_per_order",
+    "collection_enabled",
+    "delivery_enabled",
+    "pharmacy_notes",
+}
 
 # Classifications that need explicit moderation before going ACTIVE (spec
 # 7.7). OTC/PHARMACIST_ONLY are moderation-exempt by default policy — a
@@ -103,13 +109,20 @@ class ListingService:
 
         if await self._listings.get_by_sku(branch.id, seller_sku) is not None:
             raise PharmacyError.for_code("PHARMACY_LISTING_SKU_ALREADY_EXISTS")
-        if await self._listings.get_active_offer(branch.id, medication_catalogue_item_id, sale_unit_code, units_per_sale_unit) is not None:
+        if (
+            await self._listings.get_active_offer(
+                branch.id, medication_catalogue_item_id, sale_unit_code, units_per_sale_unit
+            )
+            is not None
+        ):
             raise PharmacyError.for_code("PHARMACY_LISTING_ALREADY_EXISTS")
 
         classification = _map_classification(item.prescription_classification)
         controlled = classification == "CONTROLLED"
         if controlled and not branch.controlled_medicine_capable:
-            raise PharmacyError.for_code("PHARMACY_LISTING_ACTIVATION_NOT_ALLOWED", "This branch is not authorised to sell controlled medicines.")
+            raise PharmacyError.for_code(
+                "PHARMACY_LISTING_ACTIVATION_NOT_ALLOWED", "This branch is not authorised to sell controlled medicines."
+            )
 
         listing = PharmacyListing(
             pharmacy_id=pharmacy.id,
@@ -132,10 +145,15 @@ class ListingService:
         )
         await self._listings.add(listing)
         await self._balances.add(
-            PharmacyInventoryBalance(listing_id=listing.id, pharmacy_id=pharmacy.id, branch_id=branch.id, quantity_unit_code=sale_unit_code)
+            PharmacyInventoryBalance(
+                listing_id=listing.id, pharmacy_id=pharmacy.id, branch_id=branch.id, quantity_unit_code=sale_unit_code
+            )
         )
         await self._outbox.enqueue(
-            PharmacyEvent.LISTING_CREATED, {"listingId": str(listing.id), "branchId": str(branch.id)}, aggregate_id=listing.id, aggregate_type="PharmacyListing"
+            PharmacyEvent.LISTING_CREATED,
+            {"listingId": str(listing.id), "branchId": str(branch.id)},
+            aggregate_id=listing.id,
+            aggregate_type="PharmacyListing",
         )
         return listing
 
@@ -145,7 +163,9 @@ class ListingService:
             raise PharmacyError.for_code("PHARMACY_LISTING_NOT_FOUND")
         return listing
 
-    async def update_listing(self, listing: PharmacyListing, *, updates: dict, expected_version: int, updated_by: uuid.UUID) -> PharmacyListing:
+    async def update_listing(
+        self, listing: PharmacyListing, *, updates: dict, expected_version: int, updated_by: uuid.UUID
+    ) -> PharmacyListing:
         if listing.version != expected_version:
             raise PharmacyError.for_code("PHARMACY_LISTING_VERSION_CONFLICT")
         for field, value in updates.items():
@@ -154,25 +174,43 @@ class ListingService:
             setattr(listing, field, value)
         listing.updated_by = updated_by
         await self._outbox.enqueue(
-            PharmacyEvent.LISTING_UPDATED, {"listingId": str(listing.id)}, aggregate_id=listing.id, aggregate_type="PharmacyListing"
+            PharmacyEvent.LISTING_UPDATED,
+            {"listingId": str(listing.id)},
+            aggregate_id=listing.id,
+            aggregate_type="PharmacyListing",
         )
         return listing
 
-    async def activate_listing(self, listing: PharmacyListing, branch: PharmacyBranch, pharmacy: Pharmacy, has_current_price: bool, *, now: datetime.datetime) -> PharmacyListing:
+    async def activate_listing(
+        self,
+        listing: PharmacyListing,
+        branch: PharmacyBranch,
+        pharmacy: Pharmacy,
+        has_current_price: bool,
+        *,
+        now: datetime.datetime,
+    ) -> PharmacyListing:
         if pharmacy.operational_status != "ACTIVE" or branch.status != "ACTIVE":
-            raise PharmacyError.for_code("PHARMACY_LISTING_ACTIVATION_NOT_ALLOWED", "The pharmacy and branch must both be active.")
+            raise PharmacyError.for_code(
+                "PHARMACY_LISTING_ACTIVATION_NOT_ALLOWED", "The pharmacy and branch must both be active."
+            )
         if not await self._catalogue.is_medication_active(listing.medication_catalogue_item_id):
             raise PharmacyError.for_code("PHARMACY_CATALOGUE_ITEM_NOT_ACTIVE")
         if listing.moderation_status not in {"APPROVED", "NOT_REQUIRED"}:
             raise PharmacyError.for_code("PHARMACY_LISTING_MODERATION_PENDING")
         if not has_current_price:
-            raise PharmacyError.for_code("PHARMACY_LISTING_ACTIVATION_NOT_ALLOWED", "A current price is required before activation.")
+            raise PharmacyError.for_code(
+                "PHARMACY_LISTING_ACTIVATION_NOT_ALLOWED", "A current price is required before activation."
+            )
 
         listing.status = "ACTIVE"
         listing.publicly_visible = True
         listing.activated_at = now
         await self._outbox.enqueue(
-            PharmacyEvent.LISTING_ACTIVATED, {"listingId": str(listing.id)}, aggregate_id=listing.id, aggregate_type="PharmacyListing"
+            PharmacyEvent.LISTING_ACTIVATED,
+            {"listingId": str(listing.id)},
+            aggregate_id=listing.id,
+            aggregate_type="PharmacyListing",
         )
         return listing
 
@@ -181,11 +219,16 @@ class ListingService:
         listing.publicly_visible = False
         listing.deactivated_at = now
         await self._outbox.enqueue(
-            PharmacyEvent.LISTING_DEACTIVATED, {"listingId": str(listing.id)}, aggregate_id=listing.id, aggregate_type="PharmacyListing"
+            PharmacyEvent.LISTING_DEACTIVATED,
+            {"listingId": str(listing.id)},
+            aggregate_id=listing.id,
+            aggregate_type="PharmacyListing",
         )
         return listing
 
-    async def moderate(self, listing: PharmacyListing, *, approved: bool, comments: str | None = None) -> PharmacyListing:
+    async def moderate(
+        self, listing: PharmacyListing, *, approved: bool, comments: str | None = None
+    ) -> PharmacyListing:
         listing.moderation_status = "APPROVED" if approved else "REJECTED"
         await self._outbox.enqueue(
             PharmacyEvent.LISTING_MODERATION_APPROVED if approved else PharmacyEvent.LISTING_MODERATION_REJECTED,

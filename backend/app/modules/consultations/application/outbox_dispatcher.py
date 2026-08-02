@@ -99,7 +99,9 @@ async def _deliver_medical_record_handoff(session: AsyncSession, payload: dict) 
         {
             "disposition": outcome_row.disposition,
             "followUpRecommended": outcome_row.follow_up_recommended,
-            "followUpTargetDate": outcome_row.follow_up_target_date.isoformat() if outcome_row.follow_up_target_date else None,
+            "followUpTargetDate": outcome_row.follow_up_target_date.isoformat()
+            if outcome_row.follow_up_target_date
+            else None,
         }
         if outcome_row is not None
         else None
@@ -134,7 +136,9 @@ async def _deliver(row: EventOutbox, session: AsyncSession) -> None:
 def _get_dispatcher() -> OutboxDispatcher:
     global _dispatcher
     if _dispatcher is None:
-        _dispatcher = OutboxDispatcher(name="consultations", session_factory=get_session_factory(), model=EventOutbox, deliver=_deliver)
+        _dispatcher = OutboxDispatcher(
+            name="consultations", session_factory=get_session_factory(), model=EventOutbox, deliver=_deliver
+        )
     return _dispatcher
 
 

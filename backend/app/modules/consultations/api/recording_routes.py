@@ -44,7 +44,10 @@ async def start_recording(
         raise PermissionDeniedError()
 
     recording = await service.start(
-        consultation_id, provider_id=provider_id, requested_by_user_id=auth.user.id, now=datetime.datetime.now(datetime.UTC)
+        consultation_id,
+        provider_id=provider_id,
+        requested_by_user_id=auth.user.id,
+        now=datetime.datetime.now(datetime.UTC),
     )
     return success(_to_out(recording))
 

@@ -7,7 +7,7 @@ import math
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from app.core.envelope import success
 from app.core.exceptions import PermissionDeniedError
@@ -16,9 +16,12 @@ from app.modules.prescriptions.api.deps import (
     DbSession,
     flush_and_refresh,
     get_backoffice_service,
+    get_fulfilment_query_service,
     get_query_service,
 )
+from app.modules.prescriptions.api.dto import fulfilment_history_out
 from app.modules.prescriptions.application.backoffice_service import BackOfficeService
+from app.modules.prescriptions.application.fulfilment_query_service import FulfilmentQueryService
 from app.modules.prescriptions.application.query_service import PrescriptionQueryService
 from app.modules.prescriptions.application.schemas import (
     BackOfficePrescriptionSummaryOut,
@@ -50,22 +53,35 @@ async def search_prescriptions(
     prescriber_provider_id: uuid.UUID | None = None,
     status: str | None = None,
     fulfilment_status: str | None = None,
-    page: int = 0,
-    size: int = 20,
+    page: Annotated[int, Query(ge=0)] = 0,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
 ):
     _require(auth, "PRESCRIPTION_SEARCH")
     rows, total = await query.search(
-        prescription_number=prescription_number, patient_id=patient_id, prescriber_provider_id=prescriber_provider_id,
-        status=status, fulfilment_status=fulfilment_status, page=page, size=size,
+        prescription_number=prescription_number,
+        patient_id=patient_id,
+        prescriber_provider_id=prescriber_provider_id,
+        status=status,
+        fulfilment_status=fulfilment_status,
+        page=page,
+        size=size,
     )
     content = [
         BackOfficePrescriptionSummaryOut(
-            id=p.id, prescription_number=p.prescription_number, clinical_status=p.clinical_status, fulfilment_status=p.fulfilment_status,
-            patient_id_masked=_mask_patient_id(p.patient_id), prescriber_provider_id=p.prescriber_provider_id, created_at=p.created_at, issued_at=p.issued_at,
+            id=p.id,
+            prescription_number=p.prescription_number,
+            clinical_status=p.clinical_status,
+            fulfilment_status=p.fulfilment_status,
+            patient_id_masked=_mask_patient_id(p.patient_id),
+            prescriber_provider_id=p.prescriber_provider_id,
+            created_at=p.created_at,
+            issued_at=p.issued_at,
         ).model_dump(by_alias=True, mode="json")
         for p in rows
     ]
-    out = PagedPrescriptionsOut(content=content, page=page, size=size, total_elements=total, total_pages=math.ceil(total / size) if size else 0)
+    out = PagedPrescriptionsOut(
+        content=content, page=page, size=size, total_elements=total, total_pages=math.ceil(total / size) if size else 0
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -78,11 +94,30 @@ async def get_detail(
     _require(auth, "PRESCRIPTION_READ_RESTRICTED")
     prescription = await query.require(prescription_id)
     out = BackOfficePrescriptionSummaryOut(
-        id=prescription.id, prescription_number=prescription.prescription_number, clinical_status=prescription.clinical_status,
-        fulfilment_status=prescription.fulfilment_status, patient_id_masked=_mask_patient_id(prescription.patient_id),
-        prescriber_provider_id=prescription.prescriber_provider_id, created_at=prescription.created_at, issued_at=prescription.issued_at,
+        id=prescription.id,
+        prescription_number=prescription.prescription_number,
+        clinical_status=prescription.clinical_status,
+        fulfilment_status=prescription.fulfilment_status,
+        patient_id_masked=_mask_patient_id(prescription.patient_id),
+        prescriber_provider_id=prescription.prescriber_provider_id,
+        created_at=prescription.created_at,
+        issued_at=prescription.issued_at,
     )
     return success(out.model_dump(by_alias=True, mode="json"))
+
+
+@router.get("/{prescription_id}/fulfilments", summary="Get prescription fulfilment history")
+async def get_fulfilment_history(
+    prescription_id: uuid.UUID,
+    auth: CurrentAuth,
+    service: Annotated[FulfilmentQueryService, Depends(get_fulfilment_query_service)],
+):
+    # Unscoped by pharmacy, unlike the pharmacy-facing view: investigating a
+    # dispensing dispute is exactly the case where every pharmacy's activity
+    # on one prescription has to be visible in one place.
+    _require(auth, "PRESCRIPTION_READ_RESTRICTED")
+    history = await service.get_history(prescription_id)
+    return success(fulfilment_history_out(history))
 
 
 @router.post("/{prescription_id}/block-dispensing", summary="Block dispensing")
@@ -94,7 +129,13 @@ async def block_dispensing(
     service: Annotated[BackOfficeService, Depends(get_backoffice_service)],
 ):
     _require(auth, "PRESCRIPTION_DISPENSING_BLOCK")
-    prescription = await service.block_dispensing(prescription_id, reason_code=body.reason_code, comments=body.comments, actor_user_id=auth.user.id, now=datetime.datetime.now(datetime.UTC))
+    prescription = await service.block_dispensing(
+        prescription_id,
+        reason_code=body.reason_code,
+        comments=body.comments,
+        actor_user_id=auth.user.id,
+        now=datetime.datetime.now(datetime.UTC),
+    )
     await flush_and_refresh(db, prescription)
     return success({"id": str(prescription.id), "fulfilmentStatus": prescription.fulfilment_status})
 
@@ -108,7 +149,13 @@ async def unblock_dispensing(
     service: Annotated[BackOfficeService, Depends(get_backoffice_service)],
 ):
     _require(auth, "PRESCRIPTION_DISPENSING_UNBLOCK")
-    prescription = await service.unblock_dispensing(prescription_id, reason_code=body.reason_code, comments=body.comments, actor_user_id=auth.user.id, now=datetime.datetime.now(datetime.UTC))
+    prescription = await service.unblock_dispensing(
+        prescription_id,
+        reason_code=body.reason_code,
+        comments=body.comments,
+        actor_user_id=auth.user.id,
+        now=datetime.datetime.now(datetime.UTC),
+    )
     await flush_and_refresh(db, prescription)
     return success({"id": str(prescription.id), "fulfilmentStatus": prescription.fulfilment_status})
 
@@ -123,7 +170,11 @@ async def void_prescription(
 ):
     _require(auth, "PRESCRIPTION_VOID")
     prescription = await service.void(
-        prescription_id, reason_code=body.reason_code, comments=body.comments, expected_version=body.expected_version, actor_user_id=auth.user.id,
+        prescription_id,
+        reason_code=body.reason_code,
+        comments=body.comments,
+        expected_version=body.expected_version,
+        actor_user_id=auth.user.id,
         now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, prescription)
@@ -139,6 +190,9 @@ async def verify_integrity(
     _require(auth, "PRESCRIPTION_AUDIT_READ")
     report = await service.verify_integrity(prescription_id)
     out = VerifyIntegrityOut(
-        prescription_id=report.prescription_id, canonical_hash_match=report.canonical_hash_match, signature_valid=report.signature_valid, key_status=report.key_status
+        prescription_id=report.prescription_id,
+        canonical_hash_match=report.canonical_hash_match,
+        signature_valid=report.signature_valid,
+        key_status=report.key_status,
     )
     return success(out.model_dump(by_alias=True, mode="json"))

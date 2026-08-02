@@ -183,7 +183,11 @@ class ProviderQueryService:
         locations = await self._locations.list_for_provider(provider_id, active_only=True)
         return [
             LocationSummary(
-                id=loc.id, provider_id=loc.provider_id, location_type=loc.location_type, name=loc.name, active=loc.active
+                id=loc.id,
+                provider_id=loc.provider_id,
+                location_type=loc.location_type,
+                name=loc.name,
+                active=loc.active,
             )
             for loc in locations
         ]

@@ -30,7 +30,11 @@ from app.modules.screening_definitions.application.schemas import (
 from app.modules.screening_definitions.application.template_service import TemplateService
 from app.modules.screening_definitions.application.version_service import VersionService
 
-router = APIRouter(prefix="/screening-definitions/versions", tags=["Screening Definitions — Approval"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screening-definitions/versions",
+    tags=["Screening Definitions — Approval"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _status_out(status: dict) -> dict:
@@ -80,6 +84,8 @@ async def record_checklist(
     service: Annotated[ApprovalService, Depends(get_approval_service)],
 ):
     require_review_permission(auth)
-    approval = await service.record_checklist(version_id, actor_id=auth.user.id, checklist_results=body.checklist_results, comments=body.comments)
+    approval = await service.record_checklist(
+        version_id, actor_id=auth.user.id, checklist_results=body.checklist_results, comments=body.comments
+    )
     await flush_and_refresh(db, approval)
     return success(ApprovalOut.model_validate(approval, from_attributes=True).model_dump(by_alias=True, mode="json"))

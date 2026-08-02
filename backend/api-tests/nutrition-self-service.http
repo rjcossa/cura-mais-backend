@@ -12,6 +12,7 @@
 
 ### Log in as the patient
 # @name patientLogin
+# Test Case: TC-NUTR-SS-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -26,6 +27,7 @@ Content-Type: application/json
 
 ### List my nutrition engagements
 # @name listMyEngagements
+# Test Case: TC-NUTR-SS-002
 GET {{apiPrefix}}/nutrition/me/engagements?page=0&size=20
 Authorization: Bearer {{patientToken}}
 
@@ -34,6 +36,7 @@ Authorization: Bearer {{patientToken}}
 @engagementId = {{listMyEngagements.response.body.$.data.items[0].id}}
 
 ### Get one of my engagements
+# Test Case: TC-NUTR-SS-003
 GET {{apiPrefix}}/nutrition/me/engagements/{{engagementId}}
 Authorization: Bearer {{patientToken}}
 
@@ -41,6 +44,7 @@ Authorization: Bearer {{patientToken}}
 
 ### Read my goals for that engagement (read-only — NUTRITION_GOAL_READ_SELF,
 ### distinct from the nutritionist's NUTRITION_GOAL_MANAGE_SELF)
+# Test Case: TC-NUTR-SS-004
 GET {{apiPrefix}}/nutrition/me/engagements/{{engagementId}}/goals
 Authorization: Bearer {{patientToken}}
 
@@ -49,6 +53,7 @@ Authorization: Bearer {{patientToken}}
 ### Submit a self-reported measurement (no unit conversion note here since
 ### this is already the canonical unit; kg/lb/... are all accepted, see
 ### domain/units.py)
+# Test Case: TC-NUTR-SS-005
 POST {{apiPrefix}}/nutrition/me/engagements/{{engagementId}}/measurements
 Authorization: Bearer {{patientToken}}
 Content-Type: application/json
@@ -63,5 +68,6 @@ Content-Type: application/json
 ###
 
 ### List my own measurements for that engagement
+# Test Case: TC-NUTR-SS-006
 GET {{apiPrefix}}/nutrition/me/engagements/{{engagementId}}/measurements?type=WEIGHT
 Authorization: Bearer {{patientToken}}

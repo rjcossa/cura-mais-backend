@@ -46,7 +46,7 @@ from app.modules.screening.infrastructure.repositories import (
     SqlAlchemyScoreResultRepository,
     SqlAlchemyStatusHistoryRepository,
 )
-from app.modules.screening.infrastructure.responses_adapter import get_response_snapshot_adapter
+from app.modules.screening.infrastructure.screening_runtime_adapter import CompositeResponseSnapshotAdapter
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -102,7 +102,7 @@ def get_evaluation_service(db: DbSession, settings: SettingsDep) -> EvaluationSe
         r["processed_event"],
         r["outbox"],
         get_definitions_adapter(),
-        get_response_snapshot_adapter(),
+        CompositeResponseSnapshotAdapter(db),
         _identity_adapter(db),
         settings,
     )
@@ -111,7 +111,12 @@ def get_evaluation_service(db: DbSession, settings: SettingsDep) -> EvaluationSe
 def get_provider_review_service(db: DbSession) -> ProviderReviewService:
     r = _repos(db)
     return ProviderReviewService(
-        r["provider_review"], r["provider_review_history"], r["evaluation"], r["outcome"], r["outbox"], get_response_snapshot_adapter()
+        r["provider_review"],
+        r["provider_review_history"],
+        r["evaluation"],
+        r["outcome"],
+        r["outbox"],
+        CompositeResponseSnapshotAdapter(db),
     )
 
 
@@ -130,7 +135,12 @@ def get_query_service(db: DbSession) -> ScreeningQueryService:
 def get_backoffice_service(db: DbSession, settings: SettingsDep) -> BackOfficeService:
     r = _repos(db)
     return BackOfficeService(
-        r["evaluation"], r["status_history"], r["outcome"], r["outbox"], get_evaluation_service(db, settings), get_response_snapshot_adapter()
+        r["evaluation"],
+        r["status_history"],
+        r["outcome"],
+        r["outbox"],
+        get_evaluation_service(db, settings),
+        CompositeResponseSnapshotAdapter(db),
     )
 
 

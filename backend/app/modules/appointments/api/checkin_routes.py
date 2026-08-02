@@ -24,8 +24,16 @@ from app.modules.appointments.application.schemas import CheckInRequest
 from app.modules.appointments.domain.exceptions import AppointmentError
 from app.modules.identity.domain.enums import PermissionCode
 
-router = APIRouter(prefix="/appointments", tags=["Appointments — Booking"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
-provider_router = APIRouter(prefix="/appointments/provider", tags=["Appointments — Provider"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/appointments",
+    tags=["Appointments — Booking"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
+provider_router = APIRouter(
+    prefix="/appointments/provider",
+    tags=["Appointments — Provider"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:
@@ -47,9 +55,17 @@ async def check_in_patient(
     if not await query_service.is_patient_of(appointment_id, auth.user.id):
         raise PermissionDeniedError()
 
-    appointment = await service.check_in_patient(appointment, patient_id=auth.user.id, now=datetime.datetime.now(datetime.UTC))
+    appointment = await service.check_in_patient(
+        appointment, patient_id=auth.user.id, now=datetime.datetime.now(datetime.UTC)
+    )
     await flush_and_refresh(db, appointment)
-    return success({"id": str(appointment.id), "status": appointment.status, "patientCheckedInAt": appointment.patient_checked_in_at.isoformat()})
+    return success(
+        {
+            "id": str(appointment.id),
+            "status": appointment.status,
+            "patientCheckedInAt": appointment.patient_checked_in_at.isoformat(),
+        }
+    )
 
 
 @provider_router.post("/{appointment_id}/check-in", summary="Provider check-in")
@@ -66,6 +82,14 @@ async def check_in_provider(
     if appointment.provider_id != provider_id:
         raise AppointmentError.for_code("APPOINTMENT_NOT_FOUND")
 
-    appointment = await service.check_in_provider(appointment, provider_user_id=auth.user.id, now=datetime.datetime.now(datetime.UTC))
+    appointment = await service.check_in_provider(
+        appointment, provider_user_id=auth.user.id, now=datetime.datetime.now(datetime.UTC)
+    )
     await flush_and_refresh(db, appointment)
-    return success({"id": str(appointment.id), "status": appointment.status, "providerCheckedInAt": appointment.provider_checked_in_at.isoformat()})
+    return success(
+        {
+            "id": str(appointment.id),
+            "status": appointment.status,
+            "providerCheckedInAt": appointment.provider_checked_in_at.isoformat(),
+        }
+    )

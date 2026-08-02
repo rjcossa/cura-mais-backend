@@ -53,7 +53,9 @@ class ScreeningRuntimeQueryService:
         return self._to_summary(assignment) if assignment else None
 
     async def get_assignment_by_appointment(self, appointment_id: uuid.UUID) -> AssignmentSummary | None:
-        rows = await self._assignments.list_by_source_reference(source_type="APPOINTMENT", source_reference_id=appointment_id)
+        rows = await self._assignments.list_by_source_reference(
+            source_type="APPOINTMENT", source_reference_id=appointment_id
+        )
         active = [a for a in rows if a.status != AssignmentStatus.REPLACED.value]
         return self._to_summary(active[0]) if active else None
 
@@ -62,8 +64,12 @@ class ScreeningRuntimeQueryService:
         return assignment is not None and assignment.status == AssignmentStatus.COMPLETED.value
 
     async def is_required_screening_completed(self, appointment_id: uuid.UUID, patient_id: uuid.UUID) -> bool:
-        rows = await self._assignments.list_by_source_reference(source_type="APPOINTMENT", source_reference_id=appointment_id)
-        relevant = [a for a in rows if a.patient_id == patient_id and a.required and a.status != AssignmentStatus.REPLACED.value]
+        rows = await self._assignments.list_by_source_reference(
+            source_type="APPOINTMENT", source_reference_id=appointment_id
+        )
+        relevant = [
+            a for a in rows if a.patient_id == patient_id and a.required and a.status != AssignmentStatus.REPLACED.value
+        ]
         if not relevant:
             return True
         return all(a.status == AssignmentStatus.COMPLETED.value for a in relevant)
@@ -113,7 +119,9 @@ class ScreeningRuntimeCommandService:
     async def cancel_appointment_screening_assignment(
         self, appointment_id: uuid.UUID, *, cancelled_by: uuid.UUID, now: datetime.datetime
     ) -> None:
-        rows = await self._assignments.list_by_source_reference(source_type="APPOINTMENT", source_reference_id=appointment_id)
+        rows = await self._assignments.list_by_source_reference(
+            source_type="APPOINTMENT", source_reference_id=appointment_id
+        )
         for assignment in rows:
             if assignment.status in {AssignmentStatus.PENDING.value, AssignmentStatus.IN_PROGRESS.value}:
                 await self._assignment_service.cancel_assignment(

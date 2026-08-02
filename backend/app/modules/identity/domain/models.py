@@ -37,9 +37,7 @@ from app.core.database import Base
 
 
 def _uuid_pk() -> Mapped[uuid.UUID]:
-    return mapped_column(
-        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
-    )
+    return mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
 
 
 class User(Base):
@@ -55,9 +53,7 @@ class User(Base):
     email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     mobile_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
-    account_status: Mapped[str] = mapped_column(
-        String(40), nullable=False, default="PENDING_VERIFICATION"
-    )
+    account_status: Mapped[str] = mapped_column(String(40), nullable=False, default="PENDING_VERIFICATION")
 
     preferred_language: Mapped[str] = mapped_column(String(20), nullable=False, default="pt-MZ")
     timezone: Mapped[str] = mapped_column(String(50), nullable=False, default="Africa/Maputo")
@@ -71,9 +67,7 @@ class User(Base):
     password_changed_at: Mapped[datetime.datetime | None] = mapped_column()
 
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
-    updated_at: Mapped[datetime.datetime] = mapped_column(
-        server_default=func.now(), onupdate=func.now()
-    )
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
     deleted_at: Mapped[datetime.datetime | None] = mapped_column()
 
     version: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
@@ -81,12 +75,9 @@ class User(Base):
     __mapper_args__ = {"version_id_col": version}
 
     __table_args__ = (
+        CheckConstraint("email IS NOT NULL OR mobile_number IS NOT NULL", name="users_identifier_required"),
         CheckConstraint(
-            "email IS NOT NULL OR mobile_number IS NOT NULL", name="users_identifier_required"
-        ),
-        CheckConstraint(
-            "account_status IN ("
-            "'PENDING_VERIFICATION','ACTIVE','LOCKED','SUSPENDED','DEACTIVATED','DELETED')",
+            "account_status IN ('PENDING_VERIFICATION','ACTIVE','LOCKED','SUSPENDED','DEACTIVATED','DELETED')",
             name="users_status_check",
         ),
         Index(
@@ -120,9 +111,7 @@ class AuthenticationIdentity(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
-    updated_at: Mapped[datetime.datetime] = mapped_column(
-        server_default=func.now(), onupdate=func.now()
-    )
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
     last_used_at: Mapped[datetime.datetime | None] = mapped_column()
 
     __table_args__ = (
@@ -130,9 +119,7 @@ class AuthenticationIdentity(Base):
             "provider IN ('LOCAL','GOOGLE','APPLE','FACEBOOK')",
             name="authentication_provider_check",
         ),
-        UniqueConstraint(
-            "provider", "provider_subject", name="ux_authentication_provider_subject"
-        ),
+        UniqueConstraint("provider", "provider_subject", name="ux_authentication_provider_subject"),
         Index("ix_authentication_identities_user", "user_id"),
     )
 
@@ -146,9 +133,7 @@ class Role(Base):
     description: Mapped[str | None] = mapped_column(String(500))
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
-    updated_at: Mapped[datetime.datetime] = mapped_column(
-        server_default=func.now(), onupdate=func.now()
-    )
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
 class Permission(Base):
@@ -163,12 +148,8 @@ class Permission(Base):
 class RolePermission(Base):
     __tablename__ = "role_permissions"
 
-    role_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("roles.id"), primary_key=True
-    )
-    permission_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("permissions.id"), primary_key=True
-    )
+    role_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("roles.id"), primary_key=True)
+    permission_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("permissions.id"), primary_key=True)
 
 
 class UserRole(Base):
@@ -218,12 +199,8 @@ class UserSession(Base):
     revoked_at: Mapped[datetime.datetime | None] = mapped_column()
     revoke_reason: Mapped[str | None] = mapped_column(String(120))
 
-    parent_session_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("user_sessions.id")
-    )
-    replaced_by_session_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("user_sessions.id")
-    )
+    parent_session_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("user_sessions.id"))
+    replaced_by_session_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("user_sessions.id"))
 
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
 
@@ -301,9 +278,7 @@ class UserMfaMethod(Base):
     disabled_at: Mapped[datetime.datetime | None] = mapped_column()
 
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
-    updated_at: Mapped[datetime.datetime] = mapped_column(
-        server_default=func.now(), onupdate=func.now()
-    )
+    updated_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (
         CheckConstraint("method IN ('AUTHENTICATOR','SMS','EMAIL')", name="user_mfa_method_check"),
@@ -381,9 +356,7 @@ class IdentitySecurityEvent(Base):
     event_type: Mapped[str] = mapped_column(String(100), nullable=False)
     severity: Mapped[str] = mapped_column(String(20), nullable=False)
 
-    session_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("user_sessions.id")
-    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("user_sessions.id"))
 
     ip_address: Mapped[str | None] = mapped_column(INET)
     user_agent: Mapped[str | None] = mapped_column(Text)

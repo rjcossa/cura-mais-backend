@@ -324,6 +324,8 @@ class SqlAlchemyOutboxRepository:
         aggregate_type: str = "ScreeningAssignment",
     ) -> None:
         self._session.add(
-            EventOutbox(event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload)
+            EventOutbox(
+                event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload
+            )
         )
         await self._session.flush()

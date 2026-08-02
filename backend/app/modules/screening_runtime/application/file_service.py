@@ -74,7 +74,9 @@ class FileService:
         if question is None:
             raise ScreeningRuntimeError.for_code("SCREENING_QUESTION_NOT_FOUND")
         if question.question_type not in FILE_QUESTION_TYPES:
-            raise ScreeningRuntimeError.for_code("SCREENING_ANSWER_INVALID", "This question does not accept file uploads.")
+            raise ScreeningRuntimeError.for_code(
+                "SCREENING_ANSWER_INVALID", "This question does not accept file uploads."
+            )
 
         answers_map = await build_answers_map(self._answers, session.id)
         visibility = compute_visibility(definition, answers_map)
@@ -84,10 +86,14 @@ class FileService:
         config = question.answer_configuration
         allowed_mimes = config.get("allowedMimeTypes")
         if allowed_mimes and mime_type not in allowed_mimes:
-            raise ScreeningRuntimeError.for_code("SCREENING_ANSWER_INVALID", f"'{mime_type}' is not an accepted file type.")
+            raise ScreeningRuntimeError.for_code(
+                "SCREENING_ANSWER_INVALID", f"'{mime_type}' is not an accepted file type."
+            )
         max_size = config.get("maxFileSizeBytes")
         if max_size and file_size > max_size:
-            raise ScreeningRuntimeError.for_code("SCREENING_ANSWER_INVALID", "The file exceeds the maximum allowed size.")
+            raise ScreeningRuntimeError.for_code(
+                "SCREENING_ANSWER_INVALID", "The file exceeds the maximum allowed size."
+            )
 
         upload = await self._documents.create_upload_request(
             document_type="SCREENING_ANSWER", file_name=file_name, mime_type=mime_type, file_size=file_size
@@ -109,14 +115,22 @@ class FileService:
         return answer_file, upload
 
     async def confirm_upload(
-        self, session: ScreeningSession, *, answer_file_id: uuid.UUID, checksum: str, user_id: uuid.UUID, now: datetime.datetime
+        self,
+        session: ScreeningSession,
+        *,
+        answer_file_id: uuid.UUID,
+        checksum: str,
+        user_id: uuid.UUID,
+        now: datetime.datetime,
     ) -> tuple[ScreeningAnswerFile, int]:
         require_editable(session)
         answer_file = await self._answer_files.get_by_id(answer_file_id)
         if answer_file is None or answer_file.session_id != session.id:
             raise NotFoundError("The file answer was not found.")
         if not answer_file.current:
-            raise ScreeningRuntimeError.for_code("SCREENING_FILE_NOT_AVAILABLE", "This file upload has been superseded.")
+            raise ScreeningRuntimeError.for_code(
+                "SCREENING_FILE_NOT_AVAILABLE", "This file upload has been superseded."
+            )
 
         assignment = await self._assignments.get_by_id(session.assignment_id)
         definition = await load_definition(self._definitions, assignment.template_version_id)
@@ -141,7 +155,11 @@ class FileService:
             )
             await self._outbox.enqueue(
                 ScreeningRuntimeEvent.FILE_UPLOADED,
-                {"sessionId": str(session.id), "questionCode": answer_file.question_code, "answerFileId": str(answer_file.id)},
+                {
+                    "sessionId": str(session.id),
+                    "questionCode": answer_file.question_code,
+                    "answerFileId": str(answer_file.id),
+                },
                 aggregate_id=session.id,
                 aggregate_type="ScreeningSession",
             )
@@ -150,7 +168,11 @@ class FileService:
         if status == DocumentStatus.REJECTED:
             await self._outbox.enqueue(
                 ScreeningRuntimeEvent.FILE_REJECTED,
-                {"sessionId": str(session.id), "questionCode": answer_file.question_code, "answerFileId": str(answer_file.id)},
+                {
+                    "sessionId": str(session.id),
+                    "questionCode": answer_file.question_code,
+                    "answerFileId": str(answer_file.id),
+                },
                 aggregate_id=session.id,
                 aggregate_type="ScreeningSession",
             )

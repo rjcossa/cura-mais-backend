@@ -165,9 +165,7 @@ class RequiredActionService:
             )
         return len(actions)
 
-    async def cancel_for_seller_order(
-        self, seller_order_id: uuid.UUID, *, reason: str, now: datetime.datetime
-    ) -> int:
+    async def cancel_for_seller_order(self, seller_order_id: uuid.UUID, *, reason: str, now: datetime.datetime) -> int:
         """Closes every open action on a seller order that has itself gone
         terminal (rejected/cancelled/expired). Without this, a cancelled
         seller order leaves a permanently-open "pay for this" action on the

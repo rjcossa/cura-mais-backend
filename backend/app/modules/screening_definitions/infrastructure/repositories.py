@@ -43,7 +43,9 @@ class SqlAlchemyTemplateRepository:
         await self._session.flush()
 
     async def get_by_id(self, template_id: uuid.UUID) -> ScreeningTemplate | None:
-        stmt = select(ScreeningTemplate).where(ScreeningTemplate.id == template_id, ScreeningTemplate.deleted_at.is_(None))
+        stmt = select(ScreeningTemplate).where(
+            ScreeningTemplate.id == template_id, ScreeningTemplate.deleted_at.is_(None)
+        )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def get_by_id_for_update(self, template_id: uuid.UUID) -> ScreeningTemplate | None:
@@ -185,7 +187,9 @@ class SqlAlchemyQuestionRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def get_by_code(self, version_id: uuid.UUID, code: str) -> ScreeningQuestion | None:
-        stmt = select(ScreeningQuestion).where(ScreeningQuestion.version_id == version_id, ScreeningQuestion.code == code)
+        stmt = select(ScreeningQuestion).where(
+            ScreeningQuestion.version_id == version_id, ScreeningQuestion.code == code
+        )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_version(self, version_id: uuid.UUID) -> list[ScreeningQuestion]:

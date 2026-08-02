@@ -51,13 +51,13 @@ from app.modules.appointments.infrastructure.repositories import (
     SqlAlchemyStatusHistoryRepository,
     SqlAlchemyWaitlistRepository,
 )
+from app.modules.appointments.infrastructure.screening_adapter import AppointmentsScreeningAdapter
 from app.modules.identity.api.deps import CurrentAuth
 from app.modules.identity.application.identity_ports import IdentityQueryService
 from app.modules.identity.infrastructure.repositories import (
     SqlAlchemyRoleRepository,
     SqlAlchemyUserRepository,
 )
-from app.shared.screening.port import get_screening_adapter
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -99,6 +99,10 @@ def _providers_adapter(db: AsyncSession) -> ProvidersAdapter:
 
 def _identity_adapter(db: AsyncSession) -> IdentityAdapter:
     return IdentityAdapter(IdentityQueryService(SqlAlchemyUserRepository(db), SqlAlchemyRoleRepository(db)))
+
+
+def _screening_adapter(db: AsyncSession) -> AppointmentsScreeningAdapter:
+    return AppointmentsScreeningAdapter(db)
 
 
 def get_reminder_service(db: DbSession) -> ReminderService:
@@ -143,7 +147,7 @@ def get_booking_service(db: DbSession, settings: SettingsDep) -> BookingService:
         get_reminder_service(db),
         _providers_adapter(db),
         _identity_adapter(db),
-        get_screening_adapter(),
+        _screening_adapter(db),
         settings,
     )
 
@@ -155,24 +159,37 @@ def get_appointment_query_service(db: DbSession) -> AppointmentQueryService:
 
 def get_payment_event_service(db: DbSession) -> PaymentEventService:
     r = _repos(db)
-    return PaymentEventService(r["appointment"], r["status_history"], r["slot"], r["processed_event"], get_reminder_service(db), r["outbox"])
+    return PaymentEventService(
+        r["appointment"], r["status_history"], r["slot"], r["processed_event"], get_reminder_service(db), r["outbox"]
+    )
 
 
 def get_provider_decision_service(db: DbSession) -> ProviderDecisionService:
     r = _repos(db)
-    return ProviderDecisionService(r["appointment"], r["status_history"], r["slot"], get_reminder_service(db), r["outbox"])
+    return ProviderDecisionService(
+        r["appointment"], r["status_history"], r["slot"], get_reminder_service(db), r["outbox"]
+    )
 
 
 def get_reschedule_service(db: DbSession, settings: SettingsDep) -> RescheduleService:
     r = _repos(db)
     return RescheduleService(
-        r["appointment"], r["reschedule_history"], r["status_history"], r["hold"], r["slot"], get_reminder_service(db), r["outbox"], settings
+        r["appointment"],
+        r["reschedule_history"],
+        r["status_history"],
+        r["hold"],
+        r["slot"],
+        get_reminder_service(db),
+        r["outbox"],
+        settings,
     )
 
 
 def get_cancellation_service(db: DbSession) -> CancellationService:
     r = _repos(db)
-    return CancellationService(r["appointment"], r["cancellation"], r["status_history"], r["slot"], get_reminder_service(db), r["outbox"])
+    return CancellationService(
+        r["appointment"], r["cancellation"], r["status_history"], r["slot"], get_reminder_service(db), r["outbox"]
+    )
 
 
 def get_checkin_service(db: DbSession) -> CheckInService:
@@ -182,12 +199,16 @@ def get_checkin_service(db: DbSession) -> CheckInService:
 
 def get_consultation_event_service(db: DbSession) -> ConsultationEventService:
     r = _repos(db)
-    return ConsultationEventService(r["appointment"], r["status_history"], r["processed_event"], get_reminder_service(db), r["outbox"])
+    return ConsultationEventService(
+        r["appointment"], r["status_history"], r["processed_event"], get_reminder_service(db), r["outbox"]
+    )
 
 
 def get_no_show_service(db: DbSession, settings: SettingsDep) -> NoShowService:
     r = _repos(db)
-    return NoShowService(r["appointment"], r["participant"], r["status_history"], get_reminder_service(db), r["outbox"], settings)
+    return NoShowService(
+        r["appointment"], r["participant"], r["status_history"], get_reminder_service(db), r["outbox"], settings
+    )
 
 
 def get_waitlist_service(db: DbSession) -> WaitlistService:
@@ -203,7 +224,12 @@ def get_external_calendar_service(db: DbSession) -> ExternalCalendarService:
 def get_backoffice_service(db: DbSession, settings: SettingsDep) -> BackOfficeService:
     r = _repos(db)
     return BackOfficeService(
-        r["appointment"], r["status_history"], r["exception"], r["outbox"], get_slot_hold_service(db, settings), get_booking_service(db, settings)
+        r["appointment"],
+        r["status_history"],
+        r["exception"],
+        r["outbox"],
+        get_slot_hold_service(db, settings),
+        get_booking_service(db, settings),
     )
 
 

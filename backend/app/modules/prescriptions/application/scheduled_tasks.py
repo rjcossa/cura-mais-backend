@@ -52,6 +52,7 @@ from app.modules.providers.infrastructure.repositories import (
     SqlAlchemyProviderRepository,
     SqlAlchemyServiceRepository,
 )
+
 logger = logging.getLogger(__name__)
 
 _UNDEFINED_TABLE_SQLSTATE = "42P01"
@@ -74,24 +75,48 @@ async def run_once() -> None:
             outbox_repo = SqlAlchemyOutboxRepository(session)
 
             providers = ProvidersAdapter(
-                ProviderQueryService(SqlAlchemyProviderRepository(session), SqlAlchemyServiceRepository(session), SqlAlchemyLocationRepository(session))
+                ProviderQueryService(
+                    SqlAlchemyProviderRepository(session),
+                    SqlAlchemyServiceRepository(session),
+                    SqlAlchemyLocationRepository(session),
+                )
             )
             consultations = ConsultationsAdapter(session)
 
             # 1. Prescription expiry.
             lifecycle = LifecycleService(
-                prescription_repo, item_repo, balance_repo, claim_repo, claim_item_repo, access_grant_repo, status_history_repo, outbox_repo,
-                providers, consultations, settings,
+                prescription_repo,
+                item_repo,
+                balance_repo,
+                claim_repo,
+                claim_item_repo,
+                access_grant_repo,
+                status_history_repo,
+                outbox_repo,
+                providers,
+                consultations,
+                settings,
             )
             for prescription in await prescription_repo.list_expiry_candidates(now=now):
                 await lifecycle.expire_one(prescription, now=now)
 
             # 2. Dispense-claim expiry.
             dispensing = DispensingService(
-                prescription_repo, item_repo, balance_repo, SqlAlchemyPharmacyReviewRepository(session), access_grant_repo,
-                SqlAlchemySubstitutionRepository(session), claim_repo, claim_item_repo, SqlAlchemyDispensationRepository(session),
-                SqlAlchemyDispensationItemRepository(session), SqlAlchemyDispensationReversalRepository(session), status_history_repo, outbox_repo,
-                PharmaciesAdapter(session), settings,
+                prescription_repo,
+                item_repo,
+                balance_repo,
+                SqlAlchemyPharmacyReviewRepository(session),
+                access_grant_repo,
+                SqlAlchemySubstitutionRepository(session),
+                claim_repo,
+                claim_item_repo,
+                SqlAlchemyDispensationRepository(session),
+                SqlAlchemyDispensationItemRepository(session),
+                SqlAlchemyDispensationReversalRepository(session),
+                status_history_repo,
+                outbox_repo,
+                PharmaciesAdapter(session),
+                settings,
             )
             for claim in await claim_repo.list_expired_active(now=now):
                 await dispensing.expire_claim(claim, now=now)
@@ -109,7 +134,11 @@ async def run_once() -> None:
 
 
 async def run_polling_loop(interval_seconds: float | None = None, stop_event: asyncio.Event | None = None) -> None:
-    interval = interval_seconds if interval_seconds is not None else get_settings().prescription_scheduled_task_interval_seconds
+    interval = (
+        interval_seconds
+        if interval_seconds is not None
+        else get_settings().prescription_scheduled_task_interval_seconds
+    )
     logger.info("Prescriptions scheduled-task loop started (interval=%.0fs)", interval)
     while stop_event is None or not stop_event.is_set():
         try:

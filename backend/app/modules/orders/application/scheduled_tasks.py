@@ -218,7 +218,9 @@ async def _reconcile_parent_status(session, seller_orders, *, limit: int) -> int
 
 
 async def run_polling_loop(interval_seconds: float | None = None, stop_event: asyncio.Event | None = None) -> None:
-    interval = interval_seconds if interval_seconds is not None else get_settings().order_scheduled_task_interval_seconds
+    interval = (
+        interval_seconds if interval_seconds is not None else get_settings().order_scheduled_task_interval_seconds
+    )
     logger.info("Orders scheduled-task loop started (interval=%.0fs)", interval)
     while stop_event is None or not stop_event.is_set():
         try:

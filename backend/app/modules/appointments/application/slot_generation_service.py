@@ -51,7 +51,9 @@ class SlotGenerationService:
         self._appointments = appointment_repo
         self._outbox = outbox_repo
 
-    async def generate_for_rule(self, rule: ProviderAvailabilityRule, *, now: datetime.datetime, window_days: int) -> int:
+    async def generate_for_rule(
+        self, rule: ProviderAvailabilityRule, *, now: datetime.datetime, window_days: int
+    ) -> int:
         if rule.status != "ACTIVE" or rule.service_id is None or rule.delivery_mode is None:
             return 0
 
@@ -73,7 +75,9 @@ class SlotGenerationService:
         )
 
         range_start = datetime.datetime.combine(start_date, datetime.time.min, tzinfo=datetime.UTC)
-        range_end = datetime.datetime.combine(window_end + datetime.timedelta(days=1), datetime.time.min, tzinfo=datetime.UTC)
+        range_end = datetime.datetime.combine(
+            window_end + datetime.timedelta(days=1), datetime.time.min, tzinfo=datetime.UTC
+        )
         existing_slots = await self._slots.search(
             provider_id=rule.provider_id,
             service_id=rule.service_id,
@@ -119,7 +123,9 @@ class SlotGenerationService:
         created = 0
         cursor_local = datetime.datetime.combine(day, rule.local_start_time)
         end_local = datetime.datetime.combine(day, rule.local_end_time)
-        step = datetime.timedelta(minutes=rule.slot_duration_minutes + rule.buffer_before_minutes + rule.buffer_after_minutes)
+        step = datetime.timedelta(
+            minutes=rule.slot_duration_minutes + rule.buffer_before_minutes + rule.buffer_after_minutes
+        )
         slot_span = datetime.timedelta(minutes=rule.slot_duration_minutes)
         max_advance = now + datetime.timedelta(days=rule.maximum_advance_booking_days)
 
@@ -240,7 +246,9 @@ class SlotGenerationService:
             )
         return created
 
-    async def ensure_generated_for_provider(self, provider_id, *, through_date: datetime.date, now: datetime.datetime) -> None:
+    async def ensure_generated_for_provider(
+        self, provider_id, *, through_date: datetime.date, now: datetime.datetime
+    ) -> None:
         """Spec 10.1 — on-demand generation when a search reaches beyond
         the currently-generated window.
         """

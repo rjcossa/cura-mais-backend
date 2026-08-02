@@ -19,7 +19,10 @@ _VALUE_FIELDS = {"NUMERIC": "numeric_value", "TEXT": "text_value", "BOOLEAN": "b
 
 class ObservationService:
     def __init__(
-        self, consultation_repo: ConsultationRepository, observation_repo: ObservationRepository, outbox_repo: OutboxRepository
+        self,
+        consultation_repo: ConsultationRepository,
+        observation_repo: ObservationRepository,
+        outbox_repo: OutboxRepository,
     ) -> None:
         self._consultations = consultation_repo
         self._observations = observation_repo
@@ -59,7 +62,8 @@ class ObservationService:
         provided = [k for k, v in values.items() if v is not None]
         if provided != [value_type]:
             raise ConsultationError.for_code(
-                "CONSULTATION_OBSERVATION_INVALID", "Exactly one value representation must match the declared value type."
+                "CONSULTATION_OBSERVATION_INVALID",
+                "Exactly one value representation must match the declared value type.",
             )
         if source == "SCREENING_IMPORTED" and source_reference is None:
             raise ConsultationError.for_code(

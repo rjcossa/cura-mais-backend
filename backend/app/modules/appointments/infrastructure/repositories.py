@@ -66,7 +66,10 @@ class SqlAlchemyAvailabilityRuleRepository:
         location_id: uuid.UUID | None = None,
         effective_on: datetime.date | None = None,
     ) -> list[ProviderAvailabilityRule]:
-        conditions = [ProviderAvailabilityRule.provider_id == provider_id, ProviderAvailabilityRule.deleted_at.is_(None)]
+        conditions = [
+            ProviderAvailabilityRule.provider_id == provider_id,
+            ProviderAvailabilityRule.deleted_at.is_(None),
+        ]
         if status:
             conditions.append(ProviderAvailabilityRule.status == status)
         if service_id:
@@ -78,7 +81,10 @@ class SqlAlchemyAvailabilityRuleRepository:
         if effective_on:
             conditions.append(ProviderAvailabilityRule.effective_from <= effective_on)
             conditions.append(
-                or_(ProviderAvailabilityRule.effective_until.is_(None), ProviderAvailabilityRule.effective_until >= effective_on)
+                or_(
+                    ProviderAvailabilityRule.effective_until.is_(None),
+                    ProviderAvailabilityRule.effective_until >= effective_on,
+                )
             )
         stmt = select(ProviderAvailabilityRule).where(*conditions).order_by(ProviderAvailabilityRule.created_at)
         return list((await self._session.execute(stmt)).scalars().all())
@@ -255,7 +261,9 @@ class SqlAlchemyHoldRepository:
         stmt = select(AppointmentSlotHold).where(AppointmentSlotHold.hold_token_hash == token_hash)
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def find_by_idempotency_key(self, booking_user_id: uuid.UUID, idempotency_key: str) -> AppointmentSlotHold | None:
+    async def find_by_idempotency_key(
+        self, booking_user_id: uuid.UUID, idempotency_key: str
+    ) -> AppointmentSlotHold | None:
         stmt = select(AppointmentSlotHold).where(
             AppointmentSlotHold.booking_user_id == booking_user_id,
             AppointmentSlotHold.idempotency_key == idempotency_key,
@@ -263,10 +271,14 @@ class SqlAlchemyHoldRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def count_active_for_user(self, booking_user_id: uuid.UUID, *, now: datetime.datetime) -> int:
-        stmt = select(func.count()).select_from(AppointmentSlotHold).where(
-            AppointmentSlotHold.booking_user_id == booking_user_id,
-            AppointmentSlotHold.status == "ACTIVE",
-            AppointmentSlotHold.expires_at > now,
+        stmt = (
+            select(func.count())
+            .select_from(AppointmentSlotHold)
+            .where(
+                AppointmentSlotHold.booking_user_id == booking_user_id,
+                AppointmentSlotHold.status == "ACTIVE",
+                AppointmentSlotHold.expires_at > now,
+            )
         )
         return (await self._session.execute(stmt)).scalar_one()
 
@@ -302,7 +314,12 @@ class SqlAlchemyAppointmentRepository:
         return (await self._session.execute(stmt)).scalar_one()
 
     async def find_patient_conflict(
-        self, patient_id: uuid.UUID, start_at: datetime.datetime, end_at: datetime.datetime, *, exclude_id: uuid.UUID | None = None
+        self,
+        patient_id: uuid.UUID,
+        start_at: datetime.datetime,
+        end_at: datetime.datetime,
+        *,
+        exclude_id: uuid.UUID | None = None,
     ) -> Appointment | None:
         conditions = [
             AppointmentParticipant.patient_id == patient_id,
@@ -326,7 +343,10 @@ class SqlAlchemyAppointmentRepository:
         size: int = 20,
         sort_ascending: bool = True,
     ) -> tuple[list[Appointment], int]:
-        conditions = [AppointmentParticipant.patient_id == patient_id, AppointmentParticipant.appointment_id == Appointment.id]
+        conditions = [
+            AppointmentParticipant.patient_id == patient_id,
+            AppointmentParticipant.appointment_id == Appointment.id,
+        ]
         if status:
             conditions.append(Appointment.status.in_(status))
         if date_from:
@@ -404,14 +424,19 @@ class SqlAlchemyAppointmentRepository:
         if patient_id:
             conditions.append(
                 select(AppointmentParticipant.id)
-                .where(AppointmentParticipant.appointment_id == Appointment.id, AppointmentParticipant.patient_id == patient_id)
+                .where(
+                    AppointmentParticipant.appointment_id == Appointment.id,
+                    AppointmentParticipant.patient_id == patient_id,
+                )
                 .exists()
             )
 
         count_stmt = select(func.count()).select_from(Appointment).where(*conditions)
         total = (await self._session.execute(count_stmt)).scalar_one()
 
-        stmt = select(Appointment).where(*conditions).order_by(Appointment.start_at.asc()).offset(page * size).limit(size)
+        stmt = (
+            select(Appointment).where(*conditions).order_by(Appointment.start_at.asc()).offset(page * size).limit(size)
+        )
         rows = list((await self._session.execute(stmt)).scalars().all())
         return rows, total
 
@@ -536,7 +561,8 @@ class SqlAlchemyReminderRepository:
 
     async def cancel_pending_for_appointment(self, appointment_id: uuid.UUID) -> None:
         stmt = select(AppointmentReminder).where(
-            AppointmentReminder.appointment_id == appointment_id, AppointmentReminder.status.in_(["SCHEDULED", "FAILED"])
+            AppointmentReminder.appointment_id == appointment_id,
+            AppointmentReminder.status.in_(["SCHEDULED", "FAILED"]),
         )
         pending = list((await self._session.execute(stmt)).scalars().all())
         now = datetime.datetime.now(datetime.UTC)
@@ -594,7 +620,9 @@ class SqlAlchemyExternalCalendarRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_appointment(self, appointment_id: uuid.UUID) -> list[AppointmentExternalCalendarLink]:
-        stmt = select(AppointmentExternalCalendarLink).where(AppointmentExternalCalendarLink.appointment_id == appointment_id)
+        stmt = select(AppointmentExternalCalendarLink).where(
+            AppointmentExternalCalendarLink.appointment_id == appointment_id
+        )
         return list((await self._session.execute(stmt)).scalars().all())
 
     async def list_pending_retry(self, *, now: datetime.datetime) -> list[AppointmentExternalCalendarLink]:
@@ -632,6 +660,8 @@ class SqlAlchemyOutboxRepository:
         aggregate_type: str = "Appointment",
     ) -> None:
         self._session.add(
-            EventOutbox(event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload)
+            EventOutbox(
+                event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload
+            )
         )
         await self._session.flush()

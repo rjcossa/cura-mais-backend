@@ -45,7 +45,9 @@ async def test_duplicate_section_code_rejected(client, session_factory):
     user_id, headers = await _admin(session_factory)
     version_id = await _draft_version(session_factory, user_id)
     payload = {"code": "DEMOGRAPHICS", "title": {"en": "Demographics"}, "displayOrder": 1}
-    r1 = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/sections", json=payload, headers=headers)
+    r1 = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/sections", json=payload, headers=headers
+    )
     assert r1.status_code == 200, r1.text
 
     r2 = await client.post(
@@ -79,21 +81,29 @@ async def test_edit_published_section_rejected(client, session_factory):
     version_id = await _draft_version(session_factory, user_id)
     section_id, _question_id = await add_minimal_valid_content(session_factory, version_id)
 
-    submit = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=headers)
+    submit = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/submit-review", json={}, headers=headers
+    )
     assert submit.status_code == 200, submit.text
     assert submit.json()["data"]["status"] == "IN_REVIEW"
 
     # A different actor must approve — maker-checker (spec 5.4) forbids
     # the author approving their own work.
     _approver_id, approver_headers = await _admin(session_factory)
-    approve = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/approve", json={}, headers=approver_headers)
+    approve = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/approve", json={}, headers=approver_headers
+    )
     assert approve.status_code == 200, approve.text
 
-    publish = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=headers)
+    publish = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/publish", json={}, headers=headers
+    )
     assert publish.status_code == 200, publish.text
     assert publish.json()["data"]["status"] == "PUBLISHED"
 
-    r = await client.patch(f"/api/v1/screening-definitions/sections/{section_id}", json={"optional": True, "version": 0}, headers=headers)
+    r = await client.patch(
+        f"/api/v1/screening-definitions/sections/{section_id}", json={"optional": True, "version": 0}, headers=headers
+    )
     assert r.status_code == 409, r.text
     assert r.json()["error"]["code"] == "SCREENING_VERSION_NOT_EDITABLE"
 
@@ -118,7 +128,13 @@ async def test_add_valid_yes_no_question(client, session_factory):
 
     r = await client.post(
         f"/api/v1/screening-definitions/sections/{section_id}/questions",
-        json={"code": "CHEST_PAIN", "questionType": "YES_NO", "prompt": {"en": "Chest pain?"}, "required": True, "displayOrder": 1},
+        json={
+            "code": "CHEST_PAIN",
+            "questionType": "YES_NO",
+            "prompt": {"en": "Chest pain?"},
+            "required": True,
+            "displayOrder": 1,
+        },
         headers=headers,
     )
     assert r.status_code == 200, r.text
@@ -170,9 +186,15 @@ async def test_duplicate_question_code_rejected(client, session_factory):
     version_id = await _draft_version(session_factory, user_id)
     section_id = await _section(client, headers, version_id)
     payload = {"code": "DUP", "questionType": "YES_NO", "prompt": {"en": "x"}, "displayOrder": 1}
-    r1 = await client.post(f"/api/v1/screening-definitions/sections/{section_id}/questions", json=payload, headers=headers)
+    r1 = await client.post(
+        f"/api/v1/screening-definitions/sections/{section_id}/questions", json=payload, headers=headers
+    )
     assert r1.status_code == 200, r1.text
-    r2 = await client.post(f"/api/v1/screening-definitions/sections/{section_id}/questions", json={**payload, "displayOrder": 2}, headers=headers)
+    r2 = await client.post(
+        f"/api/v1/screening-definitions/sections/{section_id}/questions",
+        json={**payload, "displayOrder": 2},
+        headers=headers,
+    )
     assert r2.status_code == 409, r2.text
     assert r2.json()["error"]["code"] == "SCREENING_QUESTION_CODE_ALREADY_EXISTS"
 
@@ -191,7 +213,12 @@ async def test_delete_question_referenced_by_rule_is_blocked(client, session_fac
     q2 = (
         await client.post(
             f"/api/v1/screening-definitions/sections/{section_id}/questions",
-            json={"code": "MED_NAME", "questionType": "SHORT_TEXT", "prompt": {"en": "Which medication?"}, "displayOrder": 2},
+            json={
+                "code": "MED_NAME",
+                "questionType": "SHORT_TEXT",
+                "prompt": {"en": "Which medication?"},
+                "displayOrder": 2,
+            },
             headers=headers,
         )
     ).json()["data"]["id"]
@@ -201,7 +228,10 @@ async def test_delete_question_referenced_by_rule_is_blocked(client, session_fac
         json={
             "targetType": "QUESTION",
             "targetId": q2,
-            "expression": {"operator": "AND", "conditions": [{"sourceQuestionCode": "HAS_MED", "comparison": "EQUALS", "value": True}]},
+            "expression": {
+                "operator": "AND",
+                "conditions": [{"sourceQuestionCode": "HAS_MED", "comparison": "EQUALS", "value": True}],
+            },
         },
         headers=headers,
     )

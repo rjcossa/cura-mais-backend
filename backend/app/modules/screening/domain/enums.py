@@ -1,5 +1,5 @@
 """Enum value sets for the Screening (evaluation/triage) module — Agent 3
-of the Screening backend split (spec sections 5, 16). Plain `str, Enum`
+of the Screening backend split (spec sections 5, 16). Plain `StrEnum`
 classes, same convention as every other module's `domain/enums.py`;
 values are transcribed directly from the spec's CHECK constraints so the
 Python-side and database-side vocabularies never drift apart.
@@ -7,10 +7,10 @@ Python-side and database-side vocabularies never drift apart.
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class EvaluationStatus(str, Enum):
+class EvaluationStatus(StrEnum):
     """Spec 5.1 / 16.1 `status` check."""
 
     PENDING = "PENDING"
@@ -31,7 +31,7 @@ RETRYABLE_EVALUATION_STATUSES: frozenset[str] = frozenset(
 )
 
 
-class Priority(str, Enum):
+class Priority(StrEnum):
     """Spec 5.4 / 16.1 `overall_priority` check. Declared most-to-least
     severe — `PRIORITY_ORDER` below is this exact ordering and is what
     `domain/engine.py::resolve_outcome` uses to pick the most restrictive
@@ -57,7 +57,7 @@ PRIORITY_ORDER: tuple[str, ...] = (
 )
 
 
-class BookingEligibility(str, Enum):
+class BookingEligibility(StrEnum):
     """Spec 5.4 / 16.1 `booking_eligibility` check, ordered most-to-least
     restrictive — same role as `PRIORITY_ORDER` (spec section 8: "the most
     restrictive applicable action wins").
@@ -77,7 +77,7 @@ BOOKING_ELIGIBILITY_ORDER: tuple[str, ...] = (
 )
 
 
-class OutcomeType(str, Enum):
+class OutcomeType(StrEnum):
     """Spec 5.4 / 16.4 `outcome_type` check."""
 
     TRIAGE_PRIORITY = "TRIAGE_PRIORITY"
@@ -87,7 +87,7 @@ class OutcomeType(str, Enum):
     FOLLOW_UP_REQUIREMENT = "FOLLOW_UP_REQUIREMENT"
 
 
-class OutcomeSourceType(str, Enum):
+class OutcomeSourceType(StrEnum):
     """Spec 16.4 `source_type` check."""
 
     AUTOMATED_RULE = "AUTOMATED_RULE"
@@ -95,7 +95,7 @@ class OutcomeSourceType(str, Enum):
     ADMINISTRATIVE = "ADMINISTRATIVE"
 
 
-class FlagSeverity(str, Enum):
+class FlagSeverity(StrEnum):
     """Spec 16.5 `severity` check."""
 
     INFO = "INFO"
@@ -105,7 +105,7 @@ class FlagSeverity(str, Enum):
     CRITICAL = "CRITICAL"
 
 
-class FlagStatus(str, Enum):
+class FlagStatus(StrEnum):
     """Spec 16.5 `status` check."""
 
     OPEN = "OPEN"
@@ -114,7 +114,7 @@ class FlagStatus(str, Enum):
     DISMISSED = "DISMISSED"
 
 
-class RecommendationAudience(str, Enum):
+class RecommendationAudience(StrEnum):
     """Spec 16.6 `audience` check."""
 
     PATIENT = "PATIENT"
@@ -122,7 +122,7 @@ class RecommendationAudience(str, Enum):
     BACK_OFFICE = "BACK_OFFICE"
 
 
-class ProviderReviewStatus(str, Enum):
+class ProviderReviewStatus(StrEnum):
     """Spec 16.7 `status` check."""
 
     PENDING = "PENDING"
@@ -132,7 +132,7 @@ class ProviderReviewStatus(str, Enum):
     EXPIRED = "EXPIRED"
 
 
-class ProviderReviewDecision(str, Enum):
+class ProviderReviewDecision(StrEnum):
     """Spec 5.7 / 16.7 `decision` check."""
 
     ACCEPT_AUTOMATED_OUTCOME = "ACCEPT_AUTOMATED_OUTCOME"
@@ -159,7 +159,7 @@ PROVIDER_REVIEW_OVERRIDE_DECISIONS: frozenset[str] = frozenset(
 )
 
 
-class RuleSourceType(str, Enum):
+class RuleSourceType(StrEnum):
     """Spec section 17 "Supported source types"."""
 
     ANSWER = "ANSWER"
@@ -168,7 +168,7 @@ class RuleSourceType(str, Enum):
     ASSIGNMENT_CONTEXT = "ASSIGNMENT_CONTEXT"
 
 
-class RuleConditionOperator(str, Enum):
+class RuleConditionOperator(StrEnum):
     """Typed comparison operators the rule engine supports (spec section
     17 "Support typed comparisons" — the spec doesn't enumerate the exact
     operator vocabulary, so this is a reasonable, deliberately small, fill
@@ -200,7 +200,7 @@ _NUMERIC_OPERATORS: frozenset[str] = frozenset(
 )
 
 
-class RuleGroupOperator(str, Enum):
+class RuleGroupOperator(StrEnum):
     """Spec section 17 "Support boolean groups: AND, OR, NOT"."""
 
     AND = "AND"
@@ -208,7 +208,7 @@ class RuleGroupOperator(str, Enum):
     NOT = "NOT"
 
 
-class RuleActionType(str, Enum):
+class RuleActionType(StrEnum):
     """Actions a matched rule may apply (spec section 17's own action
     vocabulary isn't enumerated — filled in to cover every outcome/flag/
     recommendation concept sections 5.4-5.7 define).
@@ -225,7 +225,7 @@ class RuleActionType(str, Enum):
 SUPPORTED_RULE_ACTION_TYPES: frozenset[str] = frozenset(item.value for item in RuleActionType)
 
 
-class RespondentType(str, Enum):
+class RespondentType(StrEnum):
     """Spec 16.9 `respondent_type` — who acknowledged emergency guidance.
     Only `PATIENT` is reachable today (see
     `infrastructure/identity_adapter.py` for the same self-only limitation

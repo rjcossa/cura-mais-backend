@@ -21,7 +21,11 @@ from app.modules.screening.api.deps import CurrentAuth, get_query_service
 from app.modules.screening.application.query_service import ScreeningQueryService, build_patient_result
 from app.modules.screening.application.schemas import PatientScreeningResultOut
 
-router = APIRouter(prefix="/screenings/results", tags=["Screening — Results"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screenings/results",
+    tags=["Screening — Results"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:

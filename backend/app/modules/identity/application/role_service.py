@@ -159,9 +159,7 @@ class RoleService:
             aggregate_id=user_id,
         )
 
-    async def suspend_user(
-        self, user_id: uuid.UUID, reason: str, suspended_by: uuid.UUID | None
-    ) -> None:
+    async def suspend_user(self, user_id: uuid.UUID, reason: str, suspended_by: uuid.UUID | None) -> None:
         user = await self._require_user(user_id)
         user.account_status = AccountStatus.SUSPENDED.value
         user.token_version += 1
@@ -193,9 +191,7 @@ class RoleService:
                 details={"activatedBy": str(activated_by)},
             )
         )
-        await self._outbox.enqueue(
-            IdentityEvent.USER_ACTIVATED, {"userId": str(user_id)}, aggregate_id=user_id
-        )
+        await self._outbox.enqueue(IdentityEvent.USER_ACTIVATED, {"userId": str(user_id)}, aggregate_id=user_id)
 
     async def revoke_all_sessions(self, user_id: uuid.UUID, reason: str) -> None:
         user = await self._require_user(user_id)

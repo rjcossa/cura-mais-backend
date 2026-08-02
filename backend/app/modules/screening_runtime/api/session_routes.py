@@ -30,7 +30,11 @@ from app.modules.screening_runtime.application.schemas import (
 from app.modules.screening_runtime.application.session_service import SessionService
 from app.modules.screening_runtime.domain.models import ScreeningSession
 
-router = APIRouter(prefix="/screenings", tags=["Screening — Sessions"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screenings",
+    tags=["Screening — Sessions"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:
@@ -70,7 +74,10 @@ async def start_session(
     out = StartSessionOut(
         session_id=session.id,
         status=session.status,
-        current_section=SectionRefOut(section_code=current_section.code, title=definition.resolve_text(current_section.title, session.locale) or current_section.code)
+        current_section=SectionRefOut(
+            section_code=current_section.code,
+            title=definition.resolve_text(current_section.title, session.locale) or current_section.code,
+        )
         if current_section
         else None,
         progress_percentage=session.progress_percentage,
@@ -100,10 +107,15 @@ async def get_session(
         session_id=session.id,
         assignment_id=assignment.id,
         status=session.status,
-        current_section=SectionRefOut(section_code=current_section.code, title=definition.resolve_text(current_section.title, session.locale) or current_section.code)
+        current_section=SectionRefOut(
+            section_code=current_section.code,
+            title=definition.resolve_text(current_section.title, session.locale) or current_section.code,
+        )
         if current_section
         else None,
-        next_question=NextQuestionOut(question_code=next_question.code, section_code=next_question.section_code) if next_question else None,
+        next_question=NextQuestionOut(question_code=next_question.code, section_code=next_question.section_code)
+        if next_question
+        else None,
         progress_percentage=session.progress_percentage,
         locale=session.locale,
         expires_at=session.expires_at,

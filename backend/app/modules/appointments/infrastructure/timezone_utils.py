@@ -47,8 +47,7 @@ def local_to_utc(local_dt: datetime.datetime, tz_name: str) -> datetime.datetime
     if aware_fold0.utcoffset() != aware_fold1.utcoffset():
         raise AppointmentError.for_code(
             "AVAILABILITY_TIMEZONE_INVALID",
-            f"{local_dt.isoformat()} is ambiguous in {tz_name} (it occurs twice due to a "
-            "daylight-saving transition).",
+            f"{local_dt.isoformat()} is ambiguous in {tz_name} (it occurs twice due to a daylight-saving transition).",
         )
 
     utc_dt = aware_fold0.astimezone(datetime.UTC)

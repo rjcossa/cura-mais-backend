@@ -20,6 +20,7 @@
 
 ### Log in as back-office reviewer
 # @name reviewerLogin
+# Test Case: TC-NUTR-BO-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -37,12 +38,14 @@ Content-Type: application/json
 ### this route's engagement_type/patient_id filters are plain,
 ### un-aliased Pydantic parameter names — snake_case on the wire. A minor
 ### existing inconsistency, not a typo.)
+# Test Case: TC-NUTR-BO-002
 GET {{apiPrefix}}/back-office/nutrition/engagements?status=ACTIVE&engagement_type=WEIGHT_MANAGEMENT&page=0&size=20
 Authorization: Bearer {{reviewerToken}}
 
 ###
 
 ### Search by patient
+# Test Case: TC-NUTR-BO-003
 GET {{apiPrefix}}/back-office/nutrition/engagements?patient_id={{patientId}}
 Authorization: Bearer {{reviewerToken}}
 
@@ -51,5 +54,20 @@ Authorization: Bearer {{reviewerToken}}
 ### Get engagement detail (unrestricted — no primary-nutritionist/patient/
 ### care-team ownership check, unlike the professional- and patient-facing
 ### GET routes; that is exactly what distinguishes back-office access)
+# Test Case: TC-NUTR-BO-004
 GET {{apiPrefix}}/back-office/nutrition/engagements/{{engagementId}}
+Authorization: Bearer {{reviewerToken}}
+
+###
+
+### Plan-version review queue (submitted, awaiting a reviewer)
+### The consumer `POST /nutrition/plans/{id}/versions/{id}/submit` never
+### had: submitting used to move a version to PENDING_REVIEW where nobody
+### outside the engagement could see it. Gated on
+### NUTRITION_ENGAGEMENT_SEARCH — the same "read across engagements"
+### permission the search above uses.
+### Deciding still runs through the engagement-scoped review endpoint, so
+### surfacing the queue grants no authority over its contents.
+# Test Case: TC-NUTR-BO-005
+GET {{apiPrefix}}/back-office/nutrition/plan-versions/pending-review?page=0&size=20
 Authorization: Bearer {{reviewerToken}}

@@ -24,8 +24,16 @@ from app.modules.appointments.application.schemas import ProposeRescheduleReques
 from app.modules.appointments.domain.exceptions import AppointmentError
 from app.modules.identity.domain.enums import PermissionCode
 
-router = APIRouter(prefix="/appointments", tags=["Appointments — Booking"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
-provider_router = APIRouter(prefix="/appointments/provider", tags=["Appointments — Provider"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/appointments",
+    tags=["Appointments — Booking"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
+provider_router = APIRouter(
+    prefix="/appointments/provider",
+    tags=["Appointments — Provider"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:
@@ -58,7 +66,14 @@ async def reschedule_appointment(
         now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, appointment)
-    return success({"id": str(appointment.id), "status": appointment.status, "startAt": appointment.start_at.isoformat(), "rescheduleCount": appointment.reschedule_count})
+    return success(
+        {
+            "id": str(appointment.id),
+            "status": appointment.status,
+            "startAt": appointment.start_at.isoformat(),
+            "rescheduleCount": appointment.reschedule_count,
+        }
+    )
 
 
 @provider_router.post("/{appointment_id}/propose-reschedule", summary="Propose a new time for an appointment")
@@ -75,5 +90,7 @@ async def propose_reschedule(
     if appointment.provider_id != provider_id:
         raise AppointmentError.for_code("APPOINTMENT_NOT_FOUND")
 
-    await service.propose_reschedule(appointment, provider_user_id=auth.user.id, proposed_start_at=body.proposed_start_at, comments=body.comments)
+    await service.propose_reschedule(
+        appointment, provider_user_id=auth.user.id, proposed_start_at=body.proposed_start_at, comments=body.comments
+    )
     return success({"id": str(appointment.id), "proposedStartAt": body.proposed_start_at.isoformat()})

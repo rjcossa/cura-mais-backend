@@ -9,9 +9,7 @@ EMAIL = "ana.test@example.com"
 
 async def _register_and_login(client):
     await client.post("/api/v1/auth/register/patient", json=patient_payload())
-    r = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     return r.json()["data"]["accessToken"]
 
 
@@ -25,9 +23,7 @@ async def test_change_password_success(client):
     assert r.status_code == 200
 
     # New password works.
-    r = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "AnotherSecureP@ss1", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "AnotherSecureP@ss1", "device": {}})
     assert r.status_code == 200
 
 
@@ -71,14 +67,10 @@ async def test_forgot_and_reset_password_flow(client, session_factory):
     assert r.status_code == 200
 
     # Old password no longer works, new one does.
-    r = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     assert r.status_code == 401
 
-    r = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "AnotherSecureP@ss1", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "AnotherSecureP@ss1", "device": {}})
     assert r.status_code == 200
 
 
@@ -88,12 +80,8 @@ async def test_reset_token_cannot_be_reused(client, session_factory):
     reset_url = await get_outbox_param(session_factory, EMAIL, "PasswordResetRequested", "resetUrl")
     reset_token = reset_url.split("token=")[1]
 
-    await client.post(
-        "/api/v1/auth/password/reset", json={"token": reset_token, "newPassword": "AnotherSecureP@ss1"}
-    )
-    r = await client.post(
-        "/api/v1/auth/password/reset", json={"token": reset_token, "newPassword": "YetAnotherP@ss1"}
-    )
+    await client.post("/api/v1/auth/password/reset", json={"token": reset_token, "newPassword": "AnotherSecureP@ss1"})
+    r = await client.post("/api/v1/auth/password/reset", json={"token": reset_token, "newPassword": "YetAnotherP@ss1"})
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "PASSWORD_RESET_TOKEN_INVALID"
 
@@ -104,9 +92,7 @@ async def test_reset_password_revokes_all_sessions(client, session_factory):
     await client.post("/api/v1/auth/password/forgot", json={"email": EMAIL})
     reset_url = await get_outbox_param(session_factory, EMAIL, "PasswordResetRequested", "resetUrl")
     reset_token = reset_url.split("token=")[1]
-    await client.post(
-        "/api/v1/auth/password/reset", json={"token": reset_token, "newPassword": "AnotherSecureP@ss1"}
-    )
+    await client.post("/api/v1/auth/password/reset", json={"token": reset_token, "newPassword": "AnotherSecureP@ss1"})
 
     r = await client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 401

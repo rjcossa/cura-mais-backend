@@ -28,7 +28,11 @@ from app.modules.screening_runtime.application.schemas import (
 from app.modules.screening_runtime.application.session_service import SessionService
 from app.modules.screening_runtime.domain.models import ScreeningSession
 
-router = APIRouter(prefix="/screenings/sessions", tags=["Screening — Files"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screenings/sessions",
+    tags=["Screening — Files"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:
@@ -55,9 +59,18 @@ async def create_upload_request(
     _require_session_owner(auth, session)
 
     answer_file, upload = await files.request_upload(
-        session, question_code=question_code, file_name=body.file_name, mime_type=body.mime_type, file_size=body.file_size
+        session,
+        question_code=question_code,
+        file_name=body.file_name,
+        mime_type=body.mime_type,
+        file_size=body.file_size,
     )
-    out = CreateUploadRequestOut(answer_file_id=answer_file.id, document_id=upload.document_id, upload_url=upload.upload_url, expires_at=upload.expires_at)
+    out = CreateUploadRequestOut(
+        answer_file_id=answer_file.id,
+        document_id=upload.document_id,
+        upload_url=upload.upload_url,
+        expires_at=upload.expires_at,
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -76,8 +89,16 @@ async def confirm_upload(
     _require_session_owner(auth, session)
 
     answer_file, progress_percentage = await files.confirm_upload(
-        session, answer_file_id=answer_file_id, checksum=body.checksum, user_id=auth.user.id, now=datetime.datetime.now(datetime.UTC)
+        session,
+        answer_file_id=answer_file_id,
+        checksum=body.checksum,
+        user_id=auth.user.id,
+        now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, answer_file, session)
-    out = ConfirmUploadOut(answer_file_id=answer_file.id, processing_status=answer_file.processing_status, progress_percentage=progress_percentage)
+    out = ConfirmUploadOut(
+        answer_file_id=answer_file.id,
+        processing_status=answer_file.processing_status,
+        progress_percentage=progress_percentage,
+    )
     return success(out.model_dump(by_alias=True, mode="json"))

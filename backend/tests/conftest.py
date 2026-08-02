@@ -31,6 +31,7 @@ os.environ.setdefault(
 os.environ.setdefault("TOKEN_HASH_PEPPER", "test-only-token-hash-pepper-not-for-production")
 os.environ.setdefault("MFA_ENCRYPTION_KEY", "5XrovQS2SxdhwLPOrPktJLWiq1UTCSxrhDmUof5aj4Q=")
 os.environ.setdefault("CONSULTATION_CONTENT_ENCRYPTION_KEY", "5XrovQS2SxdhwLPOrPktJLWiq1UTCSxrhDmUof5aj4Q=")
+os.environ.setdefault("NUTRITION_CONTENT_ENCRYPTION_KEY", "5XrovQS2SxdhwLPOrPktJLWiq1UTCSxrhDmUof5aj4Q=")
 os.environ.setdefault("INTERNAL_SERVICE_TOKEN", "test-only-internal-service-token-not-for-production")
 os.environ.setdefault("ENVIRONMENT", "test")
 os.environ.setdefault("FRONTEND_BASE_URL", "http://localhost:3000")
@@ -113,11 +114,7 @@ async def get_outbox_param(session_factory, destination: str, event_type: str, p
     from sqlalchemy import select
 
     async with session_factory() as session:
-        stmt = (
-            select(EventOutbox)
-            .where(EventOutbox.event_type == event_type)
-            .order_by(EventOutbox.created_at.desc())
-        )
+        stmt = select(EventOutbox).where(EventOutbox.event_type == event_type).order_by(EventOutbox.created_at.desc())
         rows = (await session.execute(stmt)).scalars().all()
         for row in rows:
             payload = row.payload or {}
@@ -421,7 +418,12 @@ async def make_bookable_provider(
     role_code = provider_type if provider_type in {"DOCTOR", "NUTRITIONIST"} else "DOCTOR"
     user_id = await make_user_with_role(session_factory, role_code)
     provider_id = await make_provider(
-        session_factory, user_id, provider_type=provider_type, verification_status="VERIFIED", profile_status="ACTIVE", publication_status="PUBLISHED"
+        session_factory,
+        user_id,
+        provider_type=provider_type,
+        verification_status="VERIFIED",
+        profile_status="ACTIVE",
+        publication_status="PUBLISHED",
     )
     modes = delivery_modes or ["VIDEO"]
 
@@ -429,25 +431,85 @@ async def make_bookable_provider(
         location_id = None
         if with_location:
             location = ProviderLocation(
-                provider_id=provider_id, location_type="PRIVATE_PRACTICE", name="Clinic", country_code="MZ",
-                is_primary=True, active=True,
+                provider_id=provider_id,
+                location_type="PRIVATE_PRACTICE",
+                name="Clinic",
+                country_code="MZ",
+                is_primary=True,
+                active=True,
             )
             session.add(location)
             await session.flush()
             location_id = location.id
 
         service = ProviderService(
-            provider_id=provider_id, service_code="GENERAL_CONSULT", name="General Medical Consultation",
-            duration_minutes=duration_minutes, price=price, currency=currency, pro_bono=pro_bono,
-            requires_pre_screening=requires_pre_screening, minimum_patient_age=minimum_patient_age,
-            maximum_patient_age=maximum_patient_age, status="ACTIVE", publicly_visible=True,
+            provider_id=provider_id,
+            service_code="GENERAL_CONSULT",
+            name="General Medical Consultation",
+            duration_minutes=duration_minutes,
+            price=price,
+            currency=currency,
+            pro_bono=pro_bono,
+            requires_pre_screening=requires_pre_screening,
+            minimum_patient_age=minimum_patient_age,
+            maximum_patient_age=maximum_patient_age,
+            status="ACTIVE",
+            publicly_visible=True,
         )
         session.add(service)
         await session.flush()
         for mode in modes:
             session.add(ProviderServiceMode(provider_service_id=service.id, delivery_mode=mode))
         await session.commit()
-        return BookableProvider(user_id=user_id, provider_id=provider_id, service_id=service.id, location_id=location_id)
+        return BookableProvider(
+            user_id=user_id, provider_id=provider_id, service_id=service.id, location_id=location_id
+        )
+
+
+async def make_screening_evaluation(
+    session_factory,
+    patient_id,
+    *,
+    service_id=None,
+    status: str = "COMPLETED",
+    booking_eligibility: str = "ALLOWED",
+    overall_priority: str = "STANDARD",
+    response_snapshot_id=None,
+):
+    """Test helper: writes a `current` Screening evaluation row and returns
+    its `response_snapshot_id`, which is what Appointments' booking flow
+    passes as `screeningResponseId`.
+
+    Appointments' pre-screening gate reads these rows directly through
+    `AppointmentsScreeningAdapter` (there is no mock adapter any more — see
+    `app.shared.screening.port`), so a test that books against a service with
+    `requires_pre_screening=True` must create the evaluation the booking is
+    supposed to be gated on. Creating the row here rather than driving
+    Screening Runtime's submit + Screening's evaluate flows end-to-end matches
+    what `make_bookable_provider` already does for Providers.
+    """
+    import uuid as _uuid
+
+    from app.modules.screening.domain.models import ScreeningEvaluation
+
+    snapshot_id = response_snapshot_id or _uuid.uuid4()
+
+    async with session_factory() as session:
+        evaluation = ScreeningEvaluation(
+            response_snapshot_id=snapshot_id,
+            template_version_id=_uuid.uuid4(),
+            patient_id=patient_id,
+            service_id=service_id,
+            status=status,
+            overall_priority=overall_priority,
+            booking_eligibility=booking_eligibility,
+            evaluation_engine_version="test-1.0",
+            definition_checksum="test-checksum",
+            current=True,
+        )
+        session.add(evaluation)
+        await session.commit()
+        return snapshot_id
 
 
 async def make_availability_rule(
@@ -474,11 +536,19 @@ async def make_availability_rule(
 
     async with session_factory() as session:
         rule = ProviderAvailabilityRule(
-            provider_id=provider_id, service_id=service_id, location_id=location_id, delivery_mode=delivery_mode,
-            timezone=timezone, days_of_week=days_of_week or ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"],
-            local_start_time=local_start_time or _dt.time(8, 0), local_end_time=local_end_time or _dt.time(17, 0),
-            effective_from=effective_from or _dt.date.today(), effective_until=effective_until,
-            slot_duration_minutes=slot_duration_minutes, capacity=capacity, status=status,
+            provider_id=provider_id,
+            service_id=service_id,
+            location_id=location_id,
+            delivery_mode=delivery_mode,
+            timezone=timezone,
+            days_of_week=days_of_week or ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"],
+            local_start_time=local_start_time or _dt.time(8, 0),
+            local_end_time=local_end_time or _dt.time(17, 0),
+            effective_from=effective_from or _dt.date.today(),
+            effective_until=effective_until,
+            slot_duration_minutes=slot_duration_minutes,
+            capacity=capacity,
+            status=status,
             minimum_booking_notice_minutes=minimum_booking_notice_minutes,
         )
         session.add(rule)
@@ -509,8 +579,15 @@ async def make_slot(
 
     async with session_factory() as session:
         slot = AppointmentSlot(
-            provider_id=provider_id, service_id=service_id, location_id=location_id, delivery_mode=delivery_mode,
-            start_at=start_at, end_at=end_at, provider_timezone=provider_timezone, capacity=capacity, status=status,
+            provider_id=provider_id,
+            service_id=service_id,
+            location_id=location_id,
+            delivery_mode=delivery_mode,
+            start_at=start_at,
+            end_at=end_at,
+            provider_timezone=provider_timezone,
+            capacity=capacity,
+            status=status,
             booking_closes_at=booking_closes_at,
         )
         session.add(slot)
@@ -534,13 +611,23 @@ async def create_hold_via_service(session_factory, slot_id, booking_user_id, pat
     )
 
     async with session_factory() as session:
-        service = SlotHoldService(SqlAlchemyHoldRepository(session), SqlAlchemySlotRepository(session), SqlAlchemyOutboxRepository(session), get_settings())
+        service = SlotHoldService(
+            SqlAlchemyHoldRepository(session),
+            SqlAlchemySlotRepository(session),
+            SqlAlchemyOutboxRepository(session),
+            get_settings(),
+        )
         hold, token = await service.create_hold(
-            slot_id=slot_id, booking_user_id=booking_user_id, patient_id=patient_id, participant_count=participant_count,
-            idempotency_key=None, now=_dt.datetime.now(_dt.UTC),
+            slot_id=slot_id,
+            booking_user_id=booking_user_id,
+            patient_id=patient_id,
+            participant_count=participant_count,
+            idempotency_key=None,
+            now=_dt.datetime.now(_dt.UTC),
         )
         await session.commit()
         return hold.id, token
+
 
 DOCTOR_SECTION_PAYLOADS = {
     "PERSONAL_INFORMATION": {
@@ -581,7 +668,12 @@ async def upload_doctor_documents(client, headers: dict) -> None:
         mime = "image/jpeg" if document_type == "PROFILE_PHOTO" else "application/pdf"
         r = await client.post(
             "/api/v1/onboarding/me/application/documents/upload-request",
-            json={"documentType": document_type, "fileName": f"{document_type}.pdf", "mimeType": mime, "fileSize": 1000},
+            json={
+                "documentType": document_type,
+                "fileName": f"{document_type}.pdf",
+                "mimeType": mime,
+                "fileSize": 1000,
+            },
             headers=headers,
         )
         assert r.status_code == 200, r.text
@@ -671,35 +763,59 @@ def register_test_screening_definition(
     if questions is None:
         questions = [
             PublishedQuestion(
-                id=_uuid.uuid4(), code="HAS_SYMPTOM", question_type="YES_NO", section_code="MAIN",
-                prompt={"en": "Do you have the symptom?"}, required=True, display_order=1,
+                id=_uuid.uuid4(),
+                code="HAS_SYMPTOM",
+                question_type="YES_NO",
+                section_code="MAIN",
+                prompt={"en": "Do you have the symptom?"},
+                required=True,
+                display_order=1,
             ),
             PublishedQuestion(
-                id=_uuid.uuid4(), code="SEVERITY", question_type="SINGLE_CHOICE", section_code="MAIN",
-                prompt={"en": "How severe?"}, required=True, display_order=2,
+                id=_uuid.uuid4(),
+                code="SEVERITY",
+                question_type="SINGLE_CHOICE",
+                section_code="MAIN",
+                prompt={"en": "How severe?"},
+                required=True,
+                display_order=2,
                 options=[
                     PublishedOption(value_code="MILD", label={"en": "Mild"}, display_order=1),
                     PublishedOption(value_code="SEVERE", label={"en": "Severe"}, display_order=2),
                 ],
             ),
             PublishedQuestion(
-                id=_uuid.uuid4(), code="DETAILS", question_type="SHORT_TEXT", section_code="MAIN",
-                prompt={"en": "Provide details"}, required=True, display_order=3,
+                id=_uuid.uuid4(),
+                code="DETAILS",
+                question_type="SHORT_TEXT",
+                section_code="MAIN",
+                prompt={"en": "Provide details"},
+                required=True,
+                display_order=3,
             ),
         ]
     if visibility_rules is None:
         visibility_rules = [
             VisibilityRule(
-                target_type="QUESTION", target_code="DETAILS", operator="AND",
+                target_type="QUESTION",
+                target_code="DETAILS",
+                operator="AND",
                 conditions=[VisibilityCondition(source_question_code="HAS_SYMPTOM", comparison="EQUALS", value=True)],
             ),
         ]
 
     definition = PublishedDefinition(
-        template_id=_uuid.uuid4(), version_id=version_id, version_number=1, template_code=template_code,
-        name="Test Screening", default_language=default_language, checksum=checksum,
+        template_id=_uuid.uuid4(),
+        version_id=version_id,
+        version_number=1,
+        template_code=template_code,
+        name="Test Screening",
+        default_language=default_language,
+        checksum=checksum,
         sections=[PublishedSection(code="MAIN", title={"en": "Main"}, display_order=1)],
-        questions=questions, visibility_rules=visibility_rules, emergency_disclaimer=emergency_disclaimer,
+        questions=questions,
+        visibility_rules=visibility_rules,
+        emergency_disclaimer=emergency_disclaimer,
     )
     get_screening_definition_adapter().register_definition(definition)
     return definition
@@ -727,9 +843,15 @@ async def make_screening_assignment(
 
     async with session_factory() as session:
         assignment = ScreeningAssignment(
-            template_version_id=template_version_id, patient_id=patient_id, source_type=source_type,
-            source_reference_id=source_reference_id, required=required, completion_policy=completion_policy,
-            due_at=due_at, maximum_attempts=maximum_attempts, created_by=created_by or patient_id,
+            template_version_id=template_version_id,
+            patient_id=patient_id,
+            source_type=source_type,
+            source_reference_id=source_reference_id,
+            required=required,
+            completion_policy=completion_policy,
+            due_at=due_at,
+            maximum_attempts=maximum_attempts,
+            created_by=created_by or patient_id,
         )
         session.add(assignment)
         await session.commit()
@@ -807,7 +929,9 @@ async def make_screening_template(
         )
         session.add(template)
         await session.flush()
-        version = ScreeningTemplateVersion(template_id=template.id, version_number=1, status="DRAFT", created_by=actor_id)
+        version = ScreeningTemplateVersion(
+            template_id=template.id, version_number=1, status="DRAFT", created_by=actor_id
+        )
         session.add(version)
         await session.commit()
         return template.id, version.id
@@ -836,8 +960,13 @@ async def add_minimal_valid_content(session_factory, version_id, *, emergency: b
         session.add(section)
         await session.flush()
         question = ScreeningQuestion(
-            version_id=version_id, section_id=section.id, code="HAS_SYMPTOM", question_type="YES_NO",
-            prompt={"en": "Do you have the symptom?"}, required=True, display_order=1,
+            version_id=version_id,
+            section_id=section.id,
+            code="HAS_SYMPTOM",
+            question_type="YES_NO",
+            prompt={"en": "Do you have the symptom?"},
+            required=True,
+            display_order=1,
         )
         session.add(question)
 
@@ -845,8 +974,12 @@ async def add_minimal_valid_content(session_factory, version_id, *, emergency: b
             version = await session.get(ScreeningTemplateVersion, version_id)
             version.emergency_disclaimer_content = {"en": "This platform is not an emergency service."}
             rule = ScreeningEvaluationRule(
-                version_id=version_id, code="EMERGENCY_RULE", name="Emergency rule", priority=1000,
-                rule_category="EMERGENCY", stop_processing_on_match=True,
+                version_id=version_id,
+                code="EMERGENCY_RULE",
+                name="Emergency rule",
+                priority=1000,
+                rule_category="EMERGENCY",
+                stop_processing_on_match=True,
             )
             session.add(rule)
             await session.flush()
@@ -855,11 +988,22 @@ async def add_minimal_valid_content(session_factory, version_id, *, emergency: b
                     rule_id=rule.id,
                     condition_expression={
                         "operator": "AND",
-                        "conditions": [{"source_type": "ANSWER", "source_code": "HAS_SYMPTOM", "comparison": "EQUALS", "value": True}],
+                        "conditions": [
+                            {
+                                "source_type": "ANSWER",
+                                "source_code": "HAS_SYMPTOM",
+                                "comparison": "EQUALS",
+                                "value": True,
+                            }
+                        ],
                     },
                 )
             )
-            session.add(ScreeningRuleAction(rule_id=rule.id, action_type="REQUIRE_EMERGENCY_ACKNOWLEDGEMENT", configuration={}, display_order=0))
+            session.add(
+                ScreeningRuleAction(
+                    rule_id=rule.id, action_type="REQUIRE_EMERGENCY_ACKNOWLEDGEMENT", configuration={}, display_order=0
+                )
+            )
 
         await session.commit()
         return section.id, question.id
@@ -908,9 +1052,28 @@ INTERNAL_SERVICE_HEADERS = {"X-Internal-Service-Token": "test-only-internal-serv
 
 
 class ConfirmedAppointment:
-    __slots__ = ("appointment_id", "provider_id", "provider_user_id", "patient_user_id", "service_id", "start_at", "end_at", "delivery_mode")
+    __slots__ = (
+        "appointment_id",
+        "provider_id",
+        "provider_user_id",
+        "patient_user_id",
+        "service_id",
+        "start_at",
+        "end_at",
+        "delivery_mode",
+    )
 
-    def __init__(self, appointment_id, provider_id, provider_user_id, patient_user_id, service_id, start_at, end_at, delivery_mode):
+    def __init__(
+        self,
+        appointment_id,
+        provider_id,
+        provider_user_id,
+        patient_user_id,
+        service_id,
+        start_at,
+        end_at,
+        delivery_mode,
+    ):
         self.appointment_id = appointment_id
         self.provider_id = provider_id
         self.provider_user_id = provider_user_id
@@ -943,7 +1106,9 @@ async def make_confirmed_appointment(
 
     from app.modules.appointments.domain.models import Appointment, AppointmentParticipant
 
-    bookable = await make_bookable_provider(session_factory, provider_type=provider_type, delivery_modes=[delivery_mode])
+    bookable = await make_bookable_provider(
+        session_factory, provider_type=provider_type, delivery_modes=[delivery_mode]
+    )
     patient_user_id = patient_user_id or await make_user_with_role(session_factory, "PATIENT")
 
     start_at = start_at or (_dt.datetime.now(_dt.UTC) + _dt.timedelta(days=1))
@@ -971,10 +1136,15 @@ async def make_confirmed_appointment(
         await session.flush()
         session.add(
             AppointmentParticipant(
-                appointment_id=appointment.id, participant_type="PATIENT", user_id=patient_user_id, patient_id=patient_user_id
+                appointment_id=appointment.id,
+                participant_type="PATIENT",
+                user_id=patient_user_id,
+                patient_id=patient_user_id,
             )
         )
-        session.add(AppointmentParticipant(appointment_id=appointment.id, participant_type="PROVIDER", user_id=bookable.user_id))
+        session.add(
+            AppointmentParticipant(appointment_id=appointment.id, participant_type="PROVIDER", user_id=bookable.user_id)
+        )
         await session.commit()
         return ConfirmedAppointment(
             appointment_id=appointment.id,
@@ -1006,7 +1176,9 @@ async def create_consultation_via_adapter(session_factory, appointment_id):
     async with session_factory() as session:
         appointment = await session.get(Appointment, appointment_id)
         result = await get_consultation_adapter(session).request_consultation_session(
-            appointment_id=appointment_id, delivery_mode=appointment.delivery_mode, scheduled_start_at=appointment.start_at
+            appointment_id=appointment_id,
+            delivery_mode=appointment.delivery_mode,
+            scheduled_start_at=appointment.start_at,
         )
         appointment.consultation_session_id = result.session_id
         await session.commit()
@@ -1060,7 +1232,9 @@ async def make_startable_consultation(session_factory, *, delivery_mode: str = "
     from app.modules.consultations.domain.models import Consultation, ConsultationParticipant
 
     now = _dt.datetime.now(_dt.UTC)
-    appt = await make_confirmed_appointment(session_factory, delivery_mode=delivery_mode, start_at=now + _dt.timedelta(minutes=5))
+    appt = await make_confirmed_appointment(
+        session_factory, delivery_mode=delivery_mode, start_at=now + _dt.timedelta(minutes=5)
+    )
     consultation_id = await create_consultation_via_adapter(session_factory, appt.appointment_id)
     if delivery_mode != "IN_PERSON":
         await provision_consultation(session_factory, consultation_id, now=now)

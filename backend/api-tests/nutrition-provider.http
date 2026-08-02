@@ -31,6 +31,7 @@
 
 ### Register a new patient (self-service, one-shot — see auth.http)
 # @name registerPatient
+# Test Case: TC-NUTR-PR-001
 POST {{apiPrefix}}/auth/register/patient
 Content-Type: application/json
 
@@ -49,6 +50,7 @@ Content-Type: application/json
 
 ### Log in as the nutritionist
 # @name nutritionistLogin
+# Test Case: TC-NUTR-PR-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -63,6 +65,7 @@ Content-Type: application/json
 
 ### Log in as the patient
 # @name patientLogin
+# Test Case: TC-NUTR-PR-003
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -77,6 +80,7 @@ Content-Type: application/json
 
 ### Patient user id
 # @name patientMe
+# Test Case: TC-NUTR-PR-004
 GET {{apiPrefix}}/users/me
 Authorization: Bearer {{patientToken}}
 
@@ -87,6 +91,7 @@ Authorization: Bearer {{patientToken}}
 ### Nutritionist's own provider id (providers-self-service.http's own
 ### "Get my provider profile" request returns the same shape)
 # @name nutritionistProvider
+# Test Case: TC-NUTR-PR-005
 GET {{apiPrefix}}/providers/me
 Authorization: Bearer {{nutritionistToken}}
 
@@ -96,6 +101,7 @@ Authorization: Bearer {{nutritionistToken}}
 
 ### Create a nutrition engagement
 # @name createEngagement
+# Test Case: TC-NUTR-PR-006
 POST {{apiPrefix}}/nutrition/engagements
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -116,6 +122,7 @@ Idempotency-Key: {{$guid}}
 
 ### Update engagement metadata
 # @name updateEngagement
+# Test Case: TC-NUTR-PR-007
 PATCH {{apiPrefix}}/nutrition/engagements/{{engagementId}}
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -136,6 +143,7 @@ Content-Type: application/json
 ### screening-runtime-back-office.http + screening-runtime-self-service.http
 ### first, to get a real submitted screeningResponseId to paste in here.)
 # @name createAssessment
+# Test Case: TC-NUTR-PR-008
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/assessments
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -150,6 +158,7 @@ Content-Type: application/json
 
 ### Add a draft fact (first write moves the assessment DRAFT -> IN_PROGRESS)
 # @name upsertFact
+# Test Case: TC-NUTR-PR-009
 PUT {{apiPrefix}}/nutrition/assessments/{{assessmentId}}/facts/SHELLFISH
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -166,6 +175,7 @@ Content-Type: application/json
 
 ### Get the assessment (confirm IN_PROGRESS + the fact)
 # @name getAssessment
+# Test Case: TC-NUTR-PR-010
 GET {{apiPrefix}}/nutrition/assessments/{{assessmentId}}
 Authorization: Bearer {{nutritionistToken}}
 
@@ -174,6 +184,7 @@ Authorization: Bearer {{nutritionistToken}}
 @assessmentVersion = {{getAssessment.response.body.$.data.version}}
 
 ### List assessment facts
+# Test Case: TC-NUTR-PR-011
 GET {{apiPrefix}}/nutrition/assessments/{{assessmentId}}/facts
 Authorization: Bearer {{nutritionistToken}}
 
@@ -181,6 +192,7 @@ Authorization: Bearer {{nutritionistToken}}
 
 ### Complete the assessment (facts become immutable after this — both at
 ### the application layer and, defence in depth, a DB trigger)
+# Test Case: TC-NUTR-PR-012
 POST {{apiPrefix}}/nutrition/assessments/{{assessmentId}}/complete
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -195,6 +207,7 @@ If-Match: "{{assessmentVersion}}"
 
 ### Create a goal (starts DRAFT)
 # @name createGoal
+# Test Case: TC-NUTR-PR-013
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/goals
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -217,6 +230,7 @@ Content-Type: application/json
 
 ### Activate the goal (DRAFT -> ACTIVE)
 # @name activateGoal
+# Test Case: TC-NUTR-PR-014
 POST {{apiPrefix}}/nutrition/goals/{{goalId}}/status
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -233,6 +247,7 @@ If-Match: "{{goalVersion}}"
 ### Record a professional measurement (reported in lb, converted to the
 ### kg-canonical unit — see domain/units.py)
 # @name recordMeasurement
+# Test Case: TC-NUTR-PR-015
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/measurements
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -250,6 +265,7 @@ Content-Type: application/json
 ###
 
 ### List measurements for the engagement
+# Test Case: TC-NUTR-PR-016
 GET {{apiPrefix}}/nutrition/engagements/{{engagementId}}/measurements?type=WEIGHT
 Authorization: Bearer {{nutritionistToken}}
 
@@ -258,6 +274,7 @@ Authorization: Bearer {{nutritionistToken}}
 ### Mark the goal achieved (ACTIVE -> ACHIEVED, a later checkpoint in the
 ### programme — see goal_service.py's _ALLOWED_TRANSITIONS for the full
 ### legal-transition table)
+# Test Case: TC-NUTR-PR-017
 POST {{apiPrefix}}/nutrition/goals/{{goalId}}/status
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -280,6 +297,7 @@ If-Match: "{{goalVersionActive}}"
 
 ### Log in as the second nutritionist
 # @name nutritionist2Login
+# Test Case: TC-NUTR-PR-018
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -294,6 +312,7 @@ Content-Type: application/json
 
 ### Second nutritionist's own provider id
 # @name nutritionist2Provider
+# Test Case: TC-NUTR-PR-019
 GET {{apiPrefix}}/providers/me
 Authorization: Bearer {{nutritionist2Token}}
 
@@ -304,6 +323,7 @@ Authorization: Bearer {{nutritionist2Token}}
 ### Add the second nutritionist as a supervising care-team member (spec
 ### 11.5's accessScope — stored but not yet read back for an authorisation
 ### decision, see NUTRITION_MODULE_HANDOFF.md architecture decision 10)
+# Test Case: TC-NUTR-PR-020
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/members
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -321,6 +341,7 @@ Content-Type: application/json
 ### member doesn't touch the engagement row's own version, only update/
 ### pause/complete/terminate do)
 # @name getEngagementForPause
+# Test Case: TC-NUTR-PR-021
 GET {{apiPrefix}}/nutrition/engagements/{{engagementId}}
 Authorization: Bearer {{nutritionistToken}}
 
@@ -328,6 +349,7 @@ Authorization: Bearer {{nutritionistToken}}
 
 ### Pause the engagement
 # @name pauseEngagement
+# Test Case: TC-NUTR-PR-022
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/pause
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -343,6 +365,7 @@ If-Match: "{{getEngagementForPause.response.body.$.data.version}}"
 ### Not in the spec's own 11.1-11.8 API list, but without it a paused
 ### engagement could only ever be closed — see
 ### NutritionEngagementService.resume_engagement's docstring.
+# Test Case: TC-NUTR-PR-023
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/resume
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -366,6 +389,7 @@ If-Match: "{{pauseEngagement.response.body.$.data.version}}"
 ### ---------------------------------------------------------------------
 
 ### Record a height too, if you haven't (BMI/BMR need it)
+# Test Case: TC-NUTR-PR-024
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/measurements
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -380,6 +404,7 @@ Content-Type: application/json
 ###
 
 ### BMI — a derived indicator, explicitly not a diagnosis (spec 7.7)
+# Test Case: TC-NUTR-PR-025
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -399,6 +424,7 @@ Content-Type: application/json
 ### the result stays reproducible. Omit `biologicalSex` and this returns
 ### NOT_CALCULABLE naming Katch-McArdle as the sex-independent alternative.
 # @name calculateBmr
+# Test Case: TC-NUTR-PR-026
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -415,6 +441,7 @@ Content-Type: application/json
 @bmrCalculationId = {{calculateBmr.response.body.$.data.id}}
 
 ### TDEE — chains off the latest usable BMR record
+# Test Case: TC-NUTR-PR-027
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -429,6 +456,7 @@ Content-Type: application/json
 ### Energy target — the goal adjustment is applied exactly once, here.
 ### A deficit large enough to fall below the safe floor is clamped, and the
 ### record keeps both the raw and final values plus a warning.
+# Test Case: TC-NUTR-PR-028
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -441,6 +469,7 @@ Content-Type: application/json
 ###
 
 ### Protein target (g/kg body weight)
+# Test Case: TC-NUTR-PR-029
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -453,6 +482,7 @@ Content-Type: application/json
 ###
 
 ### Carbohydrate target (g/kg body weight)
+# Test Case: TC-NUTR-PR-030
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -466,6 +496,7 @@ Content-Type: application/json
 
 ### Fat target — derived from the energy remaining after protein and
 ### carbohydrate, so the three macros reconcile exactly to the energy target
+# Test Case: TC-NUTR-PR-031
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -477,6 +508,7 @@ Content-Type: application/json
 ###
 
 ### Hydration target (ml/kg body weight)
+# Test Case: TC-NUTR-PR-032
 POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -491,24 +523,28 @@ Content-Type: application/json
 ### Macro-energy reconciliation report (spec 21.6)
 ### `withinTolerance` goes false only when the fat clamp fired — worth
 ### checking before building a plan on these targets.
+# Test Case: TC-NUTR-PR-033
 GET {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations/macro-reconciliation
 Authorization: Bearer {{nutritionistToken}}
 
 ###
 
 ### List every calculation for the engagement
+# Test Case: TC-NUTR-PR-034
 GET {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations
 Authorization: Bearer {{nutritionistToken}}
 
 ###
 
 ### Filter by type (camelCase alias)
+# Test Case: TC-NUTR-PR-035
 GET {{apiPrefix}}/nutrition/engagements/{{engagementId}}/calculations?calculationType=TDEE
 Authorization: Bearer {{nutritionistToken}}
 
 ###
 
 ### Get one calculation record
+# Test Case: TC-NUTR-PR-036
 GET {{apiPrefix}}/nutrition/calculations/{{bmrCalculationId}}
 Authorization: Bearer {{nutritionistToken}}
 
@@ -519,6 +555,7 @@ Authorization: Bearer {{nutritionistToken}}
 ### will use 1900, not the formula's own number, which stays in
 ### `rawResultValue`. An override outside the formula's safe range is
 ### refused with NUTRITION_CALCULATION_OVERRIDE_UNSAFE rather than clamped.
+# Test Case: TC-NUTR-PR-037
 POST {{apiPrefix}}/nutrition/calculations/{{bmrCalculationId}}/review
 Authorization: Bearer {{nutritionistToken}}
 Content-Type: application/json
@@ -540,6 +577,7 @@ Content-Type: application/json
 ### not live measurements, so it keeps working after a newer weight is
 ### recorded. A mismatch is a 409 and means a formula body changed without
 ### its version being bumped.
+# Test Case: TC-NUTR-PR-038
 POST {{apiPrefix}}/nutrition/calculations/{{bmrCalculationId}}/reproduce
 Authorization: Bearer {{nutritionistToken}}
 

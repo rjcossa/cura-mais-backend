@@ -82,19 +82,28 @@ class ScoringService:
             )
 
         dimension = ScreeningScoringDimension(
-            version_id=version.id, code=code, name=name, description=description,
-            minimum_score=minimum_score, maximum_score=maximum_score, aggregation_method=aggregation_method,
+            version_id=version.id,
+            code=code,
+            name=name,
+            description=description,
+            minimum_score=minimum_score,
+            maximum_score=maximum_score,
+            aggregation_method=aggregation_method,
         )
         await self._dimensions.add(dimension)
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.DEFINITION_CHANGED, {"versionId": str(version.id), "scoringDimensionId": str(dimension.id)}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.DEFINITION_CHANGED,
+            {"versionId": str(version.id), "scoringDimensionId": str(dimension.id)},
+            aggregate_id=version.template_id,
         )
         return dimension
 
     async def get_dimension(self, dimension_id: uuid.UUID) -> ScreeningScoringDimension:
         dimension = await self._dimensions.get_by_id(dimension_id)
         if dimension is None:
-            raise ScreeningDefinitionError.for_code("SCREENING_SCORING_RULE_INVALID", "The scoring dimension was not found.")
+            raise ScreeningDefinitionError.for_code(
+                "SCREENING_SCORING_RULE_INVALID", "The scoring dimension was not found."
+            )
         return dimension
 
     async def add_scoring_rule(
@@ -105,8 +114,12 @@ class ScoringService:
 
         question = await self._questions.get_by_code(dimension.version_id, question_code)
         if question is None:
-            raise ScreeningDefinitionError.for_code("SCREENING_SCORING_RULE_INVALID", f"Unknown question code '{question_code}'.")
+            raise ScreeningDefinitionError.for_code(
+                "SCREENING_SCORING_RULE_INVALID", f"Unknown question code '{question_code}'."
+            )
 
-        rule = ScreeningScoringRule(dimension_id=dimension.id, question_code=question_code, answer_matcher=answer_matcher, score=score)
+        rule = ScreeningScoringRule(
+            dimension_id=dimension.id, question_code=question_code, answer_matcher=answer_matcher, score=score
+        )
         await self._scoring_rules.add(rule)
         return rule

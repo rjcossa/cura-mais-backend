@@ -4,13 +4,17 @@
 @baseUrl = http://localhost:8000
 
 ### Liveness check
+# Test Case: TC-SYS-001
 GET {{baseUrl}}/health
 
 ### Readiness check (verifies DB connectivity)
+# Test Case: TC-SYS-002
 GET {{baseUrl}}/health/ready
 
 ### OpenAPI schema (JSON)
+# Test Case: TC-SYS-003
 GET {{baseUrl}}/openapi.json
 
 ### Swagger UI
+# Test Case: TC-SYS-004
 GET {{baseUrl}}/docs

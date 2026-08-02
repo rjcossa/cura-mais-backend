@@ -52,10 +52,14 @@ async def test_start_consultation_success_and_pushes_appointment_in_progress(cli
         assert appointment.status == "IN_PROGRESS"
 
         participants = (
-            await session.execute(
-                select(ConsultationParticipant).where(ConsultationParticipant.consultation_id == consultation_id)
+            (
+                await session.execute(
+                    select(ConsultationParticipant).where(ConsultationParticipant.consultation_id == consultation_id)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for p in participants:
             assert p.attendance_status == "PRESENT"
 
@@ -145,8 +149,12 @@ async def test_start_is_idempotent_via_idempotency_key(client, session_factory):
     version = await get_consultation_version(session_factory, consultation_id)
     headers = {**await _provider_headers(appt), "Idempotency-Key": "start-key-1"}
 
-    r1 = await client.post(f"/api/v1/provider/consultations/{consultation_id}/start", json={"expectedVersion": version}, headers=headers)
-    r2 = await client.post(f"/api/v1/provider/consultations/{consultation_id}/start", json={"expectedVersion": version}, headers=headers)
+    r1 = await client.post(
+        f"/api/v1/provider/consultations/{consultation_id}/start", json={"expectedVersion": version}, headers=headers
+    )
+    r2 = await client.post(
+        f"/api/v1/provider/consultations/{consultation_id}/start", json={"expectedVersion": version}, headers=headers
+    )
     assert r1.status_code == 200, r1.text
     assert r2.status_code == 200
     assert r1.json() == r2.json()
@@ -168,7 +176,9 @@ async def test_pause_and_resume(client, session_factory):
 
     resume_version = await get_consultation_version(session_factory, consultation_id)
     r_resume = await client.post(
-        f"/api/v1/provider/consultations/{consultation_id}/resume", json={"expectedVersion": resume_version}, headers=headers
+        f"/api/v1/provider/consultations/{consultation_id}/resume",
+        json={"expectedVersion": resume_version},
+        headers=headers,
     )
     assert r_resume.status_code == 200, r_resume.text
     assert r_resume.json()["data"]["status"] == "IN_PROGRESS"
@@ -185,7 +195,10 @@ async def test_complete_records_outcome_and_sets_signature_required(client, sess
         json={
             "expectedVersion": version,
             "disposition": "FOLLOW_UP_REQUIRED",
-            "followUp": {"recommended": True, "targetDate": (datetime.date.today() + datetime.timedelta(days=14)).isoformat()},
+            "followUp": {
+                "recommended": True,
+                "targetDate": (datetime.date.today() + datetime.timedelta(days=14)).isoformat(),
+            },
             "patientInstructions": "Continue hydration and return if symptoms worsen.",
             "prescriptionRequested": True,
         },
@@ -203,7 +216,9 @@ async def test_complete_records_outcome_and_sets_signature_required(client, sess
 
     async with session_factory() as session:
         outcome = (
-            await session.execute(select(ConsultationOutcome).where(ConsultationOutcome.consultation_id == consultation_id))
+            await session.execute(
+                select(ConsultationOutcome).where(ConsultationOutcome.consultation_id == consultation_id)
+            )
         ).scalar_one()
         assert outcome.disposition == "FOLLOW_UP_REQUIRED"
         assert outcome.prescription_requested is True
@@ -232,8 +247,14 @@ async def test_complete_without_clinical_service_does_not_fabricate_diagnosis(cl
 
     async with session_factory() as session:
         diagnoses = (
-            await session.execute(select(ConsultationDiagnosis).where(ConsultationDiagnosis.consultation_id == consultation_id))
-        ).scalars().all()
+            (
+                await session.execute(
+                    select(ConsultationDiagnosis).where(ConsultationDiagnosis.consultation_id == consultation_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert diagnoses == []
 
 
@@ -243,12 +264,18 @@ async def test_force_terminate_requires_backoffice_permission_and_mfa(client, se
     await _start(client, session_factory, consultation_id, headers)
 
     approver = await make_user_with_role(session_factory, "BACK_OFFICE_APPROVER")
-    approver_token = await token_for(approver, ["BACK_OFFICE_APPROVER"], CONSULTATION_BACKOFFICE_APPROVER_PERMISSIONS, mfa_verified=True)
+    approver_token = await token_for(
+        approver, ["BACK_OFFICE_APPROVER"], CONSULTATION_BACKOFFICE_APPROVER_PERMISSIONS, mfa_verified=True
+    )
 
     version = await get_consultation_version(session_factory, consultation_id)
     r = await client.post(
         f"/api/v1/back-office/consultations/{consultation_id}/terminate",
-        json={"reasonCode": "PRIVACY_INCIDENT", "comments": "Session terminated by safety operator.", "expectedVersion": version},
+        json={
+            "reasonCode": "PRIVACY_INCIDENT",
+            "comments": "Session terminated by safety operator.",
+            "expectedVersion": version,
+        },
         headers=auth_header(approver_token),
     )
     assert r.status_code == 200, r.text
@@ -260,8 +287,14 @@ async def test_force_terminate_requires_backoffice_permission_and_mfa(client, se
 
     async with session_factory() as session:
         incidents = (
-            await session.execute(select(ConsultationIncident).where(ConsultationIncident.consultation_id == consultation_id))
-        ).scalars().all()
+            (
+                await session.execute(
+                    select(ConsultationIncident).where(ConsultationIncident.consultation_id == consultation_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert len(incidents) == 1
         assert incidents[0].severity == "CRITICAL"
 
@@ -272,7 +305,9 @@ async def test_force_terminate_rejects_without_mfa(client, session_factory):
     await _start(client, session_factory, consultation_id, headers)
 
     approver = await make_user_with_role(session_factory, "BACK_OFFICE_APPROVER")
-    approver_token = await token_for(approver, ["BACK_OFFICE_APPROVER"], CONSULTATION_BACKOFFICE_APPROVER_PERMISSIONS, mfa_verified=False)
+    approver_token = await token_for(
+        approver, ["BACK_OFFICE_APPROVER"], CONSULTATION_BACKOFFICE_APPROVER_PERMISSIONS, mfa_verified=False
+    )
 
     version = await get_consultation_version(session_factory, consultation_id)
     r = await client.post(

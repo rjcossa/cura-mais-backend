@@ -69,7 +69,9 @@ class SummaryService:
             "diagnoses": visible_diagnoses,
             "disposition": outcome.disposition if outcome else None,
             "followUpRecommended": outcome.follow_up_recommended if outcome else False,
-            "followUpTargetDate": outcome.follow_up_target_date.isoformat() if outcome and outcome.follow_up_target_date else None,
+            "followUpTargetDate": outcome.follow_up_target_date.isoformat()
+            if outcome and outcome.follow_up_target_date
+            else None,
             "prescriptionId": str(outcome.prescription_id) if outcome and outcome.prescription_id else None,
             "referralId": str(outcome.referral_id) if outcome and outcome.referral_id else None,
         }

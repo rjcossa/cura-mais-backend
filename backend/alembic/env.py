@@ -50,6 +50,39 @@ config.set_main_option("sqlalchemy.url", get_settings().database_url)
 
 target_metadata = Base.metadata
 
+# --- Hand-maintained database objects excluded from autogenerate ---------------
+#
+# A few objects exist in the database but deliberately have no declarative
+# counterpart on `Base.metadata`, because SQLAlchemy's declarative layer
+# cannot express them. Autogenerate compares the database against the models
+# and therefore proposes *dropping* them on every run. Left unfiltered, a
+# future `alembic revision --autogenerate` silently emits DDL that deletes a
+# live constraint — and `alembic check` can never be a CI gate.
+#
+# Every name here must be created by raw SQL in a migration and documented at
+# its creation site. Add to this set only for objects that genuinely cannot be
+# declared on the model; anything declarable belongs on the model instead.
+HAND_MAINTAINED_INDEXES = {
+    # COALESCE-based partial unique index enforcing "one open engagement per
+    # patient/dependant/nutritionist/programme/purpose" (Nutrition spec 23.2).
+    # Created in alembic/versions/10a93276c24b_nutrition_module_schema.py.
+    # Dropping it would silently disable NUTRITION_ENGAGEMENT_ALREADY_EXISTS.
+    "ux_nutrition_open_engagement_scope",
+}
+
+
+def include_object(object_, name, type_, reflected, compare_to):
+    """Filter hand-maintained objects out of autogenerate comparison.
+
+    Called by Alembic for each schema object considered during autogenerate
+    and `alembic check`. Returning False excludes the object from comparison
+    entirely, so it is neither created nor dropped by generated migrations.
+    """
+    if type_ == "index" and name in HAND_MAINTAINED_INDEXES:
+        return False
+    return True
+
+
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
@@ -74,6 +107,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        include_object=include_object,
     )
 
     with context.begin_transaction():
@@ -81,7 +115,11 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        include_object=include_object,
+    )
 
     with context.begin_transaction():
         context.run_migrations()

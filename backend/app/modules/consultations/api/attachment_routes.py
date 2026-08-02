@@ -57,7 +57,10 @@ async def create_upload_request(
         file_size=body.file_size,
     )
     out = AttachmentUploadOut(
-        attachment_id=attachment.id, document_id=upload.document_id, upload_url=upload.upload_url, expires_at=upload.expires_at
+        attachment_id=attachment.id,
+        document_id=upload.document_id,
+        upload_url=upload.upload_url,
+        expires_at=upload.expires_at,
     )
     return success(out.model_dump(by_alias=True, mode="json"))
 
@@ -109,6 +112,10 @@ async def remove_attachment(
         raise PermissionDeniedError()
 
     attachment = await service.remove(
-        consultation_id, attachment_id, actor_user_id=auth.user.id, reason=reason, now=datetime.datetime.now(datetime.UTC)
+        consultation_id,
+        attachment_id,
+        actor_user_id=auth.user.id,
+        reason=reason,
+        now=datetime.datetime.now(datetime.UTC),
     )
     return success(_to_out(attachment))

@@ -32,7 +32,9 @@ async def _upload(client, consultation_id, headers, **overrides) -> dict:
         "intendedVisibility": "PATIENT_AND_PROVIDER",
         **overrides,
     }
-    r = await client.post(f"/api/v1/consultations/{consultation_id}/attachments/upload-request", json=payload, headers=headers)
+    r = await client.post(
+        f"/api/v1/consultations/{consultation_id}/attachments/upload-request", json=payload, headers=headers
+    )
     return r
 
 
@@ -158,7 +160,9 @@ async def test_remove_by_uploader_soft_deletes(client, session_factory):
     r = await _upload(client, consultation_id, patient_headers)
     attachment_id = r.json()["data"]["attachmentId"]
 
-    r2 = await client.delete(f"/api/v1/consultations/{consultation_id}/attachments/{attachment_id}", headers=patient_headers)
+    r2 = await client.delete(
+        f"/api/v1/consultations/{consultation_id}/attachments/{attachment_id}", headers=patient_headers
+    )
     assert r2.status_code == 200, r2.text
     assert r2.json()["data"]["processingStatus"] == "REMOVED"
 
@@ -199,7 +203,9 @@ async def test_remove_locked_attachment_rejected(client, session_factory):
         attachment.decision_locked = True
         await session.commit()
 
-    r2 = await client.delete(f"/api/v1/consultations/{consultation_id}/attachments/{attachment_id}", headers=patient_headers)
+    r2 = await client.delete(
+        f"/api/v1/consultations/{consultation_id}/attachments/{attachment_id}", headers=patient_headers
+    )
     assert r2.status_code == 409
     assert r2.json()["error"]["code"] == "CONSULTATION_ATTACHMENT_LOCKED"
 
@@ -213,5 +219,7 @@ async def test_provider_can_remove_patient_uploaded_attachment(client, session_f
     attachment_id = r.json()["data"]["attachmentId"]
 
     provider_headers = await _provider_headers(appt)
-    r2 = await client.delete(f"/api/v1/consultations/{consultation_id}/attachments/{attachment_id}", headers=provider_headers)
+    r2 = await client.delete(
+        f"/api/v1/consultations/{consultation_id}/attachments/{attachment_id}", headers=provider_headers
+    )
     assert r2.status_code == 200, r2.text

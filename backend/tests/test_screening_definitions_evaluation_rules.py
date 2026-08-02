@@ -72,7 +72,10 @@ async def test_create_emergency_rule_with_conditions_and_actions_stored(client, 
     assert body["conditions"]["operator"] == "AND"
     assert len(body["actions"]) == 4
     assert {a["actionType"] for a in body["actions"]} == {
-        "SET_PRIORITY", "ADD_FLAG", "BLOCK_BOOKING", "REQUIRE_EMERGENCY_ACKNOWLEDGEMENT",
+        "SET_PRIORITY",
+        "ADD_FLAG",
+        "BLOCK_BOOKING",
+        "REQUIRE_EMERGENCY_ACKNOWLEDGEMENT",
     }
 
 
@@ -106,7 +109,12 @@ async def test_unknown_question_reference_rejected(client, session_factory):
             "code": "BAD_RULE",
             "name": "Bad rule",
             "ruleCategory": "STANDARD",
-            "conditions": {"operator": "AND", "conditions": [{"sourceType": "ANSWER", "sourceCode": "DOES_NOT_EXIST", "comparison": "EQUALS", "value": True}]},
+            "conditions": {
+                "operator": "AND",
+                "conditions": [
+                    {"sourceType": "ANSWER", "sourceCode": "DOES_NOT_EXIST", "comparison": "EQUALS", "value": True}
+                ],
+            },
             "actions": [{"actionType": "SET_PRIORITY", "configuration": {"priority": "STANDARD"}}],
         },
         headers=headers,
@@ -122,12 +130,19 @@ async def test_duplicate_rule_code_rejected(client, session_factory):
         "code": "DUP_RULE",
         "name": "Rule",
         "ruleCategory": "STANDARD",
-        "conditions": {"operator": "AND", "conditions": [{"sourceType": "ANSWER", "sourceCode": "CHEST_PAIN", "comparison": "EQUALS", "value": True}]},
+        "conditions": {
+            "operator": "AND",
+            "conditions": [{"sourceType": "ANSWER", "sourceCode": "CHEST_PAIN", "comparison": "EQUALS", "value": True}],
+        },
         "actions": [{"actionType": "SET_PRIORITY", "configuration": {"priority": "STANDARD"}}],
     }
-    r1 = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/evaluation-rules", json=payload, headers=headers)
+    r1 = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/evaluation-rules", json=payload, headers=headers
+    )
     assert r1.status_code == 200, r1.text
-    r2 = await client.post(f"/api/v1/screening-definitions/versions/{version_id}/evaluation-rules", json=payload, headers=headers)
+    r2 = await client.post(
+        f"/api/v1/screening-definitions/versions/{version_id}/evaluation-rules", json=payload, headers=headers
+    )
     assert r2.status_code == 422, r2.text
     assert r2.json()["error"]["code"] == "SCREENING_EVALUATION_RULE_INVALID"
 
@@ -135,13 +150,23 @@ async def test_duplicate_rule_code_rejected(client, session_factory):
 async def test_priority_ordering_sorts_higher_priority_first(client, session_factory):
     user_id, headers = await _admin(session_factory)
     version_id = await _version_with_two_questions(client, headers, session_factory, user_id)
-    base_condition = {"operator": "AND", "conditions": [{"sourceType": "ANSWER", "sourceCode": "CHEST_PAIN", "comparison": "EQUALS", "value": True}]}
+    base_condition = {
+        "operator": "AND",
+        "conditions": [{"sourceType": "ANSWER", "sourceCode": "CHEST_PAIN", "comparison": "EQUALS", "value": True}],
+    }
     action = [{"actionType": "SET_PRIORITY", "configuration": {"priority": "STANDARD"}}]
 
     for code, priority in [("LOW_PRI", 10), ("HIGH_PRI", 1000), ("MID_PRI", 500)]:
         r = await client.post(
             f"/api/v1/screening-definitions/versions/{version_id}/evaluation-rules",
-            json={"code": code, "name": code, "ruleCategory": "STANDARD", "priority": priority, "conditions": base_condition, "actions": action},
+            json={
+                "code": code,
+                "name": code,
+                "ruleCategory": "STANDARD",
+                "priority": priority,
+                "conditions": base_condition,
+                "actions": action,
+            },
             headers=headers,
         )
         assert r.status_code == 200, r.text

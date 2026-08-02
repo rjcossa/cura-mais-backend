@@ -49,7 +49,9 @@ from app.modules.pharmacies.application.schemas import (
 from app.modules.pharmacies.domain.exceptions import PharmacyError
 
 pharmacy_router = APIRouter(
-    prefix="/back-office/pharmacies", tags=["Pharmacies — Back Office"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}}
+    prefix="/back-office/pharmacies",
+    tags=["Pharmacies — Back Office"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
 )
 listing_router = APIRouter(
     prefix="/back-office/pharmacy-listings",
@@ -149,7 +151,9 @@ async def reinstate_pharmacy(
     require_permission(auth, PermissionCode.PHARMACY_REINSTATE.value)
     pharmacy = await service.get_pharmacy(pharmacy_id)
     pharmacy = await service.reinstate_pharmacy(
-        pharmacy, approval_reference=body.approval_reference or pharmacy.onboarding_approval_reference, comments=body.comments
+        pharmacy,
+        approval_reference=body.approval_reference or pharmacy.onboarding_approval_reference,
+        comments=body.comments,
     )
     await flush_and_refresh(db, pharmacy)
     return success(_pharmacy_out(pharmacy))
@@ -219,6 +223,8 @@ async def search_listings(
     catalogue_item_id: Annotated[uuid.UUID | None, Query(alias="catalogueItemId")] = None,
     status: Annotated[str | None, Query()] = None,
     moderation_status: Annotated[str | None, Query(alias="moderationStatus")] = None,
+    classification: Annotated[str | None, Query()] = None,
+    recalled: Annotated[bool | None, Query()] = None,
     page: Annotated[int, Query(ge=0)] = 0,
     size: Annotated[int, Query(ge=1, le=200)] = 50,
 ):
@@ -229,14 +235,20 @@ async def search_listings(
         catalogue_item_id=catalogue_item_id,
         status=status,
         moderation_status=moderation_status,
+        classification=classification,
+        recalled=recalled,
         page=page,
         size=size,
     )
-    return success({"content": [_listing_out(listing) for listing in rows], "page": page, "size": size, "totalElements": total})
+    return success(
+        {"content": [_listing_out(listing) for listing in rows], "page": page, "size": size, "totalElements": total}
+    )
 
 
 @listing_router.get("/{listing_id}", summary="Get listing detail")
-async def get_listing_detail(listing_id: uuid.UUID, auth: CurrentAuth, service: Annotated[ListingService, Depends(get_listing_service)]):
+async def get_listing_detail(
+    listing_id: uuid.UUID, auth: CurrentAuth, service: Annotated[ListingService, Depends(get_listing_service)]
+):
     require_permission(auth, PermissionCode.PHARMACY_READ.value)
     listing = await service.get_listing(listing_id)
     return success(_listing_out(listing))

@@ -32,11 +32,11 @@ from app.modules.orders.api.deps import (
     CurrentPharmacyId,
     DbSession,
     FulfilmentServiceDep,
+    PrescriptionAllocationRepoDep,
     QueryServiceDep,
     flush_and_refresh,
     require_permission,
 )
-from app.modules.orders.api.deps import PrescriptionAllocationRepoDep
 from app.modules.orders.api.dto import cancellation_out, prescription_allocation_out, seller_order_out
 from app.modules.orders.application.schemas import (
     AcceptSellerOrderRequest,
@@ -98,7 +98,9 @@ async def search_seller_orders(
 
 
 @router.get("/{seller_order_id}", summary="Get seller order")
-async def get_seller_order(seller_order_id: uuid.UUID, auth: CurrentAuth, seller_id: CurrentPharmacyId, service: QueryServiceDep):
+async def get_seller_order(
+    seller_order_id: uuid.UUID, auth: CurrentAuth, seller_id: CurrentPharmacyId, service: QueryServiceDep
+):
     require_permission(auth, PermissionCode.SELLER_ORDER_READ.value)
     seller_order, items = await service.get_seller_order_for_seller(seller_order_id, seller_id=seller_id)
     return success(seller_order_out(seller_order, items).model_dump(by_alias=True, mode="json"))

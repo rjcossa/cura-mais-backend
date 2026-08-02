@@ -78,7 +78,11 @@ class SubmissionService:
         visibility,
         now: datetime.datetime,
     ) -> dict:
-        appointment_id = str(assignment.source_reference_id) if assignment.source_type == "APPOINTMENT" and assignment.source_reference_id else None
+        appointment_id = (
+            str(assignment.source_reference_id)
+            if assignment.source_type == "APPOINTMENT" and assignment.source_reference_id
+            else None
+        )
         return {
             "template": {
                 "templateId": str(definition.template_id),
@@ -130,7 +134,11 @@ class SubmissionService:
                 return existing
             raise ScreeningRuntimeError.for_code("SCREENING_SESSION_ALREADY_SUBMITTED")
 
-        if session.status not in {SessionStatus.CREATED.value, SessionStatus.IN_PROGRESS.value, SessionStatus.READY_TO_SUBMIT.value}:
+        if session.status not in {
+            SessionStatus.CREATED.value,
+            SessionStatus.IN_PROGRESS.value,
+            SessionStatus.READY_TO_SUBMIT.value,
+        }:
             raise ScreeningRuntimeError.for_code("SCREENING_SESSION_NOT_EDITABLE")
 
         require_session_version(session, expected_version)
@@ -141,8 +149,9 @@ class SubmissionService:
         definition = await load_definition(self._definitions, assignment.template_version_id)
         require_checksum(session, definition)
 
-        if session.respondent_type == RespondentType.PATIENT.value and not await self._patients.can_user_respond_for_patient(
-            session.respondent_user_id, assignment.patient_id
+        if (
+            session.respondent_type == RespondentType.PATIENT.value
+            and not await self._patients.can_user_respond_for_patient(session.respondent_user_id, assignment.patient_id)
         ):
             raise ScreeningRuntimeError.for_code("SCREENING_RESPONDENT_NOT_AUTHORISED")
 
@@ -156,11 +165,16 @@ class SubmissionService:
 
         if progress.missing_required_question_codes:
             raise ScreeningRuntimeError.for_code(
-                "SCREENING_REQUIRED_ANSWER_MISSING", details={"missingQuestionCodes": progress.missing_required_question_codes}
+                "SCREENING_REQUIRED_ANSWER_MISSING",
+                details={"missingQuestionCodes": progress.missing_required_question_codes},
             )
 
         for question in definition.questions:
-            if question.question_type in FILE_QUESTION_TYPES and question.required and visibility.question_visible.get(question.code, False):
+            if (
+                question.question_type in FILE_QUESTION_TYPES
+                and question.required
+                and visibility.question_visible.get(question.code, False)
+            ):
                 files = await self._answer_files.list_current_for_question(session.id, question.code)
                 if not any(f.processing_status == "AVAILABLE" for f in files):
                     raise ScreeningRuntimeError.for_code("SCREENING_FILE_NOT_AVAILABLE")
@@ -169,7 +183,12 @@ class SubmissionService:
             raise ScreeningRuntimeError.for_code("SCREENING_SUBMISSION_NOT_READY")
 
         payload = self._build_snapshot_payload(
-            definition=definition, assignment=assignment, session=session, answers=answers, visibility=visibility, now=now
+            definition=definition,
+            assignment=assignment,
+            session=session,
+            answers=answers,
+            visibility=visibility,
+            now=now,
         )
         snapshot = ScreeningResponseSnapshot(
             session_id=session.id,
@@ -193,14 +212,24 @@ class SubmissionService:
         session.status = SessionStatus.SUBMITTED.value
         session.submitted_at = now
         await self._status_history.add(
-            ScreeningRuntimeStatusHistory(entity_type="SESSION", entity_id=session.id, previous_status=previous_session_status, new_status=session.status)
+            ScreeningRuntimeStatusHistory(
+                entity_type="SESSION",
+                entity_id=session.id,
+                previous_status=previous_session_status,
+                new_status=session.status,
+            )
         )
 
         previous_assignment_status = assignment.status
         assignment.status = AssignmentStatus.COMPLETED.value
         assignment.completed_session_id = session.id
         await self._status_history.add(
-            ScreeningRuntimeStatusHistory(entity_type="ASSIGNMENT", entity_id=assignment.id, previous_status=previous_assignment_status, new_status=assignment.status)
+            ScreeningRuntimeStatusHistory(
+                entity_type="ASSIGNMENT",
+                entity_id=assignment.id,
+                previous_status=previous_assignment_status,
+                new_status=assignment.status,
+            )
         )
 
         await self._outbox.enqueue(
@@ -214,7 +243,9 @@ class SubmissionService:
                 "templateVersionId": str(definition.version_id),
                 "providerId": str(assignment.provider_id) if assignment.provider_id else None,
                 "serviceId": str(assignment.service_id) if assignment.service_id else None,
-                "appointmentId": str(assignment.source_reference_id) if assignment.source_type == "APPOINTMENT" and assignment.source_reference_id else None,
+                "appointmentId": str(assignment.source_reference_id)
+                if assignment.source_type == "APPOINTMENT" and assignment.source_reference_id
+                else None,
             },
             aggregate_id=session.id,
             aggregate_type="ScreeningSession",

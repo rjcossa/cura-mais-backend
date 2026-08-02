@@ -16,12 +16,23 @@ from app.modules.providers.domain.exceptions import ProviderError
 from app.modules.providers.domain.models import Provider, ProviderLocation
 from app.modules.providers.domain.repositories import LocationRepository, OutboxRepository, ServiceRepository
 
-_ADDRESS_FIELDS = {"address_line_1", "address_line_2", "city", "province", "postal_code", "country_code", "latitude", "longitude"}
+_ADDRESS_FIELDS = {
+    "address_line_1",
+    "address_line_2",
+    "city",
+    "province",
+    "postal_code",
+    "country_code",
+    "latitude",
+    "longitude",
+}
 _PHYSICAL_MODES = {DeliveryMode.IN_PERSON.value, DeliveryMode.HOME_VISIT.value}
 
 
 class LocationService:
-    def __init__(self, location_repo: LocationRepository, service_repo: ServiceRepository, outbox_repo: OutboxRepository) -> None:
+    def __init__(
+        self, location_repo: LocationRepository, service_repo: ServiceRepository, outbox_repo: OutboxRepository
+    ) -> None:
         self._locations = location_repo
         self._services = service_repo
         self._outbox = outbox_repo
@@ -60,7 +71,9 @@ class LocationService:
 
         if location_type == LocationType.VIRTUAL.value:
             if is_primary:
-                raise ProviderError.for_code("PROVIDER_LOCATION_INVALID", "A virtual location cannot be set as primary.")
+                raise ProviderError.for_code(
+                    "PROVIDER_LOCATION_INVALID", "A virtual location cannot be set as primary."
+                )
             address_line_1 = address_line_2 = city = province = postal_code = country_code = None
             latitude = longitude = None
 
@@ -93,7 +106,9 @@ class LocationService:
         )
         return location
 
-    async def update_location(self, provider: Provider, location: ProviderLocation, *, updates: dict) -> ProviderLocation:
+    async def update_location(
+        self, provider: Provider, location: ProviderLocation, *, updates: dict
+    ) -> ProviderLocation:
         if location.institution_id is not None and (set(updates) & _ADDRESS_FIELDS or "name" in updates):
             raise ProviderError.for_code("PROVIDER_INSTITUTION_LOCATION_NOT_EDITABLE")
 

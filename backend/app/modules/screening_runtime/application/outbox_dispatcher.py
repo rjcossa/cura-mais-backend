@@ -86,7 +86,9 @@ def _optional_uuid(payload: dict, key: str) -> uuid.UUID | None:
 
 
 async def _deliver_response_submitted(session: AsyncSession, event_id: uuid.UUID, payload: dict) -> None:
-    identity = IdentityAdapter(IdentityQueryService(SqlAlchemyUserRepository(session), SqlAlchemyRoleRepository(session)))
+    identity = IdentityAdapter(
+        IdentityQueryService(SqlAlchemyUserRepository(session), SqlAlchemyRoleRepository(session))
+    )
     service = EvaluationService(
         SqlAlchemyEvaluationRepository(session),
         SqlAlchemyScoreResultRepository(session),
@@ -126,7 +128,9 @@ async def _deliver(row: EventOutbox, session: AsyncSession) -> None:
 def _get_dispatcher() -> OutboxDispatcher:
     global _dispatcher
     if _dispatcher is None:
-        _dispatcher = OutboxDispatcher(name="screening_runtime", session_factory=get_session_factory(), model=EventOutbox, deliver=_deliver)
+        _dispatcher = OutboxDispatcher(
+            name="screening_runtime", session_factory=get_session_factory(), model=EventOutbox, deliver=_deliver
+        )
     return _dispatcher
 
 

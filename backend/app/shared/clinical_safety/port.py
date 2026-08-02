@@ -68,14 +68,20 @@ class MockClinicalSafetyAdapter:
         self._interactions: list[_InteractionRule] = []
 
     def register_interaction(
-        self, ingredient_code_a: str, ingredient_code_b: str, *, severity: str = "OVERRIDE_REQUIRED", message: str | None = None
+        self,
+        ingredient_code_a: str,
+        ingredient_code_b: str,
+        *,
+        severity: str = "OVERRIDE_REQUIRED",
+        message: str | None = None,
     ) -> None:
         self._interactions.append(
             _InteractionRule(
                 ingredient_code_a=ingredient_code_a,
                 ingredient_code_b=ingredient_code_b,
                 severity=severity,
-                message=message or f"A configured interaction exists between {ingredient_code_a} and {ingredient_code_b}.",
+                message=message
+                or f"A configured interaction exists between {ingredient_code_a} and {ingredient_code_b}.",
             )
         )
 

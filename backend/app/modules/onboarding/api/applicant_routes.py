@@ -194,9 +194,7 @@ async def submit_application(
     if application is None:
         raise OnboardingError.for_code("ONBOARDING_APPLICATION_NOT_FOUND")
 
-    await service.submit_application(
-        application, submission_version=body.submission_version, submitted_by=auth.user.id
-    )
+    await service.submit_application(application, submission_version=body.submission_version, submitted_by=auth.user.id)
     out = SubmitApplicationResponse(
         application_id=application.id,
         application_number=application.application_number,
@@ -262,9 +260,7 @@ async def list_information_requests(
     return success(results)
 
 
-@router.post(
-    "/application/information-requests/{request_id}/respond", summary="Respond to an information request"
-)
+@router.post("/application/information-requests/{request_id}/respond", summary="Respond to an information request")
 async def respond_information_request(
     request_id: uuid.UUID,
     body: RespondToInformationRequestRequest,

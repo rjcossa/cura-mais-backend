@@ -129,7 +129,9 @@ class ScreeningTemplateVersion(Base):
     __tablename__ = "screening_template_versions"
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    template_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_templates.id"), nullable=False)
+    template_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_templates.id"), nullable=False
+    )
 
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="DRAFT")
@@ -209,7 +211,9 @@ class ScreeningQuestion(Base):
     version_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("screening_template_versions.id"), nullable=False
     )
-    section_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_sections.id"), nullable=False)
+    section_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_sections.id"), nullable=False
+    )
 
     code: Mapped[str] = mapped_column(String(120), nullable=False)
     question_type: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -243,7 +247,9 @@ class ScreeningQuestionOption(Base):
     __tablename__ = "screening_question_options"
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    question_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_questions.id"), nullable=False)
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_questions.id"), nullable=False
+    )
 
     value_code: Mapped[str] = mapped_column(String(120), nullable=False)
     label: Mapped[dict] = mapped_column(JSONB, nullable=False)
@@ -375,7 +381,9 @@ class ScreeningRuleCondition(Base):
     __tablename__ = "screening_rule_conditions"
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    rule_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_evaluation_rules.id"), nullable=False)
+    rule_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_evaluation_rules.id"), nullable=False
+    )
 
     condition_expression: Mapped[dict] = mapped_column(JSONB, nullable=False)
 
@@ -388,7 +396,9 @@ class ScreeningRuleAction(Base):
     __tablename__ = "screening_rule_actions"
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    rule_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("screening_evaluation_rules.id"), nullable=False)
+    rule_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("screening_evaluation_rules.id"), nullable=False
+    )
 
     action_type: Mapped[str] = mapped_column(String(60), nullable=False)
     configuration: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
@@ -493,5 +503,7 @@ class EventOutbox(Base):
             "status IN ('PENDING','PROCESSING','PROCESSED','FAILED')",
             name="screening_definitions_event_outbox_status_check",
         ),
-        Index("ix_screening_definitions_event_outbox_pending", "created_at", postgresql_where=text("status = 'PENDING'")),
+        Index(
+            "ix_screening_definitions_event_outbox_pending", "created_at", postgresql_where=text("status = 'PENDING'")
+        ),
     )

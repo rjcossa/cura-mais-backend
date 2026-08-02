@@ -22,7 +22,11 @@ from app.modules.screening_definitions.application.template_service import Templ
 from app.modules.screening_definitions.application.version_service import VersionService
 from app.modules.screening_definitions.application.visibility_rule_service import VisibilityRuleService
 
-router = APIRouter(prefix="/screening-definitions", tags=["Screening Definitions — Visibility Rules"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screening-definitions",
+    tags=["Screening Definitions — Visibility Rules"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 @router.post("/versions/{version_id}/visibility-rules", summary="Add a visibility rule to a version")

@@ -37,6 +37,7 @@
 
 ### Log in as the customer
 # @name customerLogin
+# Test Case: TC-ORD-CU-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -54,11 +55,17 @@ Content-Type: application/json
 ### ---------------------------------------------------------------------
 
 ### Create a checkout session
-### `checkoutMode` must be BEST_EFFORT and `fulfilmentMode` COLLECTION —
-### ALL_OR_NOTHING and DELIVERY are both rejected in this build.
+### `fulfilmentMode` must be COLLECTION — DELIVERY is rejected in this
+### build. `checkoutMode` accepts both values: BEST_EFFORT places what it
+### can and records the rest as REJECTED seller orders, while
+### ALL_OR_NOTHING places the whole basket or nothing, failing with 409
+### ORDER_CHECKOUT_ALL_OR_NOTHING_UNAVAILABLE (and releasing every
+### reservation it had taken) if any line or any branch can't be placed.
+### The checkout survives that failure, so it can be adjusted and retried.
 ### Send the same body twice with the same Idempotency-Key to get the same
 ### checkout back; change the body and it's a 409 IDEMPOTENCY_KEY_REUSED.
 # @name createCheckout
+# Test Case: TC-ORD-CU-002
 POST {{apiPrefix}}/order-checkouts
 Authorization: Bearer {{customerToken}}
 Content-Type: application/json
@@ -83,6 +90,7 @@ Idempotency-Key: 8f2b1c44-0000-4000-8000-000000000001
 @checkoutVersion = {{createCheckout.response.body.$.data.version}}
 
 ### Get the checkout
+# Test Case: TC-ORD-CU-003
 GET {{apiPrefix}}/order-checkouts/{{checkoutId}}
 Authorization: Bearer {{customerToken}}
 
@@ -93,6 +101,7 @@ Authorization: Bearer {{customerToken}}
 ### group. A group whose offer went unsellable, or that can't reserve, is
 ### created REJECTED rather than aborting the whole request.
 # @name submitCheckout
+# Test Case: TC-ORD-CU-004
 POST {{apiPrefix}}/order-checkouts/{{checkoutId}}/submit
 Authorization: Bearer {{customerToken}}
 If-Match: "{{checkoutVersion}}"
@@ -107,12 +116,14 @@ If-Match: "{{checkoutVersion}}"
 ### ---------------------------------------------------------------------
 
 ### List my orders
+# Test Case: TC-ORD-CU-005
 GET {{apiPrefix}}/orders/me?page=0&size=20
 Authorization: Bearer {{customerToken}}
 
 ###
 
 ### Get one order (totals + every seller order and its items)
+# Test Case: TC-ORD-CU-006
 GET {{apiPrefix}}/orders/{{orderId}}
 Authorization: Bearer {{customerToken}}
 
@@ -121,6 +132,7 @@ Authorization: Bearer {{customerToken}}
 ### Get one seller order under that parent
 ### A seller order id requested under the wrong parent returns the same
 ### 404 as a nonexistent one (BOLA resistance).
+# Test Case: TC-ORD-CU-007
 GET {{apiPrefix}}/orders/{{orderId}}/seller-orders/{{sellerOrderId}}
 Authorization: Bearer {{customerToken}}
 
@@ -134,12 +146,14 @@ Authorization: Bearer {{customerToken}}
 ### Placement opens one PAYMENT_REQUIRED action per successfully-reserved
 ### seller order, addressed to CUSTOMER, with `requiredBy` set to the
 ### payment deadline. Paying resolves it; cancelling or expiry cancels it.
+# Test Case: TC-ORD-CU-008
 GET {{apiPrefix}}/orders/{{orderId}}/required-actions
 Authorization: Bearer {{customerToken}}
 
 ###
 
 ### Only the still-open ones
+# Test Case: TC-ORD-CU-009
 GET {{apiPrefix}}/orders/{{orderId}}/required-actions?unresolvedOnly=true
 Authorization: Bearer {{customerToken}}
 
@@ -154,6 +168,7 @@ Authorization: Bearer {{customerToken}}
 ### RESERVED. The token is passed straight to the Payments mock and is not
 ### stored. Completing the payment needs the back-office
 ### simulate-payment endpoint — see orders-back-office.http.
+# Test Case: TC-ORD-CU-010
 POST {{apiPrefix}}/orders/{{orderId}}/payments
 Authorization: Bearer {{customerToken}}
 Content-Type: application/json
@@ -177,6 +192,7 @@ Content-Type: application/json
 ### Unpaid -> the reservation is released. Paid -> the sold units are
 ### returned to stock and the capture is refunded.
 # @name cancelSellerOrder
+# Test Case: TC-ORD-CU-011
 POST {{apiPrefix}}/orders/{{orderId}}/seller-orders/{{sellerOrderId}}/cancel
 Authorization: Bearer {{customerToken}}
 Content-Type: application/json
@@ -194,6 +210,7 @@ Content-Type: application/json
 ### Cancels every *eligible* seller order and reports per-seller outcomes;
 ### ineligible siblings are skipped, not fatal. 409
 ### ORDER_CANCELLATION_NOTHING_ELIGIBLE if nothing can be cancelled.
+# Test Case: TC-ORD-CU-012
 POST {{apiPrefix}}/orders/{{orderId}}/cancel
 Authorization: Bearer {{customerToken}}
 Content-Type: application/json
@@ -208,6 +225,7 @@ Content-Type: application/json
 ### Get cancellation status
 ### `compensationPlan` is the record of what was actually unwound —
 ### reservation release, stock return, refund reference.
+# Test Case: TC-ORD-CU-013
 GET {{apiPrefix}}/orders/{{orderId}}/cancellations/{{cancellationId}}
 Authorization: Bearer {{customerToken}}
 
@@ -236,6 +254,7 @@ Authorization: Bearer {{customerToken}}
 ### The item comes back status ACTION_REQUIRED and contributes 0 to the
 ### subtotal; submitting now is ORDER_CHECKOUT_EMPTY.
 # @name createRxCheckout
+# Test Case: TC-ORD-CU-014
 POST {{apiPrefix}}/order-checkouts
 Authorization: Bearer {{customerToken}}
 Content-Type: application/json
@@ -265,6 +284,7 @@ Content-Type: application/json
 ### ORDER_PRESCRIPTION_ITEM_NOT_FOUND), and remaining quantity (422
 ### ORDER_PRESCRIPTION_QUANTITY_EXCEEDED).
 ### On success the item flips to VALID and the checkout to READY.
+# Test Case: TC-ORD-CU-015
 POST {{apiPrefix}}/order-checkouts/{{rxCheckoutId}}/items/{{rxCheckoutItemId}}/prescription
 Authorization: Bearer {{customerToken}}
 Content-Type: application/json
@@ -280,6 +300,7 @@ Content-Type: application/json
 ### required action is SELLER_RESPONSE_REQUIRED, audience PHARMACIST — see
 ### orders-seller.http's `accept`.
 # @name submitRxCheckout
+# Test Case: TC-ORD-CU-016
 POST {{apiPrefix}}/order-checkouts/{{rxCheckoutId}}/submit
 Authorization: Bearer {{customerToken}}
 
@@ -291,5 +312,6 @@ Authorization: Bearer {{customerToken}}
 ### One row per prescribed line: PENDING_REVIEW while the pharmacist
 ### decides, APPROVED after accept, CLAIMED at picking, DISPENSED after
 ### collection, RELEASED if it's cancelled in between.
+# Test Case: TC-ORD-CU-017
 GET {{apiPrefix}}/orders/{{rxOrderId}}/prescription-allocations
 Authorization: Bearer {{customerToken}}

@@ -12,9 +12,7 @@ EMAIL = "ana.test@example.com"
 
 async def _register_and_login(client):
     await client.post("/api/v1/auth/register/patient", json=patient_payload())
-    r = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     return r.json()["data"]
 
 
@@ -29,8 +27,20 @@ async def test_access_token_contains_required_claims(client):
     claims = _decode_claims(tokens["accessToken"])
 
     for key in [
-        "sub", "sid", "roles", "permissions", "email_verified", "mobile_verified",
-        "mfa_verified", "token_version", "iat", "nbf", "exp", "iss", "aud", "jti",
+        "sub",
+        "sid",
+        "roles",
+        "permissions",
+        "email_verified",
+        "mobile_verified",
+        "mfa_verified",
+        "token_version",
+        "iat",
+        "nbf",
+        "exp",
+        "iss",
+        "aud",
+        "jti",
     ]:
         assert key in claims, f"missing claim {key}"
 
@@ -49,9 +59,7 @@ async def test_access_token_excludes_prohibited_data(client):
 
 async def test_refresh_token_rotation_issues_new_pair(client):
     tokens = await _register_and_login(client)
-    r = await client.post(
-        "/api/v1/auth/refresh", json={"refreshToken": tokens["refreshToken"], "device": {}}
-    )
+    r = await client.post("/api/v1/auth/refresh", json={"refreshToken": tokens["refreshToken"], "device": {}})
     assert r.status_code == 200
     new_tokens = r.json()["data"]
     assert new_tokens["accessToken"] != tokens["accessToken"]
@@ -78,9 +86,7 @@ async def test_refresh_token_reuse_is_detected_and_revokes_family(client):
 
 
 async def test_unknown_refresh_token_rejected(client):
-    r = await client.post(
-        "/api/v1/auth/refresh", json={"refreshToken": "not-a-real-token-at-all", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/refresh", json={"refreshToken": "not-a-real-token-at-all", "device": {}})
     assert r.status_code == 401
     assert r.json()["error"]["code"] == "REFRESH_TOKEN_INVALID"
 

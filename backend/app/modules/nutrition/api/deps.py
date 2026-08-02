@@ -24,6 +24,7 @@ from app.modules.nutrition.application.calculation_service import NutritionCalcu
 from app.modules.nutrition.application.engagement_service import NutritionEngagementService
 from app.modules.nutrition.application.goal_service import NutritionGoalService
 from app.modules.nutrition.application.measurement_service import NutritionMeasurementService
+from app.modules.nutrition.application.plan_service import NutritionPlanService
 from app.modules.nutrition.application.recipe_service import NutritionRecipeService
 from app.modules.nutrition.infrastructure.identity_adapter import IdentityAdapter
 from app.modules.nutrition.infrastructure.providers_adapter import ProvidersAdapter
@@ -36,6 +37,11 @@ from app.modules.nutrition.infrastructure.repositories import (
     SqlAlchemyNutritionEngagementRepository,
     SqlAlchemyNutritionGoalRepository,
     SqlAlchemyNutritionMeasurementRepository,
+    SqlAlchemyNutritionPlanRepository,
+    SqlAlchemyNutritionPlanStructureRepository,
+    SqlAlchemyNutritionPlanTargetRepository,
+    SqlAlchemyNutritionPlanValidationRepository,
+    SqlAlchemyNutritionPlanVersionRepository,
     SqlAlchemyNutritionRecipeIngredientRepository,
     SqlAlchemyNutritionRecipeRepository,
     SqlAlchemyNutritionRecipeVersionRepository,
@@ -43,13 +49,13 @@ from app.modules.nutrition.infrastructure.repositories import (
     SqlAlchemyOutboxRepository,
 )
 from app.modules.nutrition.infrastructure.screening_adapter import ScreeningAdapter
-from app.shared.food_catalogue.port import get_food_catalogue_adapter
 from app.modules.providers.application.provider_ports import ProviderQueryService
 from app.modules.providers.infrastructure.repositories import (
     SqlAlchemyLocationRepository,
     SqlAlchemyProviderRepository,
     SqlAlchemyServiceRepository,
 )
+from app.shared.food_catalogue.port import get_food_catalogue_adapter
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 
@@ -99,7 +105,13 @@ def _screening_adapter(db: AsyncSession) -> ScreeningAdapter:
 def get_engagement_service(db: DbSession) -> NutritionEngagementService:
     r = _repos(db)
     return NutritionEngagementService(
-        r["engagements"], r["members"], r["history"], r["audit"], r["outbox"], _providers_adapter(db), _identity_adapter(db)
+        r["engagements"],
+        r["members"],
+        r["history"],
+        r["audit"],
+        r["outbox"],
+        _providers_adapter(db),
+        _identity_adapter(db),
     )
 
 
@@ -145,7 +157,29 @@ def get_recipe_service(db: DbSession) -> NutritionRecipeService:
     )
 
 
+def get_plan_service(db: DbSession) -> NutritionPlanService:
+    r = _repos(db)
+    return NutritionPlanService(
+        SqlAlchemyNutritionPlanRepository(db),
+        SqlAlchemyNutritionPlanVersionRepository(db),
+        SqlAlchemyNutritionPlanStructureRepository(db),
+        SqlAlchemyNutritionPlanTargetRepository(db),
+        SqlAlchemyNutritionPlanValidationRepository(db),
+        r["engagements"],
+        r["members"],
+        SqlAlchemyNutritionRecipeVersionRepository(db),
+        r["calculations"],
+        r["assessments"],
+        r["facts"],
+        r["history"],
+        r["audit"],
+        r["outbox"],
+        get_food_catalogue_adapter(),
+    )
+
+
 RecipeServiceDep = Annotated[NutritionRecipeService, Depends(get_recipe_service)]
+PlanServiceDep = Annotated[NutritionPlanService, Depends(get_plan_service)]
 
 
 def require_permission(auth: CurrentAuth, code: str) -> None:
@@ -166,6 +200,7 @@ CurrentProviderId = Annotated[uuid.UUID, Depends(require_provider_id)]
 __all__ = [
     "CurrentProviderId",
     "DbSession",
+    "PlanServiceDep",
     "RecipeServiceDep",
     "flush_and_refresh",
     "get_assessment_service",
@@ -173,6 +208,7 @@ __all__ = [
     "get_engagement_service",
     "get_goal_service",
     "get_measurement_service",
+    "get_plan_service",
     "get_recipe_service",
     "require_permission",
     "require_provider_id",

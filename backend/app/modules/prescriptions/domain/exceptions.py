@@ -13,7 +13,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "PRESCRIPTION_ACCESS_DENIED": (403, "You do not have access to this prescription."),
     "PRESCRIPTION_STATE_INVALID": (409, "This action is not allowed in the prescription's current state."),
     "PRESCRIPTION_VERSION_CONFLICT": (409, "The prescription was modified elsewhere. Please refresh and try again."),
-    "PRESCRIPTION_IDEMPOTENCY_KEY_REUSED": (409, "This idempotency key was already used with a different request body."),
+    "PRESCRIPTION_IDEMPOTENCY_KEY_REUSED": (
+        409,
+        "This idempotency key was already used with a different request body.",
+    ),
     "PRESCRIPTION_DEPENDENCY_UNAVAILABLE": (503, "A required dependency is currently unavailable."),
     # 22.2 Draft and item
     "PRESCRIPTION_DRAFT_ALREADY_EXISTS": (409, "A draft already exists for this idempotency key."),
@@ -40,7 +43,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "PRESCRIPTION_PRESCRIBER_NOT_FOUND": (404, "No provider profile exists for this account."),
     "PRESCRIPTION_PRESCRIBER_NOT_ACTIVE": (403, "The prescriber's provider profile is not active."),
     "PRESCRIPTION_PRESCRIBER_NOT_AUTHORISED": (403, "The prescriber is not authorised to prescribe."),
-    "PRESCRIPTION_PRESCRIBER_SCOPE_RESTRICTED": (403, "This provider type may not prescribe the selected medication class."),
+    "PRESCRIPTION_PRESCRIBER_SCOPE_RESTRICTED": (
+        403,
+        "This provider type may not prescribe the selected medication class.",
+    ),
     "PRESCRIPTION_MFA_REQUIRED": (401, "Multi-factor authentication is required for this action."),
     # 22.4 Catalogue and safety
     "PRESCRIPTION_MEDICATION_NOT_FOUND": (404, "The medication could not be found in the catalogue."),
@@ -48,7 +54,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "PRESCRIPTION_MEDICATION_RECALLED": (422, "The medication has been recalled."),
     "PRESCRIPTION_MEDICATION_NOT_PRESCRIBABLE": (422, "The medication is not prescribable."),
     "PRESCRIPTION_MEDICATION_ROUTE_INVALID": (422, "The route is not valid for this medication."),
-    "PRESCRIPTION_CLINICAL_CONTEXT_INCOMPLETE": (422, "The patient's clinical safety context could not be fully retrieved."),
+    "PRESCRIPTION_CLINICAL_CONTEXT_INCOMPLETE": (
+        422,
+        "The patient's clinical safety context could not be fully retrieved.",
+    ),
     "PRESCRIPTION_VALIDATION_FAILED": (422, "The prescription cannot be issued until blocking findings are resolved."),
     "PRESCRIPTION_VALIDATION_STALE": (409, "The validation result is stale and must be re-run."),
     "PRESCRIPTION_SAFETY_FINDING_NOT_FOUND": (404, "The safety finding was not found."),
@@ -56,7 +65,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "PRESCRIPTION_SAFETY_OVERRIDE_NOT_ALLOWED": (422, "This finding may not be overridden."),
     "PRESCRIPTION_SAFETY_OVERRIDE_AUTHORITY_REQUIRED": (403, "You do not have authority to override this finding."),
     "PRESCRIPTION_HARD_STOP_FINDING": (422, "A hard-stop safety finding blocks this prescription."),
-    "PRESCRIPTION_CONTROLLED_MEDICATION_NOT_SUPPORTED": (422, "Controlled medicines are not supported in this jurisdiction yet."),
+    "PRESCRIPTION_CONTROLLED_MEDICATION_NOT_SUPPORTED": (
+        422,
+        "Controlled medicines are not supported in this jurisdiction yet.",
+    ),
     # 22.5 Issue and signature
     "PRESCRIPTION_ALREADY_ISSUED": (409, "This prescription has already been issued."),
     "PRESCRIPTION_ISSUE_IN_PROGRESS": (409, "An issue attempt is already in progress for this prescription."),
@@ -103,7 +115,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "PRESCRIPTION_DISPENSATION_ALREADY_RECORDED": (409, "This dispensation has already been recorded."),
     "PRESCRIPTION_DISPENSATION_INVALID": (422, "The dispensation is not valid."),
     "PRESCRIPTION_DISPENSATION_REVERSAL_NOT_ALLOWED": (403, "This dispensation reversal is not allowed."),
-    "PRESCRIPTION_DISPENSATION_REVERSAL_EXCEEDS_ORIGINAL": (409, "The reversal quantity exceeds what was originally dispensed."),
+    "PRESCRIPTION_DISPENSATION_REVERSAL_EXCEEDS_ORIGINAL": (
+        409,
+        "The reversal quantity exceeds what was originally dispensed.",
+    ),
 }
 
 

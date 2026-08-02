@@ -59,7 +59,9 @@ class PublicationService:
         if not await self._identity.is_user_active(provider.user_id):
             raise ProviderError.for_code("PROVIDER_NOT_ACTIVE", "The provider's Identity account is not active.")
         if not await self._identity.has_role(provider.user_id, provider.provider_type):
-            raise ProviderError.for_code("PROVIDER_NOT_VERIFIED", "The provider does not hold the approved provider role.")
+            raise ProviderError.for_code(
+                "PROVIDER_NOT_VERIFIED", "The provider does not hold the approved provider role."
+            )
         if provider.verification_status not in _ELIGIBLE_VERIFICATION_STATUSES:
             raise ProviderError.for_code("PROVIDER_NOT_VERIFIED")
         if provider.profile_status != "ACTIVE":
@@ -124,7 +126,9 @@ class PublicationService:
         await self._write_history(provider, "PUBLISHED", "UNPUBLISHED")
         await self._record_publication_history(provider, "UNPUBLISHED", performed_by=performed_by)
 
-        await self._outbox.enqueue(ProviderEvent.UNPUBLISHED, {"providerId": str(provider.id)}, aggregate_id=provider.id)
+        await self._outbox.enqueue(
+            ProviderEvent.UNPUBLISHED, {"providerId": str(provider.id)}, aggregate_id=provider.id
+        )
         return provider
 
     async def _write_history(self, provider: Provider, previous: str, new: str) -> None:
@@ -134,7 +138,9 @@ class PublicationService:
             )
         )
 
-    async def _record_publication_history(self, provider: Provider, action: str, *, performed_by: uuid.UUID | None) -> None:
+    async def _record_publication_history(
+        self, provider: Provider, action: str, *, performed_by: uuid.UUID | None
+    ) -> None:
         await self._providers.add_publication_history(
             ProviderPublicationHistory(provider_id=provider.id, action=action, performed_by=performed_by)
         )

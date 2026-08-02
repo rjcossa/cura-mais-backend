@@ -26,10 +26,12 @@ import datetime
 import uuid
 from dataclasses import dataclass, field
 
+from app.modules.prescriptions.application.fulfilment_status import derive_fulfilment_status
 from app.modules.prescriptions.domain.events import PrescriptionEvent
 from app.modules.prescriptions.domain.exceptions import PrescriptionError
 from app.modules.prescriptions.domain.models import PrescriptionStatusHistory
 from app.modules.prescriptions.domain.repositories import (
+    ItemBalanceRepository,
     OutboxRepository,
     PrescriptionItemRepository,
     PrescriptionRepository,
@@ -52,12 +54,14 @@ class RecallService:
         self,
         prescription_repo: PrescriptionRepository,
         item_repo: PrescriptionItemRepository,
+        balance_repo: ItemBalanceRepository,
         status_history_repo: StatusHistoryRepository,
         outbox_repo: OutboxRepository,
         catalogue: MockMedicationCatalogueAdapter,
     ) -> None:
         self._prescriptions = prescription_repo
         self._items = item_repo
+        self._balances = balance_repo
         self._status_history = status_history_repo
         self._outbox = outbox_repo
         self._catalogue = catalogue
@@ -139,18 +143,23 @@ class RecallService:
                 result.skipped_prescription_ids.append(prescription_id)
                 continue
 
-            # Same simplification `BackOfficeService.unblock_dispensing` already
-            # makes: restores to NOT_DISPENSED unconditionally rather than
-            # recomputing PARTIALLY_DISPENSED/FULLY_DISPENSED from balances.
-            # Pre-existing gap, not introduced here — see handoff.
-            prescription.fulfilment_status = "NOT_DISPENSED"
+            # Restores what the balances say the prescription is, the same
+            # way `BackOfficeService.unblock_dispensing` does — a recall
+            # applied to a prescription that had already been partially
+            # dispensed comes back as PARTIALLY_DISPENSED. A recall blocks
+            # *further* dispensing (spec 9.3); it does not undo what was
+            # already dispensed, so lifting it must not claim otherwise.
+            items = [i for i in await self._items.list_for_prescription(prescription_id) if i.item_status == "ACTIVE"]
+            balances = [await self._balances.get_for_item(item.id) for item in items]
+            restored_status = derive_fulfilment_status(balances)
+            prescription.fulfilment_status = restored_status
             prescription.updated_at = now
             await self._status_history.add(
                 PrescriptionStatusHistory(
                     prescription_id=prescription_id,
                     status_dimension="FULFILMENT_STATUS",
                     previous_status="DISPENSING_BLOCKED",
-                    new_status="NOT_DISPENSED",
+                    new_status=restored_status,
                     actor_user_id=actor_user_id,
                     actor_type="BACK_OFFICE",
                     reason_code="MEDICATION_RECALL_LIFTED",

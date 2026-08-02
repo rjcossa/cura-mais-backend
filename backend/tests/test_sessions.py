@@ -38,13 +38,17 @@ async def test_revoke_own_session(client):
     token_a = await _login(client, "iPhone")
     await _login(client, "Chrome")
 
-    sessions = (await client.get("/api/v1/auth/sessions", headers={"Authorization": f"Bearer {token_a}"})).json()["data"]
+    sessions = (await client.get("/api/v1/auth/sessions", headers={"Authorization": f"Bearer {token_a}"})).json()[
+        "data"
+    ]
     other = next(s for s in sessions if not s["current"])
 
     r = await client.delete(f"/api/v1/auth/sessions/{other['id']}", headers={"Authorization": f"Bearer {token_a}"})
     assert r.status_code == 200
 
-    sessions_after = (await client.get("/api/v1/auth/sessions", headers={"Authorization": f"Bearer {token_a}"})).json()["data"]
+    sessions_after = (await client.get("/api/v1/auth/sessions", headers={"Authorization": f"Bearer {token_a}"})).json()[
+        "data"
+    ]
     assert len(sessions_after) == 1
 
 
@@ -60,7 +64,9 @@ async def test_cannot_revoke_another_users_session(client):
     )
     other_token = other_login.json()["data"]["accessToken"]
 
-    sessions = (await client.get("/api/v1/auth/sessions", headers={"Authorization": f"Bearer {token_a}"})).json()["data"]
+    sessions = (await client.get("/api/v1/auth/sessions", headers={"Authorization": f"Bearer {token_a}"})).json()[
+        "data"
+    ]
     my_session_id = sessions[0]["id"]
 
     r = await client.delete(
@@ -83,15 +89,11 @@ async def test_logout_all_revokes_everything(client):
 
 async def test_logout_revokes_current_session_refresh_token(client):
     await _register(client)
-    r = await client.post(
-        "/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}}
-    )
+    r = await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "SecurePassword@123", "device": {}})
     data = r.json()["data"]
 
     r2 = await client.post("/api/v1/auth/logout", headers={"Authorization": f"Bearer {data['accessToken']}"})
     assert r2.status_code == 200
 
-    r3 = await client.post(
-        "/api/v1/auth/refresh", json={"refreshToken": data["refreshToken"], "device": {}}
-    )
+    r3 = await client.post("/api/v1/auth/refresh", json={"refreshToken": data["refreshToken"], "device": {}})
     assert r3.status_code == 401

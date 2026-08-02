@@ -1,0 +1,427 @@
+### Pharmacies — Self-service (pharmacy staff)
+### Operational profile, branches, staff, listings, prices, inventory, and
+### the catalogue-import state machine (spec sections 11-13).
+###
+### Setup — read this before sending anything:
+###
+### There is no self-service "create pharmacy" endpoint, by design: a
+### pharmacy row is created by *Onboarding* when an application is approved
+### (see `onboarding-back-office.http`, and
+### `app/modules/pharmacies/infrastructure/onboarding_adapter.py`), and the
+### very first PHARMACY_OWNER staff assignment cannot come from an endpoint
+### that itself requires an existing assignment. So one of:
+###
+###   a) Run the pharmacy onboarding flow to approval in
+###      `onboarding-applicant.http` + `onboarding-back-office.http`. This
+###      creates the pharmacy *and* the owner's staff assignment for real.
+###   b) Or bootstrap directly, the way the test suite does — see
+###      `tests/test_pharmacies_module.py::_bootstrap_pharmacy`.
+###
+### Every request below resolves the caller's pharmacy from their ACTIVE
+### `PharmacyStaffAssignment` row; there is no pharmacyId in any path.
+###
+### Bootstrap the staff account:
+###   python -m scripts.create_user --email pharmacy.staff.test@example.com --role PHARMACY_ADMIN
+###
+### Medication catalogue ids come from the mock in
+### `app/shared/medication_catalogue/port.py` (no real catalogue module
+### exists yet): Amoxicillin ...0001 is PRESCRIPTION_ONLY, Paracetamol
+### ...0002 and Ibuprofen ...0003 are OVER_THE_COUNTER. An OTC listing needs
+### no moderation approval before activation; a prescription-only one does
+### (see `pharmacies-back-office.http`).
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@staffEmail = pharmacy.staff.test@example.com
+@staffPassword = SuperSecret123!
+
+@paracetamolId = 00000000-0000-0000-0000-000000000002
+@newStaffUserId = REPLACE_WITH_A_USER_ID
+
+### Log in as pharmacy staff
+# @name staffLogin
+# Test Case: TC-PHAR-SS-001
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{staffEmail}}",
+  "password": "{{staffPassword}}"
+}
+
+###
+
+@staffToken = {{staffLogin.response.body.$.data.accessToken}}
+
+### ---------------------------------------------------------------------
+### Profile (spec 11.1-11.2)
+### ---------------------------------------------------------------------
+
+### Get the caller's pharmacy
+# @name myPharmacy
+# Test Case: TC-PHAR-SS-002
+GET {{apiPrefix}}/pharmacies/me
+Authorization: Bearer {{staffToken}}
+
+###
+
+@pharmacyId = {{myPharmacy.response.body.$.data.id}}
+
+### Update the operational profile
+### Regulatory identity (legal name, licence, registration number) is NOT
+### editable here — that is Onboarding's record, and changing it is a
+### back-office correction, not self-service.
+# Test Case: TC-PHAR-SS-003
+PATCH {{apiPrefix}}/pharmacies/me
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "tradingName": "Example Pharmacy",
+  "supportEmail": "support@example-pharmacy.co.mz",
+  "supportPhone": "+258840000000"
+}
+
+### ---------------------------------------------------------------------
+### Branches (spec 11.3-11.6)
+### ---------------------------------------------------------------------
+
+### Create a branch
+### The first branch of a pharmacy becomes `isPrimary` automatically.
+### `branchCode` is unique per pharmacy and is the idempotency key: sending
+### this twice returns the same branch rather than creating a second.
+# @name createBranch
+# Test Case: TC-PHAR-SS-004
+POST {{apiPrefix}}/pharmacies/me/branches
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "branchCode": "MAPUTO-001",
+  "name": "Example Pharmacy Maputo",
+  "countryCode": "MZ",
+  "timezone": "Africa/Maputo",
+  "addressLine1": "Avenida Example 123",
+  "city": "Maputo",
+  "collectionEnabled": true,
+  "deliveryEnabled": false
+}
+
+###
+
+@branchId = {{createBranch.response.body.$.data.id}}
+
+### List branches
+# Test Case: TC-PHAR-SS-005
+GET {{apiPrefix}}/pharmacies/me/branches?page=0&size=20
+Authorization: Bearer {{staffToken}}
+
+###
+
+### Update a branch
+# Test Case: TC-PHAR-SS-006
+PATCH {{apiPrefix}}/pharmacies/me/branches/{{branchId}}
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "name": "Example Pharmacy Maputo Centro",
+  "deliveryEnabled": false
+}
+
+###
+
+### Activate the branch
+### A branch must be ACTIVE before any of its listings can go on sale.
+# Test Case: TC-PHAR-SS-007
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/activate
+Authorization: Bearer {{staffToken}}
+
+###
+
+### Set operating hours (full-week replace, not a patch)
+# Test Case: TC-PHAR-SS-008
+PUT {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/operating-hours
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "entries": [
+    { "dayOfWeek": "MONDAY", "opensAt": "08:00:00", "closesAt": "18:00:00" },
+    { "dayOfWeek": "TUESDAY", "opensAt": "08:00:00", "closesAt": "18:00:00" },
+    { "dayOfWeek": "WEDNESDAY", "opensAt": "08:00:00", "closesAt": "18:00:00" },
+    { "dayOfWeek": "THURSDAY", "opensAt": "08:00:00", "closesAt": "18:00:00" },
+    { "dayOfWeek": "FRIDAY", "opensAt": "08:00:00", "closesAt": "18:00:00" },
+    { "dayOfWeek": "SATURDAY", "opensAt": "09:00:00", "closesAt": "13:00:00" }
+  ]
+}
+
+###
+
+### Temporarily close the branch
+### Distinct from back-office suspension: this is the pharmacy's own
+### decision (stocktake, public holiday), and the pharmacy can reverse it.
+# Test Case: TC-PHAR-SS-009
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/temporarily-close
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "STOCKTAKE",
+  "reopensAt": "2026-12-31T08:00:00Z"
+}
+
+### ---------------------------------------------------------------------
+### Staff (spec 11.7-11.9)
+### ---------------------------------------------------------------------
+
+### List staff assignments
+# Test Case: TC-PHAR-SS-010
+GET {{apiPrefix}}/pharmacies/me/staff
+Authorization: Bearer {{staffToken}}
+
+###
+
+### Assign a staff member
+### `branchId: null` authorises every branch of the pharmacy;
+### `assignmentRole` matters — Prescriptions only accepts PHARMACIST for
+### prescription review and dispensing (see
+### `app/modules/prescriptions/infrastructure/pharmacies_adapter.py`).
+# @name assignStaff
+# Test Case: TC-PHAR-SS-011
+POST {{apiPrefix}}/pharmacies/me/staff
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "userId": "{{newStaffUserId}}",
+  "branchId": "{{branchId}}",
+  "assignmentRole": "PHARMACIST",
+  "effectiveFrom": "2026-01-01"
+}
+
+###
+
+@assignmentId = {{assignStaff.response.body.$.data.id}}
+
+### Revoke a staff assignment
+# Test Case: TC-PHAR-SS-012
+DELETE {{apiPrefix}}/pharmacies/me/staff/{{assignmentId}}
+Authorization: Bearer {{staffToken}}
+
+### ---------------------------------------------------------------------
+### Listings and prices (spec 12.3-12.8)
+### ---------------------------------------------------------------------
+
+### Create a listing
+### `prescriptionClassification` is NOT accepted from the client — it is
+### resolved from the catalogue item, so a pharmacy cannot sell a
+### prescription-only medicine by declaring it OTC.
+# @name createListing
+# Test Case: TC-PHAR-SS-013
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/listings
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "medicationCatalogueItemId": "{{paracetamolId}}",
+  "sellerSku": "EX-PHAR-000123",
+  "saleUnitCode": "PACK",
+  "unitsPerSaleUnit": 20,
+  "maximumQuantityPerOrder": 3,
+  "collectionEnabled": true,
+  "deliveryEnabled": false
+}
+
+###
+
+@listingId = {{createListing.response.body.$.data.id}}
+
+### List this branch's listings
+# Test Case: TC-PHAR-SS-014
+GET {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/listings?status=DRAFT&page=0&size=20
+Authorization: Bearer {{staffToken}}
+
+###
+
+### Update a listing
+# Test Case: TC-PHAR-SS-015
+PATCH {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/listings/{{listingId}}
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "maximumQuantityPerOrder": 5,
+  "pharmacyNotes": "Shelf B2"
+}
+
+###
+
+### Set the current price
+### Effective-dated: setting a new price closes the previous one rather than
+### overwriting it, so price history stays auditable.
+# Test Case: TC-PHAR-SS-016
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/listings/{{listingId}}/prices
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "amount": 425.00,
+  "currency": "MZN",
+  "taxIncluded": true,
+  "effectiveFrom": "2026-01-01T00:00:00Z",
+  "reasonCode": "STANDARD_PRICE_UPDATE"
+}
+
+###
+
+### Activate the listing
+### Fails with PHARMACY_LISTING_ACTIVATION_NOT_ALLOWED without a current
+### price, and with PHARMACY_LISTING_MODERATION_PENDING if the
+### classification requires approval and it hasn't been given yet.
+# Test Case: TC-PHAR-SS-017
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/listings/{{listingId}}/activate
+Authorization: Bearer {{staffToken}}
+
+###
+
+### Deactivate the listing (removes it from the marketplace)
+# Test Case: TC-PHAR-SS-018
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/listings/{{listingId}}/deactivate
+Authorization: Bearer {{staffToken}}
+
+### ---------------------------------------------------------------------
+### Inventory (spec 13.1-13.6)
+### ---------------------------------------------------------------------
+
+### Receive stock
+# Test Case: TC-PHAR-SS-019
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/inventory/receipts
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "listingId": "{{listingId}}",
+  "quantity": 100,
+  "quantityUnitCode": "PACK",
+  "batchNumber": "BATCH-2026-001",
+  "productExpiryDate": "2028-06-30",
+  "receivedDate": "2026-07-26",
+  "reasonCode": "SUPPLIER_RECEIPT"
+}
+
+###
+
+### Read the branch's inventory
+# @name inventory
+# Test Case: TC-PHAR-SS-020
+GET {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/inventory?page=0&size=20
+Authorization: Bearer {{staffToken}}
+
+###
+
+### Adjust stock
+### `expectedBalanceVersion` is optimistic locking, and a freshly created
+### balance is already at version 1 (SQLAlchemy's version counter starts at
+### 1 on INSERT). An adjustment that would drive the balance negative is
+### refused with PHARMACY_INVENTORY_NEGATIVE_BALANCE.
+# Test Case: TC-PHAR-SS-021
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/inventory/adjustments
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "listingId": "{{listingId}}",
+  "adjustmentType": "ADJUSTMENT_OUT",
+  "quantity": 2,
+  "reasonCode": "DAMAGED_STOCK",
+  "expectedBalanceVersion": 1
+}
+
+###
+
+### Inventory movement history for one listing
+# Test Case: TC-PHAR-SS-022
+GET {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/inventory/{{listingId}}/movements?page=0&size=50
+Authorization: Bearer {{staffToken}}
+
+###
+
+### Quarantine a batch
+### `batchId` comes from the inventory read above.
+# Test Case: TC-PHAR-SS-023
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/inventory/batches/REPLACE_WITH_BATCH_ID/quarantine
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "SUSPECTED_DAMAGE",
+  "comments": "Packaging compromised on delivery."
+}
+
+### ---------------------------------------------------------------------
+### Catalogue import (spec 12.9-12.11)
+### ---------------------------------------------------------------------
+### The import job is a real state machine with real status transitions,
+### but row-level file parsing is NOT implemented — no file is actually
+### read (see `application/import_service.py`'s own docstring). These
+### requests exercise the lifecycle, not a real bulk upload.
+
+### Request an upload slot
+# @name importJob
+# Test Case: TC-PHAR-SS-024
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/catalogue-imports/upload-request
+Authorization: Bearer {{staffToken}}
+Content-Type: application/json
+
+{
+  "fileName": "listings-2026-07.csv",
+  "fileSizeBytes": 20480,
+  "contentType": "text/csv"
+}
+
+###
+
+@importJobId = {{importJob.response.body.$.data.id}}
+
+### Confirm the upload finished
+# Test Case: TC-PHAR-SS-025
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/catalogue-imports/{{importJobId}}/confirm
+Authorization: Bearer {{staffToken}}
+
+###
+
+### Poll import status
+# Test Case: TC-PHAR-SS-026
+GET {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/catalogue-imports/{{importJobId}}
+Authorization: Bearer {{staffToken}}
+
+###
+
+### Commit the validated import
+# Test Case: TC-PHAR-SS-027
+POST {{apiPrefix}}/pharmacies/me/branches/{{branchId}}/catalogue-imports/{{importJobId}}/commit
+Authorization: Bearer {{staffToken}}
+
+### ---------------------------------------------------------------------
+### Public marketplace (no auth) — spec 12.12-12.14
+### ---------------------------------------------------------------------
+### Rate-limited per client (see `app/core/rate_limit.py`); a burst of
+### these returns 429.
+
+### Search medicine offers
+# Test Case: TC-PHAR-SS-028
+GET {{apiPrefix}}/public/marketplace/medicines?query=Paracetamol&countryCode=MZ&page=0&size=20
+
+###
+
+### Compare branch offers for one catalogue item
+# Test Case: TC-PHAR-SS-029
+GET {{apiPrefix}}/public/marketplace/medications/{{paracetamolId}}/offers?countryCode=MZ
+
+###
+
+### Public listing detail
+# Test Case: TC-PHAR-SS-030
+GET {{apiPrefix}}/public/marketplace/listings/{{listingId}}

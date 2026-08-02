@@ -54,14 +54,26 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "APPOINTMENT_PAYMENT_CURRENCY_MISMATCH": (409, "The payment currency does not match the booked price."),
     "APPOINTMENT_PAYMENT_DEADLINE_EXPIRED": (409, "The payment deadline for this appointment has passed."),
     "APPOINTMENT_REFUND_FAILED": (502, "The refund could not be processed."),
-    "APPOINTMENT_PAYMENT_ADJUSTMENT_REQUIRED": (409, "A payment adjustment is required before this appointment can be confirmed."),
+    "APPOINTMENT_PAYMENT_ADJUSTMENT_REQUIRED": (
+        409,
+        "A payment adjustment is required before this appointment can be confirmed.",
+    ),
     # 32.5 Rescheduling and cancellation
     "APPOINTMENT_RESCHEDULE_NOT_ALLOWED": (409, "This appointment cannot be rescheduled."),
-    "APPOINTMENT_RESCHEDULE_NOTICE_VIOLATION": (409, "This appointment can no longer be rescheduled without an approved override — the notice period has passed."),
-    "APPOINTMENT_RESCHEDULE_LIMIT_EXCEEDED": (409, "This appointment has already been rescheduled the maximum number of times."),
+    "APPOINTMENT_RESCHEDULE_NOTICE_VIOLATION": (
+        409,
+        "This appointment can no longer be rescheduled without an approved override — the notice period has passed.",
+    ),
+    "APPOINTMENT_RESCHEDULE_LIMIT_EXCEEDED": (
+        409,
+        "This appointment has already been rescheduled the maximum number of times.",
+    ),
     "APPOINTMENT_NEW_SLOT_REQUIRED": (422, "A new slot hold is required to reschedule this appointment."),
     "APPOINTMENT_CANCELLATION_NOT_ALLOWED": (409, "This appointment cannot be cancelled."),
-    "APPOINTMENT_CANCELLATION_NOTICE_VIOLATION": (409, "This appointment can no longer be cancelled free of charge — the notice period has passed."),
+    "APPOINTMENT_CANCELLATION_NOTICE_VIOLATION": (
+        409,
+        "This appointment can no longer be cancelled free of charge — the notice period has passed.",
+    ),
     "APPOINTMENT_ALREADY_CANCELLED": (409, "This appointment has already been cancelled."),
     "APPOINTMENT_ALREADY_COMPLETED": (409, "This appointment has already been completed."),
     # 32.6 Check-in

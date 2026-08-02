@@ -1,7 +1,7 @@
 """Enum value sets for the Providers module (spec sections 3, 6, 11.5, 13.5,
 15, 16.2, 17.2, 17.3, 30.11).
 
-Plain `str, Enum` classes, same style as
+Plain `StrEnum` classes, same style as
 `app.modules.identity.domain.enums`/`app.modules.onboarding.domain.enums`
 — values are transcribed directly from the spec's CHECK constraints so the
 Python-side and database-side vocabularies never drift apart.
@@ -9,10 +9,10 @@ Python-side and database-side vocabularies never drift apart.
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class ProviderType(str, Enum):
+class ProviderType(StrEnum):
     """Spec section 3. DOCTOR/NUTRITIONIST are the only types reachable
     through Identity registration today; the rest are modelled so the
     schema and domain logic don't need to change when they're onboarded.
@@ -30,7 +30,7 @@ class ProviderType(str, Enum):
     OTHER_HEALTH_PROFESSIONAL = "OTHER_HEALTH_PROFESSIONAL"
 
 
-class VerificationStatus(str, Enum):
+class VerificationStatus(StrEnum):
     """Spec section 6.1 — professional approval / regulatory standing."""
 
     NOT_VERIFIED = "NOT_VERIFIED"
@@ -43,7 +43,7 @@ class VerificationStatus(str, Enum):
     REVOKED = "REVOKED"
 
 
-class ProfileStatus(str, Enum):
+class ProfileStatus(StrEnum):
     """Spec section 6.2 — whether the profile can operate on the platform."""
 
     DRAFT = "DRAFT"
@@ -55,7 +55,7 @@ class ProfileStatus(str, Enum):
     ARCHIVED = "ARCHIVED"
 
 
-class PublicationStatus(str, Enum):
+class PublicationStatus(StrEnum):
     """Spec section 6.3 — whether the provider appears in public channels."""
 
     UNPUBLISHED = "UNPUBLISHED"
@@ -64,7 +64,7 @@ class PublicationStatus(str, Enum):
     REMOVED = "REMOVED"
 
 
-class ServiceStatus(str, Enum):
+class ServiceStatus(StrEnum):
     """Spec section 6.4."""
 
     DRAFT = "DRAFT"
@@ -74,7 +74,7 @@ class ServiceStatus(str, Enum):
     ARCHIVED = "ARCHIVED"
 
 
-class AffiliationStatus(str, Enum):
+class AffiliationStatus(StrEnum):
     """Spec section 6.5."""
 
     PENDING = "PENDING"
@@ -85,7 +85,7 @@ class AffiliationStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class RegistrationStatus(str, Enum):
+class RegistrationStatus(StrEnum):
     """Spec section 30.2 `registration_status` check."""
 
     ACTIVE = "ACTIVE"
@@ -96,7 +96,7 @@ class RegistrationStatus(str, Enum):
     SUPERSEDED = "SUPERSEDED"
 
 
-class CredentialVerificationStatus(str, Enum):
+class CredentialVerificationStatus(StrEnum):
     """Shared by professional registrations and qualifications (spec
     30.2/30.3 `verification_status` checks — identical value sets).
     """
@@ -108,7 +108,7 @@ class CredentialVerificationStatus(str, Enum):
     UNVERIFIABLE = "UNVERIFIABLE"
 
 
-class QualificationType(str, Enum):
+class QualificationType(StrEnum):
     """Spec section 11.5."""
 
     UNDERGRADUATE_DEGREE = "UNDERGRADUATE_DEGREE"
@@ -121,7 +121,7 @@ class QualificationType(str, Enum):
     OTHER = "OTHER"
 
 
-class SpecialityVerificationStatus(str, Enum):
+class SpecialityVerificationStatus(StrEnum):
     """Spec section 30.5 `provider_speciality_verification_check` — a
     narrower set than `CredentialVerificationStatus` (no UNVERIFIABLE).
     """
@@ -132,7 +132,7 @@ class SpecialityVerificationStatus(str, Enum):
     REJECTED = "REJECTED"
 
 
-class LanguageProficiency(str, Enum):
+class LanguageProficiency(StrEnum):
     """Spec section 13.5."""
 
     BASIC = "BASIC"
@@ -141,7 +141,7 @@ class LanguageProficiency(str, Enum):
     NATIVE = "NATIVE"
 
 
-class DeliveryMode(str, Enum):
+class DeliveryMode(StrEnum):
     """Spec section 15 / 30.8."""
 
     VIDEO = "VIDEO"
@@ -159,7 +159,7 @@ VIRTUAL_DELIVERY_MODES: frozenset[str] = frozenset(
 )
 
 
-class LocationType(str, Enum):
+class LocationType(StrEnum):
     """Spec section 16.2."""
 
     PRIVATE_PRACTICE = "PRIVATE_PRACTICE"
@@ -170,7 +170,7 @@ class LocationType(str, Enum):
     OTHER = "OTHER"
 
 
-class AffiliationType(str, Enum):
+class AffiliationType(StrEnum):
     """Spec section 17.2."""
 
     EMPLOYED = "EMPLOYED"
@@ -183,7 +183,7 @@ class AffiliationType(str, Enum):
     OTHER = "OTHER"
 
 
-class AffiliationSource(str, Enum):
+class AffiliationSource(StrEnum):
     """Spec section 17.3."""
 
     SELF_DECLARED = "SELF_DECLARED"
@@ -192,7 +192,7 @@ class AffiliationSource(str, Enum):
     ONBOARDING_VERIFIED = "ONBOARDING_VERIFIED"
 
 
-class MediaType(str, Enum):
+class MediaType(StrEnum):
     """Spec section 30.11 `media_type` check."""
 
     PROFILE_PHOTO = "PROFILE_PHOTO"
@@ -201,7 +201,7 @@ class MediaType(str, Enum):
     OTHER = "OTHER"
 
 
-class MediaProcessingStatus(str, Enum):
+class MediaProcessingStatus(StrEnum):
     """Spec section 30.11 `processing_status` check — same vocabulary as
     `app.shared.documents.port.DocumentStatus`, kept as its own enum since
     this table's constraint additionally allows `DELETED`.
@@ -215,7 +215,7 @@ class MediaProcessingStatus(str, Enum):
     DELETED = "DELETED"
 
 
-class ModerationStatus(str, Enum):
+class ModerationStatus(StrEnum):
     """Spec section 30.11 `moderation_status` check."""
 
     PENDING = "PENDING"
@@ -224,7 +224,7 @@ class ModerationStatus(str, Enum):
     NOT_REQUIRED = "NOT_REQUIRED"
 
 
-class StatusHistoryType(str, Enum):
+class StatusHistoryType(StrEnum):
     """Spec section 30.13 `status_type` check."""
 
     VERIFICATION_STATUS = "VERIFICATION_STATUS"
@@ -232,7 +232,7 @@ class StatusHistoryType(str, Enum):
     PUBLICATION_STATUS = "PUBLICATION_STATUS"
 
 
-class PublicationAction(str, Enum):
+class PublicationAction(StrEnum):
     """Spec section 30.14 `action` check."""
 
     PUBLISHED = "PUBLISHED"

@@ -1,5 +1,5 @@
 """Enum value sets for the Pharmacies module (spec sections 6.3, 7, 9.1,
-18.1). Plain `str, Enum` classes, same convention as every other module's
+18.1). Plain `StrEnum` classes, same convention as every other module's
 `domain/enums.py` — values are transcribed directly from the spec's CHECK
 constraints (section 22) so the Python-side and database-side
 vocabularies never drift apart.
@@ -7,10 +7,10 @@ vocabularies never drift apart.
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class PharmacyVerificationStatus(str, Enum):
+class PharmacyVerificationStatus(StrEnum):
     """Spec 7.1."""
 
     PENDING = "PENDING"
@@ -22,7 +22,7 @@ class PharmacyVerificationStatus(str, Enum):
     REVOKED = "REVOKED"
 
 
-class PharmacyOperationalStatus(str, Enum):
+class PharmacyOperationalStatus(StrEnum):
     """Spec 7.2."""
 
     DRAFT = "DRAFT"
@@ -33,7 +33,7 @@ class PharmacyOperationalStatus(str, Enum):
     ARCHIVED = "ARCHIVED"
 
 
-class MarketplaceStatus(str, Enum):
+class MarketplaceStatus(StrEnum):
     """Spec 7.3 (pharmacy) / 7.4 (branch, shares the same vocabulary)."""
 
     UNPUBLISHED = "UNPUBLISHED"
@@ -42,7 +42,7 @@ class MarketplaceStatus(str, Enum):
     REMOVED = "REMOVED"
 
 
-class BranchStatus(str, Enum):
+class BranchStatus(StrEnum):
     """Spec 7.4."""
 
     DRAFT = "DRAFT"
@@ -53,7 +53,7 @@ class BranchStatus(str, Enum):
     ARCHIVED = "ARCHIVED"
 
 
-class StaffAssignmentRole(str, Enum):
+class StaffAssignmentRole(StrEnum):
     """Spec 6.3."""
 
     PHARMACY_OWNER = "PHARMACY_OWNER"
@@ -66,7 +66,7 @@ class StaffAssignmentRole(str, Enum):
     FINANCE_VIEWER = "FINANCE_VIEWER"
 
 
-class StaffAssignmentStatus(str, Enum):
+class StaffAssignmentStatus(StrEnum):
     """Spec 7.5."""
 
     PENDING = "PENDING"
@@ -76,7 +76,7 @@ class StaffAssignmentStatus(str, Enum):
     REVOKED = "REVOKED"
 
 
-class PrescriptionClassification(str, Enum):
+class PrescriptionClassification(StrEnum):
     """Spec 9.1 — resolved from the Medication Catalogue, never set freely
     by a pharmacy (spec 2.4)."""
 
@@ -87,7 +87,7 @@ class PrescriptionClassification(str, Enum):
     NOT_FOR_MARKETPLACE = "NOT_FOR_MARKETPLACE"
 
 
-class ListingStatus(str, Enum):
+class ListingStatus(StrEnum):
     """Spec 7.6."""
 
     DRAFT = "DRAFT"
@@ -99,7 +99,7 @@ class ListingStatus(str, Enum):
     ARCHIVED = "ARCHIVED"
 
 
-class ListingModerationStatus(str, Enum):
+class ListingModerationStatus(StrEnum):
     """Spec 7.7."""
 
     NOT_REQUIRED = "NOT_REQUIRED"
@@ -109,7 +109,7 @@ class ListingModerationStatus(str, Enum):
     CHANGES_REQUIRED = "CHANGES_REQUIRED"
 
 
-class InventoryBatchStatus(str, Enum):
+class InventoryBatchStatus(StrEnum):
     """Spec 7.8."""
 
     AVAILABLE = "AVAILABLE"
@@ -120,7 +120,7 @@ class InventoryBatchStatus(str, Enum):
     DISPOSED = "DISPOSED"
 
 
-class InventoryMovementType(str, Enum):
+class InventoryMovementType(StrEnum):
     """Spec 6.8."""
 
     RECEIPT = "RECEIPT"
@@ -142,7 +142,7 @@ class InventoryMovementType(str, Enum):
     RECONCILIATION = "RECONCILIATION"
 
 
-class InventoryReservationStatus(str, Enum):
+class InventoryReservationStatus(StrEnum):
     """Spec 7.9."""
 
     ACTIVE = "ACTIVE"
@@ -154,19 +154,19 @@ class InventoryReservationStatus(str, Enum):
     INVALIDATED = "INVALIDATED"
 
 
-class ImportType(str, Enum):
+class ImportType(StrEnum):
     LISTINGS = "LISTINGS"
     PRICES = "PRICES"
     STOCK = "STOCK"
     LISTING_PRICE_AND_STOCK = "LISTING_PRICE_AND_STOCK"
 
 
-class ImportMode(str, Enum):
+class ImportMode(StrEnum):
     VALIDATE_ONLY = "VALIDATE_ONLY"
     UPSERT = "UPSERT"
 
 
-class ImportJobStatus(str, Enum):
+class ImportJobStatus(StrEnum):
     PENDING_UPLOAD = "PENDING_UPLOAD"
     UPLOADED = "UPLOADED"
     SCANNING = "SCANNING"
@@ -179,7 +179,7 @@ class ImportJobStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class ImportRowStatus(str, Enum):
+class ImportRowStatus(StrEnum):
     PENDING = "PENDING"
     VALID = "VALID"
     VALID_WITH_WARNINGS = "VALID_WITH_WARNINGS"
@@ -188,7 +188,7 @@ class ImportRowStatus(str, Enum):
     SKIPPED = "SKIPPED"
 
 
-class CartStatus(str, Enum):
+class CartStatus(StrEnum):
     """Spec 7.10."""
 
     ACTIVE = "ACTIVE"
@@ -198,12 +198,12 @@ class CartStatus(str, Enum):
     ABANDONED = "ABANDONED"
 
 
-class FulfilmentMode(str, Enum):
+class FulfilmentMode(StrEnum):
     COLLECTION = "COLLECTION"
     DELIVERY = "DELIVERY"
 
 
-class OrderType(str, Enum):
+class OrderType(StrEnum):
     """Spec 7.11."""
 
     OTC = "OTC"
@@ -211,7 +211,7 @@ class OrderType(str, Enum):
     MIXED = "MIXED"
 
 
-class OrderStatus(str, Enum):
+class OrderStatus(StrEnum):
     """Spec 7.12."""
 
     CREATED = "CREATED"
@@ -241,7 +241,7 @@ OPEN_ORDER_STATUSES: frozenset[str] = frozenset(
 )
 
 
-class PrescriptionCoordinationStatus(str, Enum):
+class PrescriptionCoordinationStatus(StrEnum):
     """Spec 7.13."""
 
     NOT_REQUIRED = "NOT_REQUIRED"
@@ -256,7 +256,7 @@ class PrescriptionCoordinationStatus(str, Enum):
     RELEASED = "RELEASED"
 
 
-class OrderPaymentStatus(str, Enum):
+class OrderPaymentStatus(StrEnum):
     """Spec 7.14."""
 
     NOT_REQUIRED = "NOT_REQUIRED"
@@ -270,7 +270,7 @@ class OrderPaymentStatus(str, Enum):
     REFUNDED = "REFUNDED"
 
 
-class FulfilmentStatus(str, Enum):
+class FulfilmentStatus(StrEnum):
     """Spec 7.15."""
 
     NOT_STARTED = "NOT_STARTED"
@@ -287,7 +287,7 @@ class FulfilmentStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class FulfilmentItemStatus(str, Enum):
+class FulfilmentItemStatus(StrEnum):
     PENDING = "PENDING"
     PICKED = "PICKED"
     PACKED = "PACKED"
@@ -298,7 +298,7 @@ class FulfilmentItemStatus(str, Enum):
     QUARANTINED = "QUARANTINED"
 
 
-class SubstitutionStatus(str, Enum):
+class SubstitutionStatus(StrEnum):
     PROPOSED = "PROPOSED"
     PENDING_APPROVAL = "PENDING_APPROVAL"
     APPROVED = "APPROVED"
@@ -306,12 +306,12 @@ class SubstitutionStatus(str, Enum):
     APPLIED = "APPLIED"
 
 
-class OrderPrescriptionSourceType(str, Enum):
+class OrderPrescriptionSourceType(StrEnum):
     PLATFORM_E_PRESCRIPTION = "PLATFORM_E_PRESCRIPTION"
     EXTERNAL_PRESCRIPTION = "EXTERNAL_PRESCRIPTION"
 
 
-class ExternalPrescriptionProcessingStatus(str, Enum):
+class ExternalPrescriptionProcessingStatus(StrEnum):
     PENDING_UPLOAD = "PENDING_UPLOAD"
     UPLOADED = "UPLOADED"
     SCANNING = "SCANNING"
@@ -319,7 +319,7 @@ class ExternalPrescriptionProcessingStatus(str, Enum):
     REJECTED = "REJECTED"
 
 
-class ExternalPrescriptionReviewStatus(str, Enum):
+class ExternalPrescriptionReviewStatus(StrEnum):
     NOT_STARTED = "NOT_STARTED"
     PENDING = "PENDING"
     IN_REVIEW = "IN_REVIEW"
@@ -329,14 +329,14 @@ class ExternalPrescriptionReviewStatus(str, Enum):
     EXPIRED = "EXPIRED"
 
 
-class OrderPaymentReferenceType(str, Enum):
+class OrderPaymentReferenceType(StrEnum):
     PAYMENT = "PAYMENT"
     ADDITIONAL_PAYMENT = "ADDITIONAL_PAYMENT"
     REFUND = "REFUND"
     PARTIAL_REFUND = "PARTIAL_REFUND"
 
 
-class OrderPaymentReferenceStatus(str, Enum):
+class OrderPaymentReferenceStatus(StrEnum):
     PENDING = "PENDING"
     AUTHORISED = "AUTHORISED"
     COMPLETED = "COMPLETED"
@@ -345,14 +345,14 @@ class OrderPaymentReferenceStatus(str, Enum):
     REFUNDED = "REFUNDED"
 
 
-class StatusHistoryDimension(str, Enum):
+class StatusHistoryDimension(StrEnum):
     ORDER_STATUS = "ORDER_STATUS"
     PRESCRIPTION_STATUS = "PRESCRIPTION_STATUS"
     PAYMENT_STATUS = "PAYMENT_STATUS"
     FULFILMENT_STATUS = "FULFILMENT_STATUS"
 
 
-class StatusHistoryActorType(str, Enum):
+class StatusHistoryActorType(StrEnum):
     CUSTOMER = "CUSTOMER"
     PHARMACIST = "PHARMACIST"
     PHARMACY_STAFF = "PHARMACY_STAFF"
@@ -362,14 +362,14 @@ class StatusHistoryActorType(str, Enum):
     DELIVERY_PROVIDER = "DELIVERY_PROVIDER"
 
 
-class CancellerType(str, Enum):
+class CancellerType(StrEnum):
     CUSTOMER = "CUSTOMER"
     PHARMACY = "PHARMACY"
     BACK_OFFICE = "BACK_OFFICE"
     SYSTEM = "SYSTEM"
 
 
-class CompensationStatus(str, Enum):
+class CompensationStatus(StrEnum):
     NOT_REQUIRED = "NOT_REQUIRED"
     PENDING = "PENDING"
     COMPLETED = "COMPLETED"

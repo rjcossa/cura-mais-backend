@@ -16,6 +16,7 @@
 
 ### Log in as the admin/back-office account
 # @name adminLogin
+# Test Case: TC-SCR-RUN-BO-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -30,6 +31,7 @@ Content-Type: application/json
 
 ### Log in as the patient (only needed to resolve a patient id below)
 # @name patientLogin
+# Test Case: TC-SCR-RUN-BO-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -44,6 +46,7 @@ Content-Type: application/json
 
 ### Get the patient's user id
 # @name patientMe
+# Test Case: TC-SCR-RUN-BO-003
 GET {{apiPrefix}}/users/me
 Authorization: Bearer {{patientToken}}
 
@@ -57,6 +60,7 @@ Authorization: Bearer {{patientToken}}
 
 ### Create an APPOINTMENT-sourced assignment (idempotent per source reference)
 # @name createAssignment
+# Test Case: TC-SCR-RUN-BO-004
 POST {{apiPrefix}}/internal/screenings/assignments
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -76,6 +80,7 @@ Content-Type: application/json
 @assignmentId = {{createAssignment.response.body.$.data.assignmentId}}
 
 ### Re-posting the identical body returns the same assignment (idempotent)
+# Test Case: TC-SCR-RUN-BO-005
 POST {{apiPrefix}}/internal/screenings/assignments
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -95,6 +100,7 @@ Content-Type: application/json
 ###############################################################################
 
 ### Replace with a new template version
+# Test Case: TC-SCR-RUN-BO-006
 POST {{apiPrefix}}/internal/screenings/assignments/{{assignmentId}}/replace
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -109,6 +115,7 @@ Content-Type: application/json
 
 ### Create a separate assignment to cancel (so the one above stays intact)
 # @name createAssignmentToCancel
+# Test Case: TC-SCR-RUN-BO-007
 POST {{apiPrefix}}/internal/screenings/assignments
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -126,6 +133,7 @@ Content-Type: application/json
 @assignmentToCancelId = {{createAssignmentToCancel.response.body.$.data.assignmentId}}
 
 ### Cancel it
+# Test Case: TC-SCR-RUN-BO-008
 POST {{apiPrefix}}/internal/screenings/assignments/{{assignmentToCancelId}}/cancel
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -136,5 +144,6 @@ Content-Type: application/json
 }
 
 ### Confirm it shows CANCELLED
+# Test Case: TC-SCR-RUN-BO-009
 GET {{apiPrefix}}/screenings/assignments/{{assignmentToCancelId}}
 Authorization: Bearer {{adminToken}}

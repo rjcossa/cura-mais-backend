@@ -132,13 +132,9 @@ async def get_recipe(recipe_id: uuid.UUID, auth: CurrentAuth, service: RecipeSer
 
 
 @router.get("/{recipe_id}/versions/{version_id}", summary="Get one recipe version with its ingredients")
-async def get_recipe_version(
-    recipe_id: uuid.UUID, version_id: uuid.UUID, auth: CurrentAuth, service: RecipeServiceDep
-):
+async def get_recipe_version(recipe_id: uuid.UUID, version_id: uuid.UUID, auth: CurrentAuth, service: RecipeServiceDep):
     require_permission(auth, PermissionCode.NUTRITION_RECIPE_MANAGE_SELF.value)
-    version, ingredients = await service.get_version_with_ingredients(
-        recipe_id, version_id, actor_user_id=auth.user.id
-    )
+    version, ingredients = await service.get_version_with_ingredients(recipe_id, version_id, actor_user_id=auth.user.id)
     return success(recipe_version_out(version, ingredients).model_dump(by_alias=True, mode="json"))
 
 
@@ -214,9 +210,7 @@ async def add_ingredient(
         now=_now(),
     )
     await db.flush()
-    version, ingredients = await service.get_version_with_ingredients(
-        recipe_id, version_id, actor_user_id=auth.user.id
-    )
+    version, ingredients = await service.get_version_with_ingredients(recipe_id, version_id, actor_user_id=auth.user.id)
     return success(recipe_version_out(version, ingredients).model_dump(by_alias=True, mode="json"))
 
 
@@ -297,7 +291,9 @@ async def list_pending_moderation(
     versions, total = await service.list_pending_moderation(page=page, size=size)
     return success(
         {
-            "versions": [recipe_version_out(version, []).model_dump(by_alias=True, mode="json") for version in versions],
+            "versions": [
+                recipe_version_out(version, []).model_dump(by_alias=True, mode="json") for version in versions
+            ],
             "meta": {"page": page, "size": size, "total": total},
         }
     )

@@ -84,7 +84,9 @@ def get_providers_adapter(db: DbSession) -> ProvidersAdapter:
 
 def get_template_service(db: DbSession) -> TemplateService:
     r = _repos(db)
-    return TemplateService(r["template"], r["version"], r["status_history"], r["outbox"], ProvidersAdapter(db), get_institution_adapter())
+    return TemplateService(
+        r["template"], r["version"], r["status_history"], r["outbox"], ProvidersAdapter(db), get_institution_adapter()
+    )
 
 
 def get_section_service(db: DbSession) -> SectionService:
@@ -95,7 +97,16 @@ def get_section_service(db: DbSession) -> SectionService:
 def get_question_service(db: DbSession) -> QuestionService:
     r = _repos(db)
     return QuestionService(
-        r["question"], r["option"], r["section"], r["version"], r["visibility"], r["dimension"], r["scoring_rule"], r["evaluation"], r["condition"], r["outbox"]
+        r["question"],
+        r["option"],
+        r["section"],
+        r["version"],
+        r["visibility"],
+        r["dimension"],
+        r["scoring_rule"],
+        r["evaluation"],
+        r["condition"],
+        r["outbox"],
     )
 
 
@@ -111,14 +122,28 @@ def get_scoring_service(db: DbSession) -> ScoringService:
 
 def get_evaluation_rule_service(db: DbSession) -> EvaluationRuleService:
     r = _repos(db)
-    return EvaluationRuleService(r["evaluation"], r["condition"], r["action"], r["question"], r["dimension"], r["version"], r["outbox"])
+    return EvaluationRuleService(
+        r["evaluation"], r["condition"], r["action"], r["question"], r["dimension"], r["version"], r["outbox"]
+    )
 
 
 def get_version_service(db: DbSession) -> VersionService:
     r = _repos(db)
     return VersionService(
-        r["template"], r["version"], r["section"], r["question"], r["option"], r["visibility"], r["dimension"], r["scoring_rule"],
-        r["evaluation"], r["condition"], r["action"], r["approval"], r["status_history"], r["outbox"],
+        r["template"],
+        r["version"],
+        r["section"],
+        r["question"],
+        r["option"],
+        r["visibility"],
+        r["dimension"],
+        r["scoring_rule"],
+        r["evaluation"],
+        r["condition"],
+        r["action"],
+        r["approval"],
+        r["status_history"],
+        r["outbox"],
     )
 
 
@@ -130,6 +155,16 @@ def get_approval_service(db: DbSession) -> ApprovalService:
 def get_definition_query_service(db: DbSession) -> DefinitionQueryService:
     r = _repos(db)
     return DefinitionQueryService(
-        r["template"], r["version"], r["section"], r["question"], r["option"], r["visibility"], r["dimension"], r["scoring_rule"],
-        r["evaluation"], r["condition"], r["action"], ProvidersAdapter(db),
+        r["template"],
+        r["version"],
+        r["section"],
+        r["question"],
+        r["option"],
+        r["visibility"],
+        r["dimension"],
+        r["scoring_rule"],
+        r["evaluation"],
+        r["condition"],
+        r["action"],
+        ProvidersAdapter(db),
     )

@@ -79,7 +79,12 @@ def _format_medication_lines(medication_lines: list[dict], clinical_justificatio
         instructions = line.get("instructions")
         detail = ", ".join(
             f"{label}: {value}"
-            for label, value in (("dosage", dosage), ("frequency", frequency), ("duration", duration), ("instructions", instructions))
+            for label, value in (
+                ("dosage", dosage),
+                ("frequency", frequency),
+                ("duration", duration),
+                ("instructions", instructions),
+            )
             if value
         )
         parts.append(f"{idx}. {name}" + (f" — {detail}" if detail else ""))
@@ -108,7 +113,9 @@ class ConsultationPrescriptionAdapter:
             IdentityAdapter(IdentityQueryService(SqlAlchemyUserRepository(session), SqlAlchemyRoleRepository(session))),
             ProvidersAdapter(
                 ProviderQueryService(
-                    SqlAlchemyProviderRepository(session), SqlAlchemyServiceRepository(session), SqlAlchemyLocationRepository(session)
+                    SqlAlchemyProviderRepository(session),
+                    SqlAlchemyServiceRepository(session),
+                    SqlAlchemyLocationRepository(session),
                 )
             ),
             ConsultationsAdapter(session),
@@ -117,7 +124,9 @@ class ConsultationPrescriptionAdapter:
         )
         self._providers = ProvidersAdapter(
             ProviderQueryService(
-                SqlAlchemyProviderRepository(session), SqlAlchemyServiceRepository(session), SqlAlchemyLocationRepository(session)
+                SqlAlchemyProviderRepository(session),
+                SqlAlchemyServiceRepository(session),
+                SqlAlchemyLocationRepository(session),
             )
         )
 

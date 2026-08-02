@@ -37,7 +37,11 @@ MeasurementServiceDep = Annotated[NutritionMeasurementService, Depends(get_measu
 
 @router.get("/engagements", summary="List own nutrition engagements (patient)")
 async def list_my_engagements(
-    auth: CurrentAuth, service: EngagementServiceDep, status: str | None = None, page: int = 0, size: int = 20
+    auth: CurrentAuth,
+    service: EngagementServiceDep,
+    status: str | None = None,
+    page: Annotated[int, Query(ge=0)] = 0,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
 ):
     require_permission(auth, PermissionCode.NUTRITION_ENGAGEMENT_READ_SELF.value)
     rows, total = await service.list_for_patient(patient_id=auth.user.id, status=status, page=page, size=size)
@@ -65,7 +69,11 @@ async def list_my_goals(engagement_id: uuid.UUID, auth: CurrentAuth, service: Go
 
 @router.post("/engagements/{engagement_id}/measurements", summary="Submit self-reported measurement")
 async def submit_measurement(
-    engagement_id: uuid.UUID, auth: CurrentAuth, body: SubmitMeasurementRequest, db: DbSession, service: MeasurementServiceDep
+    engagement_id: uuid.UUID,
+    auth: CurrentAuth,
+    body: SubmitMeasurementRequest,
+    db: DbSession,
+    service: MeasurementServiceDep,
 ):
     require_permission(auth, PermissionCode.NUTRITION_MEASUREMENT_SUBMIT_SELF.value)
     measurement = await service.submit_patient(

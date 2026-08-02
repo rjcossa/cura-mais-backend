@@ -51,7 +51,9 @@ from app.modules.pharmacies.application.schemas import (
 from app.modules.pharmacies.domain.exceptions import PharmacyError
 
 router = APIRouter(
-    prefix="/pharmacies/me/branches/{branch_id}", tags=["Pharmacies — Self-Service"], responses={401: {"model": ErrorEnvelope}}
+    prefix="/pharmacies/me/branches/{branch_id}",
+    tags=["Pharmacies — Self-Service"],
+    responses={401: {"model": ErrorEnvelope}},
 )
 
 
@@ -96,7 +98,9 @@ async def list_listings(
     require_permission(auth, PermissionCode.PHARMACY_LISTING_READ_SELF.value)
     await get_branch_scoped(branch_id, pharmacy_id, db)
     listings, total = await service.list_for_branch(branch_id, status=status, page=page, size=size)
-    return success({"content": [_listing_out(listing) for listing in listings], "page": page, "size": size, "totalElements": total})
+    return success(
+        {"content": [_listing_out(listing) for listing in listings], "page": page, "size": size, "totalElements": total}
+    )
 
 
 @router.post("/listings", summary="Create listing")
@@ -145,7 +149,10 @@ async def update_listing(
     if listing.branch_id != branch_id:
         raise PharmacyError.for_code("PHARMACY_LISTING_NOT_FOUND")
     listing = await service.update_listing(
-        listing, updates=body.model_dump(exclude={"version"}, exclude_unset=True), expected_version=body.version, updated_by=auth.user.id
+        listing,
+        updates=body.model_dump(exclude={"version"}, exclude_unset=True),
+        expected_version=body.version,
+        updated_by=auth.user.id,
     )
     await flush_and_refresh(db, listing)
     return success(_listing_out(listing))
@@ -197,7 +204,9 @@ async def activate_listing(
         raise PharmacyError.for_code("PHARMACY_LISTING_NOT_FOUND")
     history = await pricing_service.list_history(listing.id)
     has_price = any(p.is_current for p in history)
-    listing = await listing_service.activate_listing(listing, branch, pharmacy, has_price, now=datetime.datetime.now(datetime.UTC))
+    listing = await listing_service.activate_listing(
+        listing, branch, pharmacy, has_price, now=datetime.datetime.now(datetime.UTC)
+    )
     await flush_and_refresh(db, listing)
     return success(_listing_out(listing))
 
@@ -243,7 +252,9 @@ async def receive_inventory(
     listing = await listing_service.get_listing(body.listing_id)
     if listing.branch_id != branch_id:
         raise PharmacyError.for_code("PHARMACY_LISTING_NOT_FOUND")
-    balance, batch = await service.receive_stock(listing, pharmacy, branch, performed_by=auth.user.id, **body.model_dump(exclude={"listing_id"}))
+    balance, batch = await service.receive_stock(
+        listing, pharmacy, branch, performed_by=auth.user.id, **body.model_dump(exclude={"listing_id"})
+    )
     await flush_and_refresh(db, balance, batch)
     return success({"balance": _balance_out(balance), "batch": _batch_out(batch)})
 
@@ -273,7 +284,9 @@ async def adjust_inventory(
     listing = await listing_service.get_listing(body.listing_id)
     if listing.branch_id != branch_id:
         raise PharmacyError.for_code("PHARMACY_LISTING_NOT_FOUND")
-    balance = await service.adjust_stock(listing, pharmacy, branch, performed_by=auth.user.id, **body.model_dump(exclude={"listing_id"}))
+    balance = await service.adjust_stock(
+        listing, pharmacy, branch, performed_by=auth.user.id, **body.model_dump(exclude={"listing_id"})
+    )
     await flush_and_refresh(db, balance)
     body_out = success(_balance_out(balance))
 
@@ -313,7 +326,9 @@ async def inventory_movements(
     require_permission(auth, PermissionCode.PHARMACY_INVENTORY_READ_SELF.value)
     await get_branch_scoped(branch_id, pharmacy_id, db)
     movements, total = await service.list_movements(listing_id, page=page, size=size)
-    return success({"content": [_movement_out(m) for m in movements], "page": page, "size": size, "totalElements": total})
+    return success(
+        {"content": [_movement_out(m) for m in movements], "page": page, "size": size, "totalElements": total}
+    )
 
 
 @router.post("/inventory/batches/{batch_id}/quarantine", summary="Quarantine batch")
@@ -364,7 +379,14 @@ async def create_import_upload_request(
     branch = await get_branch_scoped(branch_id, pharmacy_id, db)
     job, upload = await service.create_upload_request(pharmacy, branch, submitted_by=auth.user.id, **body.model_dump())
     await flush_and_refresh(db, job)
-    body_out = success({"importJobId": str(job.id), "documentId": str(upload.document_id), "uploadUrl": upload.upload_url, "expiresAt": upload.expires_at.isoformat()})
+    body_out = success(
+        {
+            "importJobId": str(job.id),
+            "documentId": str(upload.document_id),
+            "uploadUrl": upload.upload_url,
+            "expiresAt": upload.expires_at.isoformat(),
+        }
+    )
 
     if idempotency_key:
         await save_idempotent_response(db, "pharmacies.imports.create", idempotency_key, raw_body, 200, body_out)

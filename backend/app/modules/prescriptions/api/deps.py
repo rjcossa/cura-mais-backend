@@ -24,6 +24,7 @@ from app.modules.prescriptions.application.backoffice_service import BackOfficeS
 from app.modules.prescriptions.application.dispensing_service import DispensingService
 from app.modules.prescriptions.application.document_access_service import DocumentAccessService
 from app.modules.prescriptions.application.draft_service import DraftService
+from app.modules.prescriptions.application.fulfilment_query_service import FulfilmentQueryService
 from app.modules.prescriptions.application.issuance_service import IssuanceService
 from app.modules.prescriptions.application.lifecycle_service import LifecycleService
 from app.modules.prescriptions.application.pharmacy_service import PharmacyReviewService
@@ -195,6 +196,20 @@ def get_query_service(db: DbSession) -> PrescriptionQueryService:
     return PrescriptionQueryService(r["prescription"], r["item"])
 
 
+def get_fulfilment_query_service(db: DbSession) -> FulfilmentQueryService:
+    r = _repos(db)
+    return FulfilmentQueryService(
+        r["prescription"],
+        r["item"],
+        r["balance"],
+        r["dispensation"],
+        r["dispensation_item"],
+        r["dispensation_reversal"],
+        r["access_grant"],
+        _pharmacies_adapter(db),
+    )
+
+
 def get_document_access_service(db: DbSession, settings: SettingsDep) -> DocumentAccessService:
     r = _repos(db)
     return DocumentAccessService(
@@ -245,13 +260,27 @@ def get_dispensing_service(db: DbSession, settings: SettingsDep) -> DispensingSe
 def get_backoffice_service(db: DbSession, settings: SettingsDep) -> BackOfficeService:
     r = _repos(db)
     return BackOfficeService(
-        r["prescription"], r["item"], r["signature"], r["status_history"], r["outbox"], get_signing_adapter(settings.token_hash_pepper), settings
+        r["prescription"],
+        r["item"],
+        r["balance"],
+        r["signature"],
+        r["status_history"],
+        r["outbox"],
+        get_signing_adapter(settings.token_hash_pepper),
+        settings,
     )
 
 
 def get_recall_service(db: DbSession) -> RecallService:
     r = _repos(db)
-    return RecallService(r["prescription"], r["item"], r["status_history"], r["outbox"], get_medication_catalogue_adapter())
+    return RecallService(
+        r["prescription"],
+        r["item"],
+        r["balance"],
+        r["status_history"],
+        r["outbox"],
+        get_medication_catalogue_adapter(),
+    )
 
 
 async def require_provider_id(auth: CurrentAuth, db: DbSession) -> uuid.UUID:

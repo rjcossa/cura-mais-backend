@@ -80,7 +80,14 @@ async def sync_visibility_and_progress(
         visible = visibility.section_visible.get(section.code, True)
         row = existing_sections.get(section.code)
         if row is None:
-            await section_repo.add(ScreeningSessionSection(session_id=session.id, section_code=section.code, visible=visible, first_viewed_at=now if visible else None))
+            await section_repo.add(
+                ScreeningSessionSection(
+                    session_id=session.id,
+                    section_code=section.code,
+                    visible=visible,
+                    first_viewed_at=now if visible else None,
+                )
+            )
         else:
             if visible and row.first_viewed_at is None:
                 row.first_viewed_at = now

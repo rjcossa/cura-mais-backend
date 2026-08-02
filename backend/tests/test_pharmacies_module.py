@@ -49,6 +49,9 @@ PHARMACY_PERMISSIONS = [
 # Pre-seeded in app.shared.medication_catalogue.port's mock — OTC, so
 # listing activation doesn't need the moderation-approval step.
 PARACETAMOL_ID = "00000000-0000-0000-0000-000000000002"
+# Also pre-seeded, and PRESCRIPTION_ONLY — the contrast the back-office
+# `classification` filter is tested against.
+AMOXICILLIN_ID = "00000000-0000-0000-0000-000000000001"
 
 
 async def _bootstrap_pharmacy(session_factory, owner_user_id: uuid.UUID) -> uuid.UUID:
@@ -71,7 +74,9 @@ async def _bootstrap_pharmacy(session_factory, owner_user_id: uuid.UUID) -> uuid
             licence_number="LIC-001",
             regulatory_snapshot={"onboardingChecks": "passed"},
         )
-        await service.activate_pharmacy(pharmacy, approval_reference=pharmacy.onboarding_approval_reference, now=datetime.datetime.now(datetime.UTC))
+        await service.activate_pharmacy(
+            pharmacy, approval_reference=pharmacy.onboarding_approval_reference, now=datetime.datetime.now(datetime.UTC)
+        )
         session.add(
             PharmacyStaffAssignment(
                 pharmacy_id=pharmacy.id,
@@ -143,7 +148,13 @@ async def test_pharmacy_self_service_end_to_end(client, session_factory):
     r = await client.post(
         f"/api/v1/pharmacies/me/branches/{branch_id}/listings/{listing_id}/prices",
         headers=headers,
-        json={"amount": 425.00, "currency": "MZN", "taxIncluded": True, "effectiveFrom": datetime.datetime.now(datetime.UTC).isoformat(), "reasonCode": "STANDARD_PRICE_UPDATE"},
+        json={
+            "amount": 425.00,
+            "currency": "MZN",
+            "taxIncluded": True,
+            "effectiveFrom": datetime.datetime.now(datetime.UTC).isoformat(),
+            "reasonCode": "STANDARD_PRICE_UPDATE",
+        },
     )
     assert r.status_code == 200, r.text
 
@@ -173,7 +184,13 @@ async def test_pharmacy_self_service_end_to_end(client, session_factory):
     r = await client.post(
         f"/api/v1/pharmacies/me/branches/{branch_id}/inventory/adjustments",
         headers=headers,
-        json={"listingId": listing_id, "adjustmentType": "ADJUSTMENT_OUT", "quantity": 2, "reasonCode": "DAMAGED_STOCK", "expectedBalanceVersion": balance_version},
+        json={
+            "listingId": listing_id,
+            "adjustmentType": "ADJUSTMENT_OUT",
+            "quantity": 2,
+            "reasonCode": "DAMAGED_STOCK",
+            "expectedBalanceVersion": balance_version,
+        },
     )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["onHandQuantity"] == 98
@@ -229,7 +246,12 @@ async def test_back_office_pharmacy_and_listing_administration(client, session_f
     r = await client.post(
         f"/api/v1/pharmacies/me/branches/{branch_id}/listings",
         headers=owner_headers,
-        json={"medicationCatalogueItemId": PARACETAMOL_ID, "sellerSku": "BO-SKU-1", "saleUnitCode": "PACK", "unitsPerSaleUnit": 10},
+        json={
+            "medicationCatalogueItemId": PARACETAMOL_ID,
+            "sellerSku": "BO-SKU-1",
+            "saleUnitCode": "PACK",
+            "unitsPerSaleUnit": 10,
+        },
     )
     assert r.status_code == 200, r.text
     listing_id = r.json()["data"]["id"]
@@ -255,7 +277,11 @@ async def test_back_office_pharmacy_and_listing_administration(client, session_f
     assert r.status_code == 200, r.text
     assert r.json()["data"]["operationalStatus"] == "ACTIVE"
 
-    r = await client.post(f"/api/v1/back-office/pharmacies/{pharmacy_id}/hide", headers=bo_headers, json={"reasonCode": "OPERATIONAL_REVIEW"})
+    r = await client.post(
+        f"/api/v1/back-office/pharmacies/{pharmacy_id}/hide",
+        headers=bo_headers,
+        json={"reasonCode": "OPERATIONAL_REVIEW"},
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["marketplaceStatus"] == "HIDDEN"
 
@@ -271,7 +297,9 @@ async def test_back_office_pharmacy_and_listing_administration(client, session_f
     assert r.status_code == 200, r.text
     assert r.json()["data"]["status"] == "SUSPENDED"
 
-    r = await client.get("/api/v1/back-office/pharmacy-listings", headers=bo_headers, params={"pharmacyId": str(pharmacy_id)})
+    r = await client.get(
+        "/api/v1/back-office/pharmacy-listings", headers=bo_headers, params={"pharmacyId": str(pharmacy_id)}
+    )
     assert r.status_code == 200, r.text
     assert any(listing["id"] == listing_id for listing in r.json()["data"]["content"])
 
@@ -279,11 +307,19 @@ async def test_back_office_pharmacy_and_listing_administration(client, session_f
     assert r.status_code == 200, r.text
     assert r.json()["data"]["id"] == listing_id
 
-    r = await client.post(f"/api/v1/back-office/pharmacy-listings/{listing_id}/reject", headers=bo_headers, json={"comments": "Missing documentation."})
+    r = await client.post(
+        f"/api/v1/back-office/pharmacy-listings/{listing_id}/reject",
+        headers=bo_headers,
+        json={"comments": "Missing documentation."},
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["moderationStatus"] == "REJECTED"
 
-    r = await client.post(f"/api/v1/back-office/pharmacy-listings/{listing_id}/approve", headers=bo_headers, json={"comments": "Looks good."})
+    r = await client.post(
+        f"/api/v1/back-office/pharmacy-listings/{listing_id}/approve",
+        headers=bo_headers,
+        json={"comments": "Looks good."},
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["moderationStatus"] == "APPROVED"
 
@@ -330,7 +366,11 @@ PHARMACY_SECTION_PAYLOADS = {
     },
     "OWNERSHIP": {"owners": [{"name": "Joana Machel", "sharePercentage": 100}]},
     "BRANCH_INFORMATION": {"branches": [{"name": "Farmacia Central Maputo", "city": "Maputo"}]},
-    "BANKING_DETAILS": {"bankName": "Banco Exemplo", "accountNumber": "1234567890", "accountHolderName": "Farmacia Central, Lda."},
+    "BANKING_DETAILS": {
+        "bankName": "Banco Exemplo",
+        "accountNumber": "1234567890",
+        "accountHolderName": "Farmacia Central, Lda.",
+    },
     "REGULATORY_LICENCES": {"licenceNumber": "LIC-PHARM-0001", "issuingAuthority": "Ministerio da Saude"},
     "DECLARATIONS": {"informationAccuracyConfirmed": True, "codeOfConductAccepted": True},
 }
@@ -353,18 +393,27 @@ async def _pharmacy_application_pending_approval(client, session_factory):
     applicant_token = await token_for(applicant_id, ["PATIENT"], ONBOARDING_APPLICANT_PERMISSIONS)
     applicant_headers = auth_header(applicant_token)
 
-    r = await client.post("/api/v1/onboarding/me/application", json={"applicantType": "PHARMACY"}, headers=applicant_headers)
+    r = await client.post(
+        "/api/v1/onboarding/me/application", json={"applicantType": "PHARMACY"}, headers=applicant_headers
+    )
     assert r.status_code == 200, r.text
     application_id = r.json()["data"]["id"]
 
     for section, payload in PHARMACY_SECTION_PAYLOADS.items():
-        r = await client.put(f"/api/v1/onboarding/me/application/sections/{section}", json=payload, headers=applicant_headers)
+        r = await client.put(
+            f"/api/v1/onboarding/me/application/sections/{section}", json=payload, headers=applicant_headers
+        )
         assert r.status_code == 200, r.text
 
     for document_type in PHARMACY_MANDATORY_DOCUMENTS:
         r = await client.post(
             "/api/v1/onboarding/me/application/documents/upload-request",
-            json={"documentType": document_type, "fileName": f"{document_type}.pdf", "mimeType": "application/pdf", "fileSize": 1000},
+            json={
+                "documentType": document_type,
+                "fileName": f"{document_type}.pdf",
+                "mimeType": "application/pdf",
+                "fileSize": 1000,
+            },
             headers=applicant_headers,
         )
         assert r.status_code == 200, r.text
@@ -450,7 +499,9 @@ async def test_onboarding_approval_creates_and_activates_pharmacy(client, sessio
     from app.modules.identity.domain.models import Role, UserRole
     from app.modules.pharmacies.domain.models import Pharmacy
 
-    application_id, applicant_id, approver_headers = await _pharmacy_application_pending_approval(client, session_factory)
+    application_id, applicant_id, approver_headers = await _pharmacy_application_pending_approval(
+        client, session_factory
+    )
 
     r = await client.post(
         f"/api/v1/back-office/onboarding/applications/{application_id}/approve", json={}, headers=approver_headers
@@ -466,7 +517,9 @@ async def test_onboarding_approval_creates_and_activates_pharmacy(client, sessio
 
     async with session_factory() as session:
         pharmacy = (
-            await session.execute(select(Pharmacy).where(Pharmacy.onboarding_application_id == uuid.UUID(application_id)))
+            await session.execute(
+                select(Pharmacy).where(Pharmacy.onboarding_application_id == uuid.UUID(application_id))
+            )
         ).scalar_one()
         assert pharmacy.legal_name == "Farmacia Central, Lda."
         assert pharmacy.trading_name == "Farmacia Central"
@@ -477,10 +530,16 @@ async def test_onboarding_approval_creates_and_activates_pharmacy(client, sessio
         assert pharmacy.verification_status == "VERIFIED"
 
         roles = (
-            await session.execute(
-                select(Role.code).join(UserRole, UserRole.role_id == Role.id).where(UserRole.user_id == applicant_id, UserRole.active.is_(True))
+            (
+                await session.execute(
+                    select(Role.code)
+                    .join(UserRole, UserRole.role_id == Role.id)
+                    .where(UserRole.user_id == applicant_id, UserRole.active.is_(True))
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert "PHARMACY_ADMIN" in roles
 
 
@@ -513,7 +572,12 @@ async def test_inventory_adjustment_rejects_negative_balance(client, session_fac
     r = await client.post(
         f"/api/v1/pharmacies/me/branches/{branch_id}/listings",
         headers=headers,
-        json={"medicationCatalogueItemId": PARACETAMOL_ID, "sellerSku": "SKU-1", "saleUnitCode": "PACK", "unitsPerSaleUnit": 10},
+        json={
+            "medicationCatalogueItemId": PARACETAMOL_ID,
+            "sellerSku": "SKU-1",
+            "saleUnitCode": "PACK",
+            "unitsPerSaleUnit": 10,
+        },
     )
     listing_id = r.json()["data"]["id"]
 
@@ -525,7 +589,104 @@ async def test_inventory_adjustment_rejects_negative_balance(client, session_fac
         # `default=0` — that default only ever applies if you set an
         # explicit value yourself), so a freshly created balance is
         # already at version 1, not 0.
-        json={"listingId": listing_id, "adjustmentType": "ADJUSTMENT_OUT", "quantity": 5, "reasonCode": "DAMAGED_STOCK", "expectedBalanceVersion": 1},
+        json={
+            "listingId": listing_id,
+            "adjustmentType": "ADJUSTMENT_OUT",
+            "quantity": 5,
+            "reasonCode": "DAMAGED_STOCK",
+            "expectedBalanceVersion": 1,
+        },
     )
     assert r.status_code == 422, r.text
     assert r.json()["error"]["code"] == "PHARMACY_INVENTORY_NEGATIVE_BALANCE"
+
+
+async def test_back_office_listing_search_filters_by_classification_and_recall(client, session_factory):
+    """Closes handoff gap 6: `classification`/`recalled` were the two spec
+    16.5 filters `search_back_office` never implemented.
+
+    `recalled_at` is set directly through the session because sections
+    16.7-16.10 (recall response) still have no route layer — the filter is
+    what this test is about, not how a listing comes to be recalled.
+    """
+    from app.modules.pharmacies.domain.models import PharmacyListing
+
+    owner_id = await make_user_with_role(session_factory, "PHARMACY_ADMIN")
+    pharmacy_id = await _bootstrap_pharmacy(session_factory, owner_id)
+    owner_headers = auth_header(await token_for(owner_id, ["PHARMACY_ADMIN"], PHARMACY_PERMISSIONS, mfa_verified=True))
+
+    bo_user_id = await make_user_with_role(session_factory, "BACK_OFFICE_APPROVER")
+    bo_headers = auth_header(
+        await token_for(bo_user_id, ["BACK_OFFICE_APPROVER"], BACK_OFFICE_PERMISSIONS, mfa_verified=True)
+    )
+
+    r = await client.post(
+        "/api/v1/pharmacies/me/branches",
+        headers=owner_headers,
+        json={"branchCode": "FILT-1", "name": "Filter Branch", "countryCode": "MZ", "timezone": "Africa/Maputo"},
+    )
+    assert r.status_code == 200, r.text
+    branch_id = r.json()["data"]["id"]
+
+    listing_ids = {}
+    for label, catalogue_item_id, sku in (
+        ("otc", PARACETAMOL_ID, "FILT-OTC"),
+        ("prescription_only", AMOXICILLIN_ID, "FILT-POM"),
+    ):
+        r = await client.post(
+            f"/api/v1/pharmacies/me/branches/{branch_id}/listings",
+            headers=owner_headers,
+            json={
+                "medicationCatalogueItemId": catalogue_item_id,
+                "sellerSku": sku,
+                "saleUnitCode": "PACK",
+                "unitsPerSaleUnit": 10,
+            },
+        )
+        assert r.status_code == 200, r.text
+        listing_ids[label] = r.json()["data"]["id"]
+
+    params = {"pharmacyId": str(pharmacy_id)}
+
+    r = await client.get(
+        "/api/v1/back-office/pharmacy-listings", headers=bo_headers, params=params | {"classification": "OTC"}
+    )
+    assert r.status_code == 200, r.text
+    assert [listing["id"] for listing in r.json()["data"]["content"]] == [listing_ids["otc"]]
+
+    r = await client.get(
+        "/api/v1/back-office/pharmacy-listings",
+        headers=bo_headers,
+        params=params | {"classification": "PRESCRIPTION_ONLY"},
+    )
+    assert r.status_code == 200, r.text
+    assert [listing["id"] for listing in r.json()["data"]["content"]] == [listing_ids["prescription_only"]]
+
+    async with session_factory() as session:
+        listing = await session.get(PharmacyListing, uuid.UUID(listing_ids["otc"]))
+        listing.recalled_at = datetime.datetime.now(datetime.UTC)
+        await session.commit()
+
+    r = await client.get(
+        "/api/v1/back-office/pharmacy-listings", headers=bo_headers, params=params | {"recalled": "true"}
+    )
+    assert r.status_code == 200, r.text
+    assert [listing["id"] for listing in r.json()["data"]["content"]] == [listing_ids["otc"]]
+
+    r = await client.get(
+        "/api/v1/back-office/pharmacy-listings", headers=bo_headers, params=params | {"recalled": "false"}
+    )
+    assert r.status_code == 200, r.text
+    assert [listing["id"] for listing in r.json()["data"]["content"]] == [listing_ids["prescription_only"]]
+
+    # Both filters together, and the unfiltered search still returns both.
+    r = await client.get(
+        "/api/v1/back-office/pharmacy-listings",
+        headers=bo_headers,
+        params=params | {"classification": "OTC", "recalled": "false"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["content"] == []
+
+    r = await client.get("/api/v1/back-office/pharmacy-listings", headers=bo_headers, params=params)
+    assert {listing["id"] for listing in r.json()["data"]["content"]} == set(listing_ids.values())

@@ -162,7 +162,9 @@ class EvaluationService:
         previous_status = old.status
         old.current = False
         old.status = EvaluationStatus.SUPERSEDED.value
-        await self._record_status(old, previous=previous_status, new=EvaluationStatus.SUPERSEDED.value, reason_code="RETRY")
+        await self._record_status(
+            old, previous=previous_status, new=EvaluationStatus.SUPERSEDED.value, reason_code="RETRY"
+        )
 
         new_evaluation = ScreeningEvaluation(
             response_snapshot_id=old.response_snapshot_id,
@@ -179,7 +181,9 @@ class EvaluationService:
             current=True,
         )
         await self._evaluations.add(new_evaluation)
-        await self._record_status(new_evaluation, previous=None, new=EvaluationStatus.PENDING.value, reason_code="RETRY")
+        await self._record_status(
+            new_evaluation, previous=None, new=EvaluationStatus.PENDING.value, reason_code="RETRY"
+        )
 
         await self._run_pipeline(new_evaluation)
         return new_evaluation
@@ -188,7 +192,9 @@ class EvaluationService:
         now = datetime.datetime.now(datetime.UTC)
         evaluation.status = EvaluationStatus.PROCESSING.value
         evaluation.started_at = now
-        await self._record_status(evaluation, previous=EvaluationStatus.PENDING.value, new=EvaluationStatus.PROCESSING.value)
+        await self._record_status(
+            evaluation, previous=EvaluationStatus.PENDING.value, new=EvaluationStatus.PROCESSING.value
+        )
         await self._outbox.enqueue(
             ScreeningEvent.EVALUATION_STARTED,
             {"evaluationId": str(evaluation.id), "patientId": str(evaluation.patient_id)},
@@ -215,7 +221,10 @@ class EvaluationService:
             )
             return
 
-        if snapshot.expected_definition_checksum is not None and snapshot.expected_definition_checksum != definition.checksum:
+        if (
+            snapshot.expected_definition_checksum is not None
+            and snapshot.expected_definition_checksum != definition.checksum
+        ):
             await self._fail(
                 evaluation,
                 status=EvaluationStatus.FAILED.value,
@@ -248,10 +257,14 @@ class EvaluationService:
                 list(definition.scoring_dimensions), snapshot.answers, calculation_version=definition.engine_version
             )
             scores_by_code = {
-                s.dimension_code: (s.normalised_score if s.normalised_score is not None else s.raw_score) for s in score_results
+                s.dimension_code: (s.normalised_score if s.normalised_score is not None else s.raw_score)
+                for s in score_results
             }
             ctx = RuleEvalContext(
-                answers=snapshot.answers, scores=scores_by_code, patient_context=patient_context, assignment_context=assignment_context
+                answers=snapshot.answers,
+                scores=scores_by_code,
+                patient_context=patient_context,
+                assignment_context=assignment_context,
             )
             rule_matches = evaluate_rules(list(definition.rules), ctx)
             resolved = resolve_outcome(rule_matches, definition)
@@ -325,7 +338,10 @@ class EvaluationService:
         for flag in resolved.flags:
             await self._flags.add(
                 ScreeningFlag(
-                    evaluation_id=evaluation.id, flag_code=flag.code, severity=flag.severity, source_rule_code=flag.source_rule_code
+                    evaluation_id=evaluation.id,
+                    flag_code=flag.code,
+                    severity=flag.severity,
+                    source_rule_code=flag.source_rule_code,
                 )
             )
         for rec in resolved.recommendations:
@@ -346,10 +362,14 @@ class EvaluationService:
         evaluation.emergency_acknowledgement_required = resolved.emergency_acknowledgement_required
         evaluation.status = EvaluationStatus.COMPLETED.value
         evaluation.completed_at = datetime.datetime.now(datetime.UTC)
-        await self._record_status(evaluation, previous=EvaluationStatus.PROCESSING.value, new=EvaluationStatus.COMPLETED.value)
+        await self._record_status(
+            evaluation, previous=EvaluationStatus.PROCESSING.value, new=EvaluationStatus.COMPLETED.value
+        )
 
         if resolved.provider_review_required and evaluation.provider_id is not None:
-            due_at = evaluation.completed_at + datetime.timedelta(minutes=self._settings.screening_provider_review_due_minutes)
+            due_at = evaluation.completed_at + datetime.timedelta(
+                minutes=self._settings.screening_provider_review_due_minutes
+            )
             review = ScreeningProviderReview(
                 evaluation_id=evaluation.id, provider_id=evaluation.provider_id, status="PENDING", due_at=due_at
             )
@@ -400,7 +420,11 @@ class EvaluationService:
         elif resolved.priority == Priority.URGENT.value:
             await self._outbox.enqueue(
                 ScreeningEvent.URGENT_OUTCOME_DETECTED,
-                {"evaluationId": str(evaluation.id), "patientId": str(evaluation.patient_id), "priority": resolved.priority},
+                {
+                    "evaluationId": str(evaluation.id),
+                    "patientId": str(evaluation.patient_id),
+                    "priority": resolved.priority,
+                },
                 aggregate_id=evaluation.id,
             )
 
@@ -454,6 +478,10 @@ class EvaluationService:
     ) -> None:
         await self._status_history.add(
             ScreeningEvaluationStatusHistory(
-                evaluation_id=evaluation.id, previous_status=previous, new_status=new, reason_code=reason_code, comments=comments
+                evaluation_id=evaluation.id,
+                previous_status=previous,
+                new_status=new,
+                reason_code=reason_code,
+                comments=comments,
             )
         )

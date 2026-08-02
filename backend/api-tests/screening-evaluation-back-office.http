@@ -17,6 +17,7 @@
 
 ### Log in as a back-office approver / platform admin account
 # @name login
+# Test Case: TC-SCR-EVAL-BO-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -39,6 +40,7 @@ Content-Type: application/json
 ### Register a definition with one EMERGENCY rule (requires provider
 ### review + emergency acknowledgement) and one STANDARD fallback rule
 # @name registerDefinition
+# Test Case: TC-SCR-EVAL-BO-002
 POST {{apiPrefix}}/back-office/screening-evaluations/definitions
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -104,6 +106,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Simulate a standard (non-emergency) response submission
 # @name simulateStandard
+# Test Case: TC-SCR-EVAL-BO-003
 POST {{apiPrefix}}/back-office/screening-evaluations/simulate-response-submitted
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -121,6 +124,7 @@ Authorization: Bearer {{accessToken}}
 ### Simulate an emergency response submission (requires providerId to
 ### also create a provider review row)
 # @name simulateEmergency
+# Test Case: TC-SCR-EVAL-BO-004
 POST {{apiPrefix}}/back-office/screening-evaluations/simulate-response-submitted
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -140,6 +144,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Simulate a submission whose definition checksum no longer matches
 ### (fail-safe path — resolves to FAILED, never a low-risk default)
+# Test Case: TC-SCR-EVAL-BO-005
 POST {{apiPrefix}}/back-office/screening-evaluations/simulate-response-submitted
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -159,10 +164,12 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### Search screening evaluations
+# Test Case: TC-SCR-EVAL-BO-006
 GET {{apiPrefix}}/back-office/screening-evaluations?priority=EMERGENCY&status=COMPLETED&page=0&size=20
 Authorization: Bearer {{accessToken}}
 
 ### Get full evaluation detail (scores, rule matches, flags, recommendations)
+# Test Case: TC-SCR-EVAL-BO-007
 GET {{apiPrefix}}/back-office/screening-evaluations/{{evaluationId}}
 Authorization: Bearer {{accessToken}}
 
@@ -175,6 +182,7 @@ Authorization: Bearer {{accessToken}}
 ### evaluation record and marks the old one SUPERSEDED, never overwrites
 ### it in place. Paste in the evaluationId from the checksum-mismatch
 ### simulation above.
+# Test Case: TC-SCR-EVAL-BO-008
 POST {{apiPrefix}}/back-office/screening-evaluations/PASTE_FAILED_EVALUATION_ID_HERE/retry
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -183,6 +191,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Administrative escalation — audit-only entry, no clinical change
 ### (any back-office role may do this)
+# Test Case: TC-SCR-EVAL-BO-009
 POST {{apiPrefix}}/back-office/screening-evaluations/{{evaluationId}}/escalate
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -195,6 +204,7 @@ Authorization: Bearer {{accessToken}}
 ### SCREENING_PRIORITY_OVERRIDE (only BACK_OFFICE_APPROVER/PLATFORM_ADMIN
 ### hold this by default); a BACK_OFFICE_REVIEWER account gets
 ### SCREENING_ESCALATION_NOT_CLINICAL here.
+# Test Case: TC-SCR-EVAL-BO-010
 POST {{apiPrefix}}/back-office/screening-evaluations/{{evaluationId}}/escalate
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}

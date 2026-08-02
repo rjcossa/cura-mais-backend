@@ -57,9 +57,7 @@ class IdentityCommandService:
     def __init__(self, role_service: RoleService) -> None:
         self._role_service = role_service
 
-    async def assign_role(
-        self, user_id: uuid.UUID, role_code: str, assigned_by: uuid.UUID | None
-    ) -> None:
+    async def assign_role(self, user_id: uuid.UUID, role_code: str, assigned_by: uuid.UUID | None) -> None:
         await self._role_service.assign_role(user_id, role_code, assigned_by)
 
     async def revoke_role(
@@ -72,9 +70,7 @@ class IdentityCommandService:
     ) -> None:
         await self._role_service.replace_role(user_id, old_role_code, new_role_code, changed_by)
 
-    async def suspend_user(
-        self, user_id: uuid.UUID, reason: str, suspended_by: uuid.UUID | None
-    ) -> None:
+    async def suspend_user(self, user_id: uuid.UUID, reason: str, suspended_by: uuid.UUID | None) -> None:
         await self._role_service.suspend_user(user_id, reason, suspended_by)
 
     async def activate_user(self, user_id: uuid.UUID, activated_by: uuid.UUID | None) -> None:

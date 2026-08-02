@@ -142,11 +142,15 @@ async def _make_publication_eligible_provider(client, session_factory):
         },
         headers=headers,
     )
-    await client.post("/api/v1/providers/me/languages", json={"languageCode": "pt", "proficiency": "NATIVE"}, headers=headers)
+    await client.post(
+        "/api/v1/providers/me/languages", json={"languageCode": "pt", "proficiency": "NATIVE"}, headers=headers
+    )
     ref = await client.get("/api/v1/reference-data/provider-specialities?providerType=DOCTOR&active=true")
     non_qualification_speciality = next(s for s in ref.json()["data"] if not s["requiresVerifiedQualification"])
     await client.post(
-        "/api/v1/providers/me/specialities", json={"specialityId": non_qualification_speciality["id"], "isPrimary": True}, headers=headers
+        "/api/v1/providers/me/specialities",
+        json={"specialityId": non_qualification_speciality["id"], "isPrimary": True},
+        headers=headers,
     )
     svc = await client.post(
         "/api/v1/providers/me/services",
@@ -178,7 +182,9 @@ async def _make_publication_eligible_provider(client, session_factory):
 
 async def test_publish_eligible_provider(client, session_factory):
     headers, provider_id = await _make_publication_eligible_provider(client, session_factory)
-    r = await client.post("/api/v1/providers/me/publication/publish", json={"confirmPublicProfile": True}, headers=headers)
+    r = await client.post(
+        "/api/v1/providers/me/publication/publish", json={"confirmPublicProfile": True}, headers=headers
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["publicationStatus"] == "PUBLISHED"
 

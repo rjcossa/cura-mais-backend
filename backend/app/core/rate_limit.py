@@ -77,9 +77,7 @@ class InMemoryRateLimiter:
             hits = [t for t in self._hits.get(key, []) if t >= window_start]
             if len(hits) >= policy.limit:
                 self._hits[key] = hits
-                raise RateLimitedError(
-                    f"Too many '{operation}' attempts. Please try again later."
-                )
+                raise RateLimitedError(f"Too many '{operation}' attempts. Please try again later.")
             hits.append(now)
             self._hits[key] = hits
 

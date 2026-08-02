@@ -14,7 +14,10 @@ _EVENT_TITLE = "Health Platform Appointment"  # spec 25.2 — never clinical con
 
 class ExternalCalendarService:
     def __init__(
-        self, calendar_repo: ExternalCalendarRepository, appointment_repo: AppointmentRepository, calendar_adapter: CalendarProviderPort
+        self,
+        calendar_repo: ExternalCalendarRepository,
+        appointment_repo: AppointmentRepository,
+        calendar_adapter: CalendarProviderPort,
     ) -> None:
         self._links = calendar_repo
         self._appointments = appointment_repo
@@ -50,7 +53,9 @@ class ExternalCalendarService:
             self._record_failure(link, exc, now=now)
         return link
 
-    async def update_after_reschedule(self, appointment: Appointment, *, now: datetime.datetime) -> list[AppointmentExternalCalendarLink]:
+    async def update_after_reschedule(
+        self, appointment: Appointment, *, now: datetime.datetime
+    ) -> list[AppointmentExternalCalendarLink]:
         links = await self._links.list_for_appointment(appointment.id)
         for link in links:
             if link.sync_status != "SYNCED" or not link.external_event_id:
@@ -64,7 +69,9 @@ class ExternalCalendarService:
                 self._record_failure(link, exc, now=now)
         return links
 
-    async def cancel_after_cancellation(self, appointment: Appointment, *, now: datetime.datetime) -> list[AppointmentExternalCalendarLink]:
+    async def cancel_after_cancellation(
+        self, appointment: Appointment, *, now: datetime.datetime
+    ) -> list[AppointmentExternalCalendarLink]:
         links = await self._links.list_for_appointment(appointment.id)
         for link in links:
             if not link.external_event_id:

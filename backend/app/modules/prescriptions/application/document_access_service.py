@@ -54,7 +54,9 @@ class DocumentAccessService:
         self._documents_port = documents
         self._settings = settings
 
-    async def request_generation(self, prescription_id: uuid.UUID, *, canonical_payload_hash: str, now: datetime.datetime) -> PrescriptionDocument:
+    async def request_generation(
+        self, prescription_id: uuid.UUID, *, canonical_payload_hash: str, now: datetime.datetime
+    ) -> PrescriptionDocument:
         """Called by the outbox dispatcher when it delivers
         `PrescriptionDocumentRequested` (spec 21.7: generation is
         asynchronous) — not from the request/response cycle that issued
@@ -71,7 +73,10 @@ class DocumentAccessService:
 
         document.generation_attempt_count += 1
         upload = await self._documents_port.create_upload_request(
-            document_type="PRESCRIPTION_PDF", file_name=f"{prescription_id}.pdf", mime_type="application/pdf", file_size=0
+            document_type="PRESCRIPTION_PDF",
+            file_name=f"{prescription_id}.pdf",
+            mime_type="application/pdf",
+            file_size=0,
         )
         status = await self._documents_port.confirm_upload(upload.document_id, checksum=canonical_payload_hash)
         document.document_id = upload.document_id
@@ -145,7 +150,9 @@ class DocumentAccessService:
             raise PrescriptionError.for_code("PRESCRIPTION_NOT_FOUND")
         return await self._grants.list_for_prescription(prescription_id)
 
-    async def revoke_grant(self, prescription_id: uuid.UUID, grant_id: uuid.UUID, *, patient_id: uuid.UUID, now: datetime.datetime) -> None:
+    async def revoke_grant(
+        self, prescription_id: uuid.UUID, grant_id: uuid.UUID, *, patient_id: uuid.UUID, now: datetime.datetime
+    ) -> None:
         prescription = await self._prescriptions.get_by_id(prescription_id)
         if prescription is None or prescription.patient_id != patient_id:
             raise PrescriptionError.for_code("PRESCRIPTION_NOT_FOUND")

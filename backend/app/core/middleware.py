@@ -18,9 +18,16 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import ASGIApp
 
+from app.core.config import get_settings
 from app.core.context import set_request_context
 
 RequestResponseEndpoint = Callable[[Request], Awaitable[Response]]
+
+# Two years, subdomains included, preload-eligible. Resolved once at import
+# rather than per response: it depends only on settings, and `get_settings()`
+# is itself cached.
+_HSTS_HEADER = b"max-age=63072000; includeSubDomains; preload"
+_hsts_value = _HSTS_HEADER if get_settings().is_production else None
 
 
 class RequestContextMiddleware:
@@ -50,6 +57,15 @@ class RequestContextMiddleware:
                 headers.append((b"x-content-type-options", b"nosniff"))
                 headers.append((b"x-frame-options", b"DENY"))
                 headers.append((b"referrer-policy", b"no-referrer"))
+                # HSTS is asserted by the application as well as the gateway:
+                # relying on the gateway alone means any deployment that
+                # bypasses it (a staging box, a misrouted ingress) silently
+                # loses transport protection. Production only — sending it
+                # over plain-HTTP local dev would pin `localhost` to HTTPS in
+                # the developer's browser and break every other local project
+                # on that origin.
+                if _hsts_value is not None:
+                    headers.append((b"strict-transport-security", _hsts_value))
             await send(message)
 
         await self.app(scope, receive, send_wrapper)

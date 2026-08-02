@@ -67,7 +67,12 @@ class RecordingService:
         self._realtime = realtime
 
     async def start(
-        self, consultation_id: uuid.UUID, *, provider_id: uuid.UUID, requested_by_user_id: uuid.UUID, now: datetime.datetime
+        self,
+        consultation_id: uuid.UUID,
+        *,
+        provider_id: uuid.UUID,
+        requested_by_user_id: uuid.UUID,
+        now: datetime.datetime,
     ) -> ConsultationRecording:
         consultation = await self._consultations.get_by_id_for_update(consultation_id)
         if consultation is None:
@@ -142,7 +147,9 @@ class RecordingService:
         )
         return recording
 
-    async def stop(self, consultation_id: uuid.UUID, *, provider_id: uuid.UUID, now: datetime.datetime) -> ConsultationRecording:
+    async def stop(
+        self, consultation_id: uuid.UUID, *, provider_id: uuid.UUID, now: datetime.datetime
+    ) -> ConsultationRecording:
         consultation = await self._consultations.get_by_id(consultation_id)
         if consultation is None:
             raise ConsultationError.for_code("CONSULTATION_NOT_FOUND")

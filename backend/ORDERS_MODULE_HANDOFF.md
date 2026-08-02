@@ -1,9 +1,9 @@
 # Orders Module — Handoff Document
 
 **Written:** 2026-07-26, first pass. **Updated:** 2026-07-26 (session 2),
-2026-07-30 (session 3), then **2026-07-30 again (session 4 — see
-"Session 4" immediately below, which built Iteration 4, prescription
-orders)**.
+2026-07-30 (sessions 3 and 4, the latter building Iteration 4 — prescription
+orders), then **2026-08-01 (production-readiness pass — no new iteration,
+but the outbox dispatcher now actually delivers; see immediately below)**.
 
 **Spec source:** `/Users/rjcossa/Downloads/health-platform-orders-backend-specification.md`
 (6,926 lines, sections 1-37). **The entire spec has been read** — no
@@ -12,6 +12,95 @@ written for a Java/Spring Boot stack and assumes several modules
 (Payments, Promotions, Delivery, Medication Catalogue, Marketplace Cart)
 that don't exist in this codebase; see "Architecture decisions" below for
 how it was adapted.
+
+## 2026-08-02 — `ALL_OR_NOTHING` checkout mode (no new iteration)
+
+A cross-module session working all four handoffs' outstanding lists (see
+`OUTSTANDING_WORK_REPORT_2026-08-02.md`). It took the one bounded item on
+this module's "Explicitly NOT built" list — `ALL_OR_NOTHING`, previously
+rejected at creation with `ORDER_CHECKOUT_MODE_NOT_SUPPORTED` — and left
+items 1-8 of "Suggested order" untouched. **No migration, no new
+permission, no new setting**; `checkout_mode` and its CHECK constraint have
+admitted both values since session 1.
+
+**What it does.** `ALL_OR_NOTHING` places the whole basket or none of it,
+failing with a new 409 `ORDER_CHECKOUT_ALL_OR_NOTHING_UNAVAILABLE` whose
+`details` say which of the two reasons applies:
+
+- `CHECKOUT_ITEM_NOT_PLACEABLE` — any checkout item is not `VALID` at
+  submission. Placement otherwise silently drops non-`VALID` lines, which
+  is BEST_EFFORT's whole point and exactly what this mode forbids (a
+  prescription-required line with nothing attached is the common case).
+- `SELLER_GROUP_NOT_PLACEABLE` — a branch group failed offer
+  re-validation or stock reservation. BEST_EFFORT records it as a
+  `REJECTED` seller order alongside its healthy siblings; here it aborts
+  the placement.
+
+**The one structural change, and the reason for it.** Stock reservation
+now runs for **every** branch group *before* the first `Order` row is
+written (`_reserve_groups` / `_GroupReservation`), rather than inline in
+the per-group build loop. `get_db` **commits rather than rolls back on an
+expected `AppError`** (services routinely stage side effects alongside a
+business rejection — see its docstring), so an aborting placement cannot
+rely on a rollback to undo reservations it already took: it releases them
+explicitly, and it must have nothing else half-written. Hence reserve
+first, decide, then build.
+
+Per-group semantics are unchanged in both modes: one unreservable line
+still rejects its whole branch group and releases what that group had
+taken, because partial-group splitting needs the change-request machinery
+item 1 owns.
+
+**Tests:** four in `tests/test_orders_module.py` — a two-seller
+ALL_OR_NOTHING placement succeeding, a failed one leaving *no* order and
+*zero* reserved stock on the healthy branch (with the checkout still
+usable), an unattached prescription line refusing placement, and an
+unknown mode still 422ing. `test_multi_seller_checkout_creates_one_order_two_seller_orders`
+and the BEST_EFFORT rejection tests all still pass, which is what the
+reservation restructure needed to prove.
+
+## 2026-08-01 — production-readiness pass (no new iteration)
+
+A repo-wide remediation pass (see `PRODUCTION_READINESS.md`) touched this
+module in one substantive way, plus one that removes a long-standing tax.
+
+**The outbox dispatcher was a silent no-op, and now delivers.**
+`application/outbox_dispatcher.py`'s `_deliver` was `return None`: every
+row was marked `PROCESSED` without anything happening, so **no customer was
+ever notified of order placement, payment, confirmation, readiness,
+cancellation or refund.** The rows were always written correctly — only
+delivery was missing.
+
+It now follows Appointments' dispatcher as its template:
+
+- `_CUSTOMER_NOTIFICATIONS` maps 19 customer-facing event types to a
+  notification template code and channel. Everything else
+  (`CHECKOUT_CREATED`, `SELLER_ORDER_CREATED`, the reconciliation signals,
+  ...) is an audit/projection row or a seller-side workflow signal and stays
+  silent — but now by an explicit table lookup that misses, not by a
+  function that ignores its argument.
+- `_resolve_customer_user_id` walks `customerUserId` -> `orderId` ->
+  `sellerOrderId` -> `orders.customer_user_id`, so a service does not have
+  to remember to denormalise the recipient into every payload. Several
+  events (`SellerOrderConfirmed` among them) carry only a seller order id.
+- A payload may still override with its own `notificationCommand`/
+  `channel`, so a later iteration can pick a more specific template without
+  touching the table.
+
+Two things deliberately left as-is: **seller-facing notifications are not
+delivered** (a seller is a pharmacy reached through its own staff records,
+not a single `users` row — picking the right recipient among them is a
+design decision this port does not carry), and `get_sms_adapter()` remains
+a stdout mock, so this makes the module *correct*, not yet *delivering to
+real phones*.
+
+Three tests cover it in `tests/test_orders_module.py` (search `outbox`):
+delivery of `OrderPlaced`, recipient resolution from a seller-order-only
+payload, and the deliberate silence on audit-only events.
+
+**Also:** the `fk_pharmacy_order_inventory_reservation` autogenerate
+artifact that every migration in this repo had to hand-strip is gone — see
+"Suggested order" item 7 for what that changes.
 
 ## Session 4 (2026-07-30) — what changed
 
@@ -428,8 +517,8 @@ below):
   physical batch gets consumed is a picking concern Pharmacies owns.
 - `DELIVERY` fulfilment mode — rejected with `ORDER_FULFILMENT_MODE_NOT_SUPPORTED`.
   Only `COLLECTION` works.
-- `ALL_OR_NOTHING` checkout mode — rejected with `ORDER_CHECKOUT_MODE_NOT_SUPPORTED`.
-  Only `BEST_EFFORT` works.
+- ~~`ALL_OR_NOTHING` checkout mode~~ — **built 2026-08-02**, see the
+  section at the top of this document. Both modes work now.
 - Tax, promotions, delivery fees — always zero; no calculation happens.
 - Seller return decisions (spec 12.10) — needs the returns aggregate.
 - Back-office saga detail/retry (13.3, 13.4), standalone refunds (13.6),
@@ -950,9 +1039,17 @@ renumbered.
    chose documentation over deletion because of concurrent work in flight;
    if that's no longer a concern, deleting them would also let
    Orders' `ix_orders_cancellations_order` index be renamed back to the
-   spec's own `ix_order_cancellations_order`, and would remove the
+   spec's own `ix_order_cancellations_order`.
+
+   **Update 2026-08-01:** the third reason this listed — the
    `fk_pharmacy_order_inventory_reservation` autogenerate artifact that
-   every migration in this repo currently has to strip by hand.
+   every migration had to strip by hand — is **gone**. The production-
+   readiness pass created the constraint for real in migration
+   `c4b1e07a92f3`, and added an `include_object` hook to `alembic/env.py`
+   for Nutrition's hand-written expression index. `alembic check` now
+   passes, and `--autogenerate` output needs no hand-stripping. This item
+   is therefore pure tidiness now, not a recurring tax — its priority drops
+   accordingly.
 8. **Partial prescription fulfilment**, if it turns out to matter. An
    allocation currently claims exactly the order line's quantity, so
    "dispense 20 of the 30 authorised" has no path. It needs item 1's

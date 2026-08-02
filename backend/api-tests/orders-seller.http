@@ -36,6 +36,7 @@
 
 ### Log in as pharmacy staff
 # @name sellerLogin
+# Test Case: TC-ORD-SE-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -55,12 +56,14 @@ Content-Type: application/json
 ### Search this pharmacy's seller orders
 ### Covers every branch of the pharmacy, not just one. Another pharmacy's
 ### seller orders are never returned.
+# Test Case: TC-ORD-SE-002
 GET {{apiPrefix}}/seller-orders?page=0&size=50
 Authorization: Bearer {{sellerToken}}
 
 ###
 
 ### Filter by commercial status
+# Test Case: TC-ORD-SE-003
 GET {{apiPrefix}}/seller-orders?commercial_status=CONFIRMED
 Authorization: Bearer {{sellerToken}}
 
@@ -69,6 +72,7 @@ Authorization: Bearer {{sellerToken}}
 ### Get one seller order
 ### Another pharmacy's seller order returns 403 SELLER_ORDER_SCOPE_DENIED.
 # @name getSellerOrder
+# Test Case: TC-ORD-SE-004
 GET {{apiPrefix}}/seller-orders/{{sellerOrderId}}
 Authorization: Bearer {{sellerToken}}
 
@@ -85,6 +89,7 @@ Authorization: Bearer {{sellerToken}}
 ### (which refunds), not rejected, and attempting it returns 409
 ### SELLER_ORDER_ACTION_NOT_ALLOWED. Releases the reservation.
 ### `customerMessage` is customer-visible; `internalComments` never is.
+# Test Case: TC-ORD-SE-005
 POST {{apiPrefix}}/seller-orders/{{sellerOrderId}}/reject
 Authorization: Bearer {{sellerToken}}
 Content-Type: application/json
@@ -107,6 +112,7 @@ If-Match: "{{sellerOrderVersion}}"
 ### about a concurrent change instead of overwriting it. A malformed value
 ### is rejected rather than ignored.
 # @name startFulfilment
+# Test Case: TC-ORD-SE-006
 POST {{apiPrefix}}/seller-orders/{{sellerOrderId}}/fulfilment/start
 Authorization: Bearer {{sellerToken}}
 If-Match: "{{sellerOrderVersion}}"
@@ -115,6 +121,7 @@ If-Match: "{{sellerOrderVersion}}"
 
 ### Mark ready — PROCESSING -> READY (fulfilment READY_FOR_COLLECTION)
 # @name markReady
+# Test Case: TC-ORD-SE-007
 POST {{apiPrefix}}/seller-orders/{{sellerOrderId}}/ready
 Authorization: Bearer {{sellerToken}}
 
@@ -123,6 +130,7 @@ Authorization: Bearer {{sellerToken}}
 ### Record collection — READY -> COMPLETED (fulfilment COLLECTED)
 ### The edge that lets the parent order finally derive FULFILLED. Sets
 ### fulfilledQuantity on every approved item and settlement ELIGIBLE.
+# Test Case: TC-ORD-SE-008
 POST {{apiPrefix}}/seller-orders/{{sellerOrderId}}/collected
 Authorization: Bearer {{sellerToken}}
 
@@ -137,6 +145,7 @@ Authorization: Bearer {{sellerToken}}
 ### cancel from PROCESSING and READY, because they're the ones who can
 ### actually stop the work. Committed stock is returned to on-hand and any
 ### capture is refunded.
+# Test Case: TC-ORD-SE-009
 POST {{apiPrefix}}/seller-orders/{{sellerOrderId}}/cancel
 Authorization: Bearer {{sellerToken}}
 Content-Type: application/json
@@ -172,6 +181,7 @@ Content-Type: application/json
 @rxSellerOrderId = REPLACE_WITH_AWAITING_SELLER_SELLER_ORDER_ID
 
 ### List a seller order's prescription allocations (the dispensing queue view)
+# Test Case: TC-ORD-SE-010
 GET {{apiPrefix}}/seller-orders/{{rxSellerOrderId}}/prescription-allocations
 Authorization: Bearer {{sellerToken}}
 
@@ -184,6 +194,7 @@ Authorization: Bearer {{sellerToken}}
 ### will not default them on a pharmacist's behalf.
 ### Resolves the SELLER_RESPONSE_REQUIRED action, opens the customer's
 ### PAYMENT_REQUIRED one, and only then starts the payment clock.
+# Test Case: TC-ORD-SE-011
 POST {{apiPrefix}}/seller-orders/{{rxSellerOrderId}}/accept
 Authorization: Bearer {{sellerToken}}
 Content-Type: application/json
@@ -203,6 +214,7 @@ If-Match: "0"
 ### reserved stock and, where a review already exists, records the refusal
 ### in Prescriptions — the prescription itself is left untouched and fully
 ### available, so the patient can take it elsewhere.
+# Test Case: TC-ORD-SE-012
 POST {{apiPrefix}}/seller-orders/{{rxSellerOrderId}}/reject
 Authorization: Bearer {{sellerToken}}
 Content-Type: application/json

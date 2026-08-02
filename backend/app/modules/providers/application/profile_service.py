@@ -186,12 +186,22 @@ class ProfileService:
         provider.activated_at = now
 
         await self._write_status_history(
-            provider, "VERIFICATION_STATUS", prev_verification, "VERIFIED",
-            source_type="ONBOARDING_APPROVAL", source_reference=source_reference, changed_by=changed_by,
+            provider,
+            "VERIFICATION_STATUS",
+            prev_verification,
+            "VERIFIED",
+            source_type="ONBOARDING_APPROVAL",
+            source_reference=source_reference,
+            changed_by=changed_by,
         )
         await self._write_status_history(
-            provider, "PROFILE_STATUS", prev_profile, "ACTIVE",
-            source_type="ONBOARDING_APPROVAL", source_reference=source_reference, changed_by=changed_by,
+            provider,
+            "PROFILE_STATUS",
+            prev_profile,
+            "ACTIVE",
+            source_type="ONBOARDING_APPROVAL",
+            source_reference=source_reference,
+            changed_by=changed_by,
         )
         await self._completeness.refresh(provider)
 
@@ -224,13 +234,23 @@ class ProfileService:
         provider.activated_at = now
 
         await self._write_status_history(
-            provider, "VERIFICATION_STATUS", prev_verification, "CONDITIONALLY_VERIFIED",
-            source_type="ONBOARDING_APPROVAL", source_reference=source_reference, changed_by=changed_by,
+            provider,
+            "VERIFICATION_STATUS",
+            prev_verification,
+            "CONDITIONALLY_VERIFIED",
+            source_type="ONBOARDING_APPROVAL",
+            source_reference=source_reference,
+            changed_by=changed_by,
             comments=f"conditions={conditions}" if conditions else None,
         )
         await self._write_status_history(
-            provider, "PROFILE_STATUS", prev_profile, "ACTIVE",
-            source_type="ONBOARDING_APPROVAL", source_reference=source_reference, changed_by=changed_by,
+            provider,
+            "PROFILE_STATUS",
+            prev_profile,
+            "ACTIVE",
+            source_type="ONBOARDING_APPROVAL",
+            source_reference=source_reference,
+            changed_by=changed_by,
         )
         await self._completeness.refresh(provider)
 
@@ -264,22 +284,42 @@ class ProfileService:
         provider.suspended_at = datetime.datetime.now(datetime.UTC)
 
         await self._write_status_history(
-            provider, "VERIFICATION_STATUS", prev_verification, "SUSPENDED",
-            reason_code=reason_code, comments=comments, source_type=source_type,
-            source_reference=source_reference, changed_by=changed_by,
+            provider,
+            "VERIFICATION_STATUS",
+            prev_verification,
+            "SUSPENDED",
+            reason_code=reason_code,
+            comments=comments,
+            source_type=source_type,
+            source_reference=source_reference,
+            changed_by=changed_by,
         )
         await self._write_status_history(
-            provider, "PROFILE_STATUS", prev_profile, "SUSPENDED",
-            reason_code=reason_code, comments=comments, source_type=source_type,
-            source_reference=source_reference, changed_by=changed_by,
+            provider,
+            "PROFILE_STATUS",
+            prev_profile,
+            "SUSPENDED",
+            reason_code=reason_code,
+            comments=comments,
+            source_type=source_type,
+            source_reference=source_reference,
+            changed_by=changed_by,
         )
         if prev_publication != "HIDDEN":
             await self._write_status_history(
-                provider, "PUBLICATION_STATUS", prev_publication, "HIDDEN",
-                reason_code=reason_code, comments=comments, source_type=source_type,
-                source_reference=source_reference, changed_by=changed_by,
+                provider,
+                "PUBLICATION_STATUS",
+                prev_publication,
+                "HIDDEN",
+                reason_code=reason_code,
+                comments=comments,
+                source_type=source_type,
+                source_reference=source_reference,
+                changed_by=changed_by,
             )
-            await self._record_publication_history(provider, "HIDDEN", reason_code=reason_code, comments=comments, performed_by=changed_by)
+            await self._record_publication_history(
+                provider, "HIDDEN", reason_code=reason_code, comments=comments, performed_by=changed_by
+            )
 
         await self._outbox.enqueue(
             ProviderEvent.SUSPENDED,
@@ -306,12 +346,22 @@ class ProfileService:
         provider.suspended_at = None
 
         await self._write_status_history(
-            provider, "VERIFICATION_STATUS", prev_verification, "VERIFIED",
-            source_type="ONBOARDING_REINSTATEMENT", source_reference=source_reference, changed_by=changed_by,
+            provider,
+            "VERIFICATION_STATUS",
+            prev_verification,
+            "VERIFIED",
+            source_type="ONBOARDING_REINSTATEMENT",
+            source_reference=source_reference,
+            changed_by=changed_by,
         )
         await self._write_status_history(
-            provider, "PROFILE_STATUS", prev_profile, "ACTIVE",
-            source_type="ONBOARDING_REINSTATEMENT", source_reference=source_reference, changed_by=changed_by,
+            provider,
+            "PROFILE_STATUS",
+            prev_profile,
+            "ACTIVE",
+            source_type="ONBOARDING_REINSTATEMENT",
+            source_reference=source_reference,
+            changed_by=changed_by,
         )
         await self._completeness.refresh(provider)
 
@@ -344,16 +394,26 @@ class ProfileService:
         provider.profile_status = target_profile_status
         provider.publication_status = "HIDDEN"
 
-        await self._write_status_history(provider, "VERIFICATION_STATUS", prev_verification, "EXPIRED", source_type="CREDENTIAL_EXPIRY")
+        await self._write_status_history(
+            provider, "VERIFICATION_STATUS", prev_verification, "EXPIRED", source_type="CREDENTIAL_EXPIRY"
+        )
         if prev_profile != target_profile_status:
-            await self._write_status_history(provider, "PROFILE_STATUS", prev_profile, target_profile_status, source_type="CREDENTIAL_EXPIRY")
+            await self._write_status_history(
+                provider, "PROFILE_STATUS", prev_profile, target_profile_status, source_type="CREDENTIAL_EXPIRY"
+            )
         if prev_publication != "HIDDEN":
-            await self._write_status_history(provider, "PUBLICATION_STATUS", prev_publication, "HIDDEN", source_type="CREDENTIAL_EXPIRY")
-            await self._record_publication_history(provider, "HIDDEN", reason_code="CREDENTIAL_EXPIRED", comments=None, performed_by=None)
+            await self._write_status_history(
+                provider, "PUBLICATION_STATUS", prev_publication, "HIDDEN", source_type="CREDENTIAL_EXPIRY"
+            )
+            await self._record_publication_history(
+                provider, "HIDDEN", reason_code="CREDENTIAL_EXPIRED", comments=None, performed_by=None
+            )
 
     # --- Publication history / hide (spec 19.4) ----------------------------------
 
-    async def hide_provider(self, provider: Provider, *, reason_code: str, comments: str | None, changed_by: uuid.UUID | None) -> None:
+    async def hide_provider(
+        self, provider: Provider, *, reason_code: str, comments: str | None, changed_by: uuid.UUID | None
+    ) -> None:
         """Administrative hide (spec 19.4) — publication only, does not
         revoke professional approval (verification/profile status untouched).
         """
@@ -364,10 +424,18 @@ class ProfileService:
         provider.publication_status = "HIDDEN"
 
         await self._write_status_history(
-            provider, "PUBLICATION_STATUS", prev_publication, "HIDDEN",
-            reason_code=reason_code, comments=comments, source_type="BACK_OFFICE", changed_by=changed_by,
+            provider,
+            "PUBLICATION_STATUS",
+            prev_publication,
+            "HIDDEN",
+            reason_code=reason_code,
+            comments=comments,
+            source_type="BACK_OFFICE",
+            changed_by=changed_by,
         )
-        await self._record_publication_history(provider, "HIDDEN", reason_code=reason_code, comments=comments, performed_by=changed_by)
+        await self._record_publication_history(
+            provider, "HIDDEN", reason_code=reason_code, comments=comments, performed_by=changed_by
+        )
 
         await self._outbox.enqueue(
             ProviderEvent.HIDDEN,
@@ -405,7 +473,13 @@ class ProfileService:
         )
 
     async def _record_publication_history(
-        self, provider: Provider, action: str, *, reason_code: str | None, comments: str | None, performed_by: uuid.UUID | None
+        self,
+        provider: Provider,
+        action: str,
+        *,
+        reason_code: str | None,
+        comments: str | None,
+        performed_by: uuid.UUID | None,
     ) -> None:
         await self._providers.add_publication_history(
             ProviderPublicationHistory(

@@ -60,7 +60,9 @@ async def test_claim_application(client, session_factory):
     application_id, _, _ = await _submitted_application(client, session_factory)
     reviewer_id, reviewer_headers = await _reviewer(session_factory)
 
-    r = await client.post(f"/api/v1/back-office/onboarding/applications/{application_id}/claim", headers=reviewer_headers)
+    r = await client.post(
+        f"/api/v1/back-office/onboarding/applications/{application_id}/claim", headers=reviewer_headers
+    )
     assert r.status_code == 200
 
 
@@ -69,10 +71,14 @@ async def test_second_claim_of_same_application_rejected(client, session_factory
     _, reviewer1_headers = await _reviewer(session_factory)
     _, reviewer2_headers = await _reviewer(session_factory)
 
-    r1 = await client.post(f"/api/v1/back-office/onboarding/applications/{application_id}/claim", headers=reviewer1_headers)
+    r1 = await client.post(
+        f"/api/v1/back-office/onboarding/applications/{application_id}/claim", headers=reviewer1_headers
+    )
     assert r1.status_code == 200
 
-    r2 = await client.post(f"/api/v1/back-office/onboarding/applications/{application_id}/claim", headers=reviewer2_headers)
+    r2 = await client.post(
+        f"/api/v1/back-office/onboarding/applications/{application_id}/claim", headers=reviewer2_headers
+    )
     assert r2.status_code == 409
     assert r2.json()["error"]["code"] == "ONBOARDING_APPLICATION_ALREADY_ASSIGNED"
 

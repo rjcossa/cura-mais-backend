@@ -41,9 +41,7 @@ async def assign_role(
     auth: Annotated[CurrentAuth, Depends(require_permission("ROLE_ASSIGN"))],
     service: Annotated[RoleService, Depends(get_role_service)],
 ):
-    await service.assign_role(
-        user_id, body.role_code, auth.user.id, expires_at=body.expires_at, reason=body.reason
-    )
+    await service.assign_role(user_id, body.role_code, auth.user.id, expires_at=body.expires_at, reason=body.reason)
     return success({"assigned": True})
 
 

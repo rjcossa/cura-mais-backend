@@ -1,16 +1,16 @@
 """Enum value sets for the Prescriptions module (spec sections 5-6).
 
-Plain `str, Enum` classes transcribed directly from the spec's CHECK
+Plain `StrEnum` classes transcribed directly from the spec's CHECK
 constraints, same convention as every other module's `domain/enums.py`
 (e.g. `app.modules.consultations.domain.enums`).
 """
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class PrescriptionType(str, Enum):
+class PrescriptionType(StrEnum):
     """Spec section 15.2 `prescription_type` check."""
 
     STANDARD = "STANDARD"
@@ -26,7 +26,7 @@ class PrescriptionType(str, Enum):
 CONTROLLED_PRESCRIPTION_TYPES: frozenset[str] = frozenset({PrescriptionType.CONTROLLED.value})
 
 
-class PrescriptionIntent(str, Enum):
+class PrescriptionIntent(StrEnum):
     """Spec section 15.2 `intent` check."""
 
     ORIGINAL_ORDER = "ORIGINAL_ORDER"
@@ -35,7 +35,7 @@ class PrescriptionIntent(str, Enum):
     REPLACEMENT = "REPLACEMENT"
 
 
-class ClinicalStatus(str, Enum):
+class ClinicalStatus(StrEnum):
     """Spec section 6.1. `DISCARDED` is not in the original spec list — it
     was added (migration f4c9c4edb6b0) as the only status a draft that
     never reached `ISSUED` can transition to when abandoned; see
@@ -59,7 +59,7 @@ EDITABLE_CLINICAL_STATUSES: frozenset[str] = frozenset(
 DISPENSABLE_CLINICAL_STATUSES: frozenset[str] = frozenset({ClinicalStatus.ISSUED.value})
 
 
-class FulfilmentStatus(str, Enum):
+class FulfilmentStatus(StrEnum):
     """Spec section 6.2."""
 
     NOT_DISPENSED = "NOT_DISPENSED"
@@ -68,7 +68,7 @@ class FulfilmentStatus(str, Enum):
     DISPENSING_BLOCKED = "DISPENSING_BLOCKED"
 
 
-class ValidationResult(str, Enum):
+class ValidationResult(StrEnum):
     """Spec section 6.3."""
 
     PENDING = "PENDING"
@@ -79,7 +79,7 @@ class ValidationResult(str, Enum):
     STALE = "STALE"
 
 
-class ValidationScope(str, Enum):
+class ValidationScope(StrEnum):
     """Spec section 15.5 `validation_scope` check."""
 
     STRUCTURAL = "STRUCTURAL"
@@ -89,7 +89,7 @@ class ValidationScope(str, Enum):
     FINAL_ISSUE = "FINAL_ISSUE"
 
 
-class FindingSeverity(str, Enum):
+class FindingSeverity(StrEnum):
     """Spec section 6.4."""
 
     INFO = "INFO"
@@ -102,11 +102,15 @@ class FindingSeverity(str, Enum):
 # Spec 8.7's severity -> "issue allowed?" policy table.
 ISSUE_BLOCKING_SEVERITIES: frozenset[str] = frozenset({FindingSeverity.HARD_STOP.value})
 ACTIONABLE_SEVERITIES: frozenset[str] = frozenset(
-    {FindingSeverity.REQUIRES_ACKNOWLEDGEMENT.value, FindingSeverity.OVERRIDE_REQUIRED.value, FindingSeverity.HARD_STOP.value}
+    {
+        FindingSeverity.REQUIRES_ACKNOWLEDGEMENT.value,
+        FindingSeverity.OVERRIDE_REQUIRED.value,
+        FindingSeverity.HARD_STOP.value,
+    }
 )
 
 
-class FindingStatus(str, Enum):
+class FindingStatus(StrEnum):
     """Spec section 6.5."""
 
     OPEN = "OPEN"
@@ -116,7 +120,7 @@ class FindingStatus(str, Enum):
     NOT_APPLICABLE = "NOT_APPLICABLE"
 
 
-class SafetyAcknowledgementAction(str, Enum):
+class SafetyAcknowledgementAction(StrEnum):
     """Spec section 5.6 / 15.7 `action` check."""
 
     ACKNOWLEDGED = "ACKNOWLEDGED"
@@ -125,7 +129,7 @@ class SafetyAcknowledgementAction(str, Enum):
     NOT_APPLICABLE = "NOT_APPLICABLE"
 
 
-class AccessGrantStatus(str, Enum):
+class AccessGrantStatus(StrEnum):
     """Spec section 6.6."""
 
     ACTIVE = "ACTIVE"
@@ -134,7 +138,7 @@ class AccessGrantStatus(str, Enum):
     CONSUMED = "CONSUMED"
 
 
-class AccessGrantPurpose(str, Enum):
+class AccessGrantPurpose(StrEnum):
     """Spec section 15.10 `purpose` check."""
 
     DISPENSING = "DISPENSING"
@@ -142,7 +146,7 @@ class AccessGrantPurpose(str, Enum):
     PRICE_QUOTE = "PRICE_QUOTE"
 
 
-class PharmacyReviewStatus(str, Enum):
+class PharmacyReviewStatus(StrEnum):
     """Spec section 5.9 / 6.x."""
 
     PENDING = "PENDING"
@@ -154,7 +158,7 @@ class PharmacyReviewStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class ClarificationActorType(str, Enum):
+class ClarificationActorType(StrEnum):
     """Spec section 15.12 `opened_by_actor_type`/`target_actor_type` check."""
 
     PHARMACIST = "PHARMACIST"
@@ -163,7 +167,7 @@ class ClarificationActorType(str, Enum):
     BACK_OFFICE = "BACK_OFFICE"
 
 
-class ClarificationStatus(str, Enum):
+class ClarificationStatus(StrEnum):
     """Spec section 15.12 `status` check."""
 
     OPEN = "OPEN"
@@ -175,14 +179,14 @@ class ClarificationStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class SubstitutionDecision(str, Enum):
+class SubstitutionDecision(StrEnum):
     """Spec section 15.13 `patient_decision`/`prescriber_decision` check."""
 
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
 
 
-class SubstitutionStatus(str, Enum):
+class SubstitutionStatus(StrEnum):
     """Spec section 6.8."""
 
     PROPOSED = "PROPOSED"
@@ -194,7 +198,7 @@ class SubstitutionStatus(str, Enum):
     EXPIRED = "EXPIRED"
 
 
-class DispenseClaimStatus(str, Enum):
+class DispenseClaimStatus(StrEnum):
     """Spec section 6.7."""
 
     ACTIVE = "ACTIVE"
@@ -204,7 +208,7 @@ class DispenseClaimStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class FulfilmentMode(str, Enum):
+class FulfilmentMode(StrEnum):
     """Spec section 15.16 `fulfilment_mode` check."""
 
     COLLECTION = "COLLECTION"
@@ -212,7 +216,7 @@ class FulfilmentMode(str, Enum):
     ADMINISTERED_ON_SITE = "ADMINISTERED_ON_SITE"
 
 
-class DocumentGenerationStatus(str, Enum):
+class DocumentGenerationStatus(StrEnum):
     """Spec section 15.9 `generation_status` check."""
 
     PENDING = "PENDING"
@@ -222,7 +226,7 @@ class DocumentGenerationStatus(str, Enum):
     INVALIDATED = "INVALIDATED"
 
 
-class DocumentType(str, Enum):
+class DocumentType(StrEnum):
     """Spec section 15.9 `document_type` check."""
 
     PRESCRIPTION_PDF = "PRESCRIPTION_PDF"
@@ -230,7 +234,7 @@ class DocumentType(str, Enum):
     PHARMACY_COPY = "PHARMACY_COPY"
 
 
-class SignatureVerificationStatus(str, Enum):
+class SignatureVerificationStatus(StrEnum):
     """Spec section 15.8 `verification_status` check."""
 
     VALID = "VALID"
@@ -239,7 +243,7 @@ class SignatureVerificationStatus(str, Enum):
     VERIFICATION_ERROR = "VERIFICATION_ERROR"
 
 
-class ItemStatus(str, Enum):
+class ItemStatus(StrEnum):
     """Spec section 15.3 `item_status` check."""
 
     ACTIVE = "ACTIVE"
@@ -247,14 +251,14 @@ class ItemStatus(str, Enum):
     SUPERSEDED = "SUPERSEDED"
 
 
-class StatusDimension(str, Enum):
+class StatusDimension(StrEnum):
     """Spec section 15.19 `status_dimension` check."""
 
     CLINICAL_STATUS = "CLINICAL_STATUS"
     FULFILMENT_STATUS = "FULFILMENT_STATUS"
 
 
-class StatusActorType(str, Enum):
+class StatusActorType(StrEnum):
     """Spec section 15.19 `actor_type` check."""
 
     PRESCRIBER = "PRESCRIBER"

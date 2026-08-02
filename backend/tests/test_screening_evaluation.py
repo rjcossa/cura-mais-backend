@@ -18,7 +18,13 @@ from tests.conftest import (
 
 
 def leaf(reference, operator, value=None, value_type="string", source_type="ANSWER"):
-    return {"sourceType": source_type, "reference": reference, "operator": operator, "value": value, "valueType": value_type}
+    return {
+        "sourceType": source_type,
+        "reference": reference,
+        "operator": operator,
+        "value": value,
+        "valueType": value_type,
+    }
 
 
 def group(operator, *conditions):
@@ -30,7 +36,14 @@ def action(action_type, **parameters):
 
 
 def rule(code, category, priority, condition, actions, stop_on_match=False):
-    return {"code": code, "category": category, "priority": priority, "condition": condition, "actions": actions, "stopOnMatch": stop_on_match}
+    return {
+        "code": code,
+        "category": category,
+        "priority": priority,
+        "condition": condition,
+        "actions": actions,
+        "stopOnMatch": stop_on_match,
+    }
 
 
 async def _backoffice_headers(session_factory):
@@ -44,7 +57,15 @@ async def _patient(session_factory):
     return patient_id, headers
 
 
-async def _register_definition(client, headers, *, rules, checksum="checksum-v1", default_priority="STANDARD", default_booking_eligibility="ALLOWED"):
+async def _register_definition(
+    client,
+    headers,
+    *,
+    rules,
+    checksum="checksum-v1",
+    default_priority="STANDARD",
+    default_booking_eligibility="ALLOWED",
+):
     version_id = uuid.uuid4()
     body = {
         "versionId": str(version_id),
@@ -60,7 +81,19 @@ async def _register_definition(client, headers, *, rules, checksum="checksum-v1"
     return version_id
 
 
-async def _simulate(client, headers, *, version_id, patient_id, answers, provider_id=None, appointment_id=None, expected_checksum=None, snapshot_id=None, event_id=None):
+async def _simulate(
+    client,
+    headers,
+    *,
+    version_id,
+    patient_id,
+    answers,
+    provider_id=None,
+    appointment_id=None,
+    expected_checksum=None,
+    snapshot_id=None,
+    event_id=None,
+):
     body = {
         "eventId": str(event_id or uuid.uuid4()),
         "responseSnapshotId": str(snapshot_id or uuid.uuid4()),
@@ -74,7 +107,9 @@ async def _simulate(client, headers, *, version_id, patient_id, answers, provide
         body["appointmentId"] = str(appointment_id)
     if expected_checksum is not None:
         body["expectedDefinitionChecksum"] = expected_checksum
-    r = await client.post("/api/v1/back-office/screening-evaluations/simulate-response-submitted", json=body, headers=headers)
+    r = await client.post(
+        "/api/v1/back-office/screening-evaluations/simulate-response-submitted", json=body, headers=headers
+    )
     return r
 
 
@@ -94,7 +129,12 @@ async def test_successful_standard_evaluation(client, session_factory):
                 [
                     action("SET_PRIORITY", priority="STANDARD"),
                     action("SET_BOOKING_ELIGIBILITY", bookingEligibility="ALLOWED"),
-                    action("ADD_RECOMMENDATION", code="STANDARD_OK", audience="PATIENT", messageTemplateCode="PROCEED_TO_STANDARD_CONSULTATION"),
+                    action(
+                        "ADD_RECOMMENDATION",
+                        code="STANDARD_OK",
+                        audience="PATIENT",
+                        messageTemplateCode="PROCEED_TO_STANDARD_CONSULTATION",
+                    ),
                 ],
             )
         ],
@@ -126,8 +166,24 @@ async def test_duplicate_event_is_idempotent(client, session_factory):
 
     event_id = uuid.uuid4()
     snapshot_id = uuid.uuid4()
-    r1 = await _simulate(client, bo_headers, version_id=version_id, patient_id=patient_id, answers={"a": 1}, event_id=event_id, snapshot_id=snapshot_id)
-    r2 = await _simulate(client, bo_headers, version_id=version_id, patient_id=patient_id, answers={"a": 1}, event_id=event_id, snapshot_id=snapshot_id)
+    r1 = await _simulate(
+        client,
+        bo_headers,
+        version_id=version_id,
+        patient_id=patient_id,
+        answers={"a": 1},
+        event_id=event_id,
+        snapshot_id=snapshot_id,
+    )
+    r2 = await _simulate(
+        client,
+        bo_headers,
+        version_id=version_id,
+        patient_id=patient_id,
+        answers={"a": 1},
+        event_id=event_id,
+        snapshot_id=snapshot_id,
+    )
     assert r1.status_code == 200 and r2.status_code == 200
     assert r1.json()["data"]["evaluationId"] == r2.json()["data"]["evaluationId"]
 
@@ -207,7 +263,9 @@ async def test_definition_checksum_mismatch_fails_safe(client, session_factory):
     patient_id, _ = await _patient(session_factory)
     version_id = await _register_definition(client, bo_headers, rules=[], checksum="checksum-current")
 
-    r = await _simulate(client, bo_headers, version_id=version_id, patient_id=patient_id, answers={}, expected_checksum="checksum-stale")
+    r = await _simulate(
+        client, bo_headers, version_id=version_id, patient_id=patient_id, answers={}, expected_checksum="checksum-stale"
+    )
     assert r.status_code == 200, r.text
     body = r.json()["data"]
     assert body["status"] == "FAILED"
@@ -247,7 +305,12 @@ async def test_emergency_rule_takes_precedence_over_standard(client, session_fac
                 [
                     action("SET_PRIORITY", priority="EMERGENCY"),
                     action("ADD_FLAG", code="POSSIBLE_EMERGENCY", severity="CRITICAL"),
-                    action("ADD_RECOMMENDATION", code="SEEK_HELP", audience="PATIENT", messageTemplateCode="SEEK_EMERGENCY_HELP"),
+                    action(
+                        "ADD_RECOMMENDATION",
+                        code="SEEK_HELP",
+                        audience="PATIENT",
+                        messageTemplateCode="SEEK_EMERGENCY_HELP",
+                    ),
                 ],
                 stop_on_match=True,
             ),
@@ -261,7 +324,9 @@ async def test_emergency_rule_takes_precedence_over_standard(client, session_fac
         ],
     )
 
-    r = await _simulate(client, bo_headers, version_id=version_id, patient_id=patient_id, answers={"severeChestPain": True})
+    r = await _simulate(
+        client, bo_headers, version_id=version_id, patient_id=patient_id, answers={"severeChestPain": True}
+    )
     assert r.status_code == 200, r.text
     body = r.json()["data"]
     assert body["overallPriority"] == "EMERGENCY"
@@ -310,7 +375,11 @@ async def test_emergency_acknowledgement_flow(client, session_factory):
 
     ack = await client.post(
         f"/api/v1/screenings/results/{evaluation_id}/emergency-acknowledgements",
-        json={"acknowledged": True, "selectedAction": "SEEK_EMERGENCY_HELP", "displayedEmergencyContactCode": "MZ_EMERGENCY_DEFAULT"},
+        json={
+            "acknowledged": True,
+            "selectedAction": "SEEK_EMERGENCY_HELP",
+            "displayedEmergencyContactCode": "MZ_EMERGENCY_DEFAULT",
+        },
         headers=patient_headers,
     )
     assert ack.status_code == 200, ack.text
@@ -346,7 +415,9 @@ async def test_failed_evaluation_patient_result_is_safe_and_non_diagnostic(clien
     bo_headers = await _backoffice_headers(session_factory)
     patient_id, patient_headers = await _patient(session_factory)
     version_id = await _register_definition(client, bo_headers, rules=[], checksum="v-real")
-    r = await _simulate(client, bo_headers, version_id=version_id, patient_id=patient_id, answers={}, expected_checksum="v-stale")
+    r = await _simulate(
+        client, bo_headers, version_id=version_id, patient_id=patient_id, answers={}, expected_checksum="v-stale"
+    )
     evaluation_id = r.json()["data"]["evaluationId"]
 
     result = await client.get(f"/api/v1/screenings/results/{evaluation_id}", headers=patient_headers)
@@ -374,11 +445,15 @@ async def test_retry_failed_evaluation_creates_new_superseding_old(client, sessi
     bo_headers = await _backoffice_headers(session_factory)
     patient_id, _ = await _patient(session_factory)
     version_id = await _register_definition(client, bo_headers, rules=[], checksum="v-real")
-    r = await _simulate(client, bo_headers, version_id=version_id, patient_id=patient_id, answers={}, expected_checksum="v-stale")
+    r = await _simulate(
+        client, bo_headers, version_id=version_id, patient_id=patient_id, answers={}, expected_checksum="v-stale"
+    )
     old_evaluation_id = r.json()["data"]["evaluationId"]
     assert r.json()["data"]["status"] == "FAILED"
 
-    retry = await client.post(f"/api/v1/back-office/screening-evaluations/{old_evaluation_id}/retry", json={}, headers=bo_headers)
+    retry = await client.post(
+        f"/api/v1/back-office/screening-evaluations/{old_evaluation_id}/retry", json={}, headers=bo_headers
+    )
     assert retry.status_code == 200, retry.text
     retry_body = retry.json()["data"]
     assert retry_body["evaluationId"] != old_evaluation_id
@@ -396,6 +471,8 @@ async def test_reevaluate_completed_result_without_authority_is_rejected(client,
     evaluation_id = r.json()["data"]["evaluationId"]
     assert r.json()["data"]["status"] == "COMPLETED"
 
-    retry = await client.post(f"/api/v1/back-office/screening-evaluations/{evaluation_id}/retry", json={}, headers=bo_headers)
+    retry = await client.post(
+        f"/api/v1/back-office/screening-evaluations/{evaluation_id}/retry", json={}, headers=bo_headers
+    )
     assert retry.status_code == 409, retry.text
     assert retry.json()["error"]["code"] == "SCREENING_REEVALUATION_NOT_ALLOWED"

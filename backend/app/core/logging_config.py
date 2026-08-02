@@ -48,18 +48,12 @@ def configure_logging() -> None:
     if settings.log_json:
         from pythonjsonlogger.json import JsonFormatter
 
-        formatter = JsonFormatter(
-            "%(asctime)s %(levelname)s %(name)s %(message)s %(request_id)s"
-        )
+        formatter = JsonFormatter("%(asctime)s %(levelname)s %(name)s %(message)s %(request_id)s")
     else:
-        formatter = logging.Formatter(
-            "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
-        )
+        formatter = logging.Formatter("%(asctime)s | %(levelname)-8s | %(name)s | %(message)s")
 
     handler.setFormatter(formatter)
     root.handlers = [handler]
 
     # Quiet noisy third-party loggers at INFO in dev.
-    logging.getLogger("sqlalchemy.engine").setLevel(
-        logging.INFO if settings.database_echo else logging.WARNING
-    )
+    logging.getLogger("sqlalchemy.engine").setLevel(logging.INFO if settings.database_echo else logging.WARNING)

@@ -203,6 +203,17 @@ def create_app() -> FastAPI:
         ),
         version="0.9.0",
         lifespan=lifespan,
+        # Interactive docs and the raw schema are disabled in production.
+        # FastAPI's defaults serve /docs, /redoc and /openapi.json to
+        # anonymous callers, which published the complete API surface —
+        # every back-office and internal endpoint, their request shapes and
+        # their error codes — to anyone who asked. That is reconnaissance
+        # material, not documentation, once the system holds real patients.
+        # Non-production environments keep them: they are how the `.http`
+        # collection and manual testing are driven.
+        docs_url=None if settings.is_production else "/docs",
+        redoc_url=None if settings.is_production else "/redoc",
+        openapi_url=None if settings.is_production else "/openapi.json",
         openapi_tags=[
             {"name": "Authentication", "description": "Registration, login, token refresh, logout"},
             {"name": "Verification", "description": "Email and mobile verification"},
@@ -215,8 +226,17 @@ def create_app() -> FastAPI:
             {"name": "Onboarding — Applicant", "description": "Application lifecycle, sections, documents"},
             {"name": "Onboarding — Back Office", "description": "Search, assignment, risk flags, notes"},
             {"name": "Onboarding — Review", "description": "Review lifecycle and document review"},
-            {"name": "Onboarding — Decisions", "description": "Verification checks, information requests, approve/reject/suspend"},
-            {"name": "Providers — Self-Service", "description": "Profile, registrations, qualifications, specialities, languages, services, locations, affiliations, media, publication"},
+            {
+                "name": "Onboarding — Decisions",
+                "description": "Verification checks, information requests, approve/reject/suspend",
+            },
+            {
+                "name": "Providers — Self-Service",
+                "description": (
+                    "Profile, registrations, qualifications, specialities, languages, services, "
+                    "locations, affiliations, media, publication"
+                ),
+            },
             {"name": "Providers — Reference Data", "description": "Reference specialities lookup"},
             {"name": "Providers — Public", "description": "Unauthenticated public provider profiles"},
             {"name": "Providers — Back Office", "description": "Search, detail, corrections, suspend/reinstate"},
@@ -224,38 +244,105 @@ def create_app() -> FastAPI:
             {"name": "Appointments — Public", "description": "Unauthenticated availability search"},
             {"name": "Appointments — Holds", "description": "Temporary slot reservations"},
             {"name": "Appointments — Booking", "description": "Booking, retrieval, reschedule, cancellation, check-in"},
-            {"name": "Appointments — Provider", "description": "Calendar, accept/decline, cancel, check-in (provider side)"},
+            {
+                "name": "Appointments — Provider",
+                "description": "Calendar, accept/decline, cancel, check-in (provider side)",
+            },
             {"name": "Appointments — Waitlist", "description": "Join/leave a provider's waitlist"},
-            {"name": "Appointments — Back Office", "description": "Search, manual booking, corrections, provider time blocks"},
+            {
+                "name": "Appointments — Back Office",
+                "description": "Search, manual booking, corrections, provider time blocks",
+            },
             {"name": "Screening — Results", "description": "Patient-facing screening evaluation results"},
-            {"name": "Screening — Emergency Acknowledgement", "description": "Acknowledge emergency screening guidance"},
+            {
+                "name": "Screening — Emergency Acknowledgement",
+                "description": "Acknowledge emergency screening guidance",
+            },
             {"name": "Screening — Provider Review", "description": "Provider screening review queue and decisions"},
-            {"name": "Screening — Back Office", "description": "Search, retry, escalate, definition/event simulation stand-ins"},
+            {
+                "name": "Screening — Back Office",
+                "description": "Search, retry, escalate, definition/event simulation stand-ins",
+            },
             {"name": "Screening — Reference Data", "description": "Approved patient guidance message catalog"},
-            {"name": "Screening — Internal Assignments", "description": "Create/cancel/replace a screening assignment (internal callers)"},
+            {
+                "name": "Screening — Internal Assignments",
+                "description": "Create/cancel/replace a screening assignment (internal callers)",
+            },
             {"name": "Screening — Assignments", "description": "Patient-facing assignment listing/detail"},
-            {"name": "Screening — Sessions", "description": "Start/resume a screening session, runtime questionnaire, abandon"},
+            {
+                "name": "Screening — Sessions",
+                "description": "Start/resume a screening session, runtime questionnaire, abandon",
+            },
             {"name": "Screening — Answers", "description": "Save/batch-save/delete draft answers"},
             {"name": "Screening — Files", "description": "File/image answer upload requests and confirmation"},
             {"name": "Screening — Progress", "description": "Session progress and completion validation"},
-            {"name": "Screening — Submission", "description": "Submit a screening session into an immutable response snapshot"},
-            {"name": "Screening Definitions — Templates", "description": "Create, list, update metadata, deactivate screening templates"},
-            {"name": "Screening Definitions — Versions", "description": "List, complete definition, clone, validate, submit/approve/reject/publish/retire"},
-            {"name": "Screening Definitions — Sections", "description": "Add/update/reorder/delete sections within a draft version"},
-            {"name": "Screening Definitions — Questions", "description": "Add/update/reorder/delete questions and options within a draft version"},
-            {"name": "Screening Definitions — Visibility Rules", "description": "Conditional section/question visibility rules"},
+            {
+                "name": "Screening — Submission",
+                "description": "Submit a screening session into an immutable response snapshot",
+            },
+            {
+                "name": "Screening Definitions — Templates",
+                "description": "Create, list, update metadata, deactivate screening templates",
+            },
+            {
+                "name": "Screening Definitions — Versions",
+                "description": "List, complete definition, clone, validate, submit/approve/reject/publish/retire",
+            },
+            {
+                "name": "Screening Definitions — Sections",
+                "description": "Add/update/reorder/delete sections within a draft version",
+            },
+            {
+                "name": "Screening Definitions — Questions",
+                "description": "Add/update/reorder/delete questions and options within a draft version",
+            },
+            {
+                "name": "Screening Definitions — Visibility Rules",
+                "description": "Conditional section/question visibility rules",
+            },
             {"name": "Screening Definitions — Scoring", "description": "Scoring dimensions and scoring rules"},
-            {"name": "Screening Definitions — Evaluation Rules", "description": "Declarative evaluation and emergency rules"},
+            {
+                "name": "Screening Definitions — Evaluation Rules",
+                "description": "Declarative evaluation and emergency rules",
+            },
             {"name": "Screening Definitions — Approval", "description": "Reviewer assignment and checklist tracking"},
-            {"name": "Consultations", "description": "Retrieval, consent, participants, join access, presence, lifecycle, messaging, notes, diagnoses, observations, attachments, outcomes, orchestration, recording"},
-            {"name": "Consultations — Back Office", "description": "Search, operational detail, forced termination, provisioning retry, incidents"},
-            {"name": "Prescriptions — Prescriber", "description": "Draft creation, items, validation, safety acknowledgement/override, issue, amend/renew/cancel, lineage"},
-            {"name": "Prescriptions — Patient", "description": "List/get, document status, pharmacy access grants, substitution decisions"},
-            {"name": "Prescriptions — Pharmacy", "description": "Verification, review, clarification, substitution, dispense claims, dispensation, reversal"},
-            {"name": "Prescriptions — Back Office", "description": "Search, restricted detail, dispensing block/unblock, void, integrity verification"},
+            {
+                "name": "Consultations",
+                "description": (
+                    "Retrieval, consent, participants, join access, presence, lifecycle, messaging, "
+                    "notes, diagnoses, observations, attachments, outcomes, orchestration, recording"
+                ),
+            },
+            {
+                "name": "Consultations — Back Office",
+                "description": "Search, operational detail, forced termination, provisioning retry, incidents",
+            },
+            {
+                "name": "Prescriptions — Prescriber",
+                "description": (
+                    "Draft creation, items, validation, safety acknowledgement/override, "
+                    "issue, amend/renew/cancel, lineage"
+                ),
+            },
+            {
+                "name": "Prescriptions — Patient",
+                "description": "List/get, document status, pharmacy access grants, substitution decisions",
+            },
+            {
+                "name": "Prescriptions — Pharmacy",
+                "description": (
+                    "Verification, review, clarification, substitution, dispense claims, dispensation, reversal"
+                ),
+            },
+            {
+                "name": "Prescriptions — Back Office",
+                "description": "Search, restricted detail, dispensing block/unblock, void, integrity verification",
+            },
             {
                 "name": "Orders — Checkout",
-                "description": "Checkout session creation, retrieval, prescription attachment, and submission (placement)",
+                "description": (
+                    "Checkout session creation, retrieval, prescription attachment, and submission (placement)"
+                ),
             },
             {
                 "name": "Orders — Customer",
@@ -273,9 +360,14 @@ def create_app() -> FastAPI:
             },
             {
                 "name": "Orders — Back Office",
-                "description": "Order search/detail, support timeline, payment-webhook stand-in, operational cancellation",
+                "description": (
+                    "Order search/detail, support timeline, payment-webhook stand-in, operational cancellation"
+                ),
             },
-            {"name": "Nutrition — Engagements", "description": "Engagement lifecycle and care-team membership (nutritionist)"},
+            {
+                "name": "Nutrition — Engagements",
+                "description": "Engagement lifecycle and care-team membership (nutritionist)",
+            },
             {"name": "Nutrition — Assessments", "description": "Nutrition assessments and structured facts"},
             {"name": "Nutrition — Goals", "description": "Nutrition goal creation, update, and status changes"},
             {"name": "Nutrition — Measurements", "description": "Professional measurement recording and history"},
@@ -288,7 +380,9 @@ def create_app() -> FastAPI:
             },
             {
                 "name": "Nutrition — Calculations",
-                "description": "Advisory BMI/BMR/TDEE/energy/macro/hydration targets, review and override, reproduction",
+                "description": (
+                    "Advisory BMI/BMR/TDEE/energy/macro/hydration targets, review and override, reproduction"
+                ),
             },
             {"name": "Nutrition — Patient", "description": "Patient self-service reads and measurement submission"},
             {"name": "Nutrition — Back Office", "description": "Engagement search and detail"},

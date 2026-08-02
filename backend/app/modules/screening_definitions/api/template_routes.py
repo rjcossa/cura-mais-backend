@@ -88,7 +88,9 @@ async def create_template(
         requires_clinical_approval=body.requires_clinical_approval,
     )
     await flush_and_refresh(db, template, version)
-    result = CreateTemplateResultOut(template_id=template.id, version_id=version.id, version_number=version.version_number, status=version.status)
+    result = CreateTemplateResultOut(
+        template_id=template.id, version_id=version.id, version_number=version.version_number, status=version.status
+    )
     return success(result.model_dump(by_alias=True, mode="json"))
 
 
@@ -121,11 +123,24 @@ async def list_templates(
 
     active = {"ACTIVE": True, "INACTIVE": False}.get(status) if status else None
     rows, total = await service.search_templates(
-        owner_type=owner_type, owner_provider_id=owner_provider_id, template_type=template_type, active=active,
-        published=published, applicable_provider_type=applicable_provider_type, page=page, size=size, sort=sort,
+        owner_type=owner_type,
+        owner_provider_id=owner_provider_id,
+        template_type=template_type,
+        active=active,
+        published=published,
+        applicable_provider_type=applicable_provider_type,
+        page=page,
+        size=size,
+        sort=sort,
     )
     content = [TemplateOut.model_validate(t, from_attributes=True) for t in rows]
-    out = PagedTemplatesOut(content=content, page=page, size=size, total_elements=total, total_pages=max(1, math.ceil(total / size)) if total else 0)
+    out = PagedTemplatesOut(
+        content=content,
+        page=page,
+        size=size,
+        total_elements=total,
+        total_pages=max(1, math.ceil(total / size)) if total else 0,
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 

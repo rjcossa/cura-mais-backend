@@ -15,7 +15,11 @@ from app.modules.appointments.application.appointment_query_service import Appoi
 from app.modules.appointments.application.schemas import ProviderCalendarEntryOut
 from app.modules.identity.domain.enums import PermissionCode
 
-router = APIRouter(prefix="/appointments/provider", tags=["Appointments — Provider"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/appointments/provider",
+    tags=["Appointments — Provider"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:
@@ -40,12 +44,22 @@ async def get_calendar(
     statuses = status.split(",") if status else None
 
     appointments = await query_service.get_provider_calendar(
-        provider_id, date_from=date_from_dt, date_to=date_to_dt, status=statuses, service_id=service_id, location_id=location_id
+        provider_id,
+        date_from=date_from_dt,
+        date_to=date_to_dt,
+        status=statuses,
+        service_id=service_id,
+        location_id=location_id,
     )
     entries = [
         ProviderCalendarEntryOut(
-            id=a.id, appointment_number=a.appointment_number, status=a.status, start_at=a.start_at, end_at=a.end_at,
-            delivery_mode=a.delivery_mode, service_id=a.service_id,
+            id=a.id,
+            appointment_number=a.appointment_number,
+            status=a.status,
+            start_at=a.start_at,
+            end_at=a.end_at,
+            delivery_mode=a.delivery_mode,
+            service_id=a.service_id,
         ).model_dump(by_alias=True, mode="json")
         for a in appointments
     ]

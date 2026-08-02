@@ -78,7 +78,9 @@ class AvailabilityExceptionService:
                 raise AppointmentError.for_code("APPOINTMENT_DELIVERY_MODE_INVALID")
             if delivery_mode not in VIRTUAL_DELIVERY_MODES:
                 if location_id is None:
-                    raise AppointmentError.for_code("APPOINTMENT_LOCATION_INVALID", "A location is required for this delivery mode.")
+                    raise AppointmentError.for_code(
+                        "APPOINTMENT_LOCATION_INVALID", "A location is required for this delivery mode."
+                    )
                 locations = await self._providers.get_provider_locations(provider_id)
                 if not any(loc.id == location_id for loc in locations):
                     raise AppointmentError.for_code("APPOINTMENT_LOCATION_INVALID")
@@ -138,7 +140,9 @@ class AvailabilityExceptionService:
         )
         return list((await self._session.execute(stmt)).scalars().all())
 
-    async def list_exceptions(self, provider_id: uuid.UUID, *, active_only: bool = True) -> list[ProviderAvailabilityException]:
+    async def list_exceptions(
+        self, provider_id: uuid.UUID, *, active_only: bool = True
+    ) -> list[ProviderAvailabilityException]:
         return await self._exceptions.list_for_provider(provider_id, active_only=active_only)
 
     async def get_exception(self, exception_id: uuid.UUID, provider_id: uuid.UUID) -> ProviderAvailabilityException:
@@ -147,7 +151,9 @@ class AvailabilityExceptionService:
             raise AppointmentError.for_code("AVAILABILITY_EXCEPTION_NOT_FOUND")
         return exception
 
-    async def cancel_exception(self, exception: ProviderAvailabilityException, *, now: datetime.datetime) -> ProviderAvailabilityException:
+    async def cancel_exception(
+        self, exception: ProviderAvailabilityException, *, now: datetime.datetime
+    ) -> ProviderAvailabilityException:
         exception.active = False
         exception.cancelled_at = now
 

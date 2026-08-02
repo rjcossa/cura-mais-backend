@@ -28,7 +28,9 @@ async def test_create_application_success(client, session_factory):
     data = r.json()["data"]
     assert data["status"] == "DRAFT"
     assert data["applicationNumber"].startswith("ONB-DOC-")
-    assert len(data["sections"]) == 5  # PERSONAL_INFORMATION, PROFESSIONAL_REGISTRATION, QUALIFICATIONS, DOCUMENTS, DECLARATIONS
+    assert (
+        len(data["sections"]) == 5
+    )  # PERSONAL_INFORMATION, PROFESSIONAL_REGISTRATION, QUALIFICATIONS, DOCUMENTS, DECLARATIONS
 
 
 async def test_duplicate_open_application_rejected(client, session_factory):
@@ -41,9 +43,7 @@ async def test_duplicate_open_application_rejected(client, session_factory):
 
 async def test_invalid_applicant_type_rejected(client, session_factory):
     _, headers = await _make_applicant(session_factory)
-    r = await client.post(
-        "/api/v1/onboarding/me/application", json={"applicantType": "ASTROLOGER"}, headers=headers
-    )
+    r = await client.post("/api/v1/onboarding/me/application", json={"applicantType": "ASTROLOGER"}, headers=headers)
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "ONBOARDING_APPLICANT_TYPE_INVALID"
 

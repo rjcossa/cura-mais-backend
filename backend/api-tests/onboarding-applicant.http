@@ -15,6 +15,7 @@
 
 ### Log in as the applicant
 # @name login
+# Test Case: TC-ONB-AP-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -34,6 +35,7 @@ Content-Type: application/json
 
 ### Start a new onboarding application
 # @name createApplication
+# Test Case: TC-ONB-AP-002
 POST {{apiPrefix}}/onboarding/me/application
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -49,14 +51,17 @@ Authorization: Bearer {{accessToken}}
 @applicationId = {{createApplication.response.body.$.data.id}}
 
 ### Get the current user's onboarding application
+# Test Case: TC-ONB-AP-003
 GET {{apiPrefix}}/onboarding/me/application
 Authorization: Bearer {{accessToken}}
 
 ### Get required sections and documents
+# Test Case: TC-ONB-AP-004
 GET {{apiPrefix}}/onboarding/me/application/requirements
 Authorization: Bearer {{accessToken}}
 
 ### Get application completeness
+# Test Case: TC-ONB-AP-005
 GET {{apiPrefix}}/onboarding/me/application/completeness
 Authorization: Bearer {{accessToken}}
 
@@ -69,6 +74,7 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### Update the PERSONAL_INFORMATION section
+# Test Case: TC-ONB-AP-006
 PUT {{apiPrefix}}/onboarding/me/application/sections/PERSONAL_INFORMATION
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -86,6 +92,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Update the PROFESSIONAL_REGISTRATION section
+# Test Case: TC-ONB-AP-007
 PUT {{apiPrefix}}/onboarding/me/application/sections/PROFESSIONAL_REGISTRATION
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -98,6 +105,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Update the QUALIFICATIONS section
+# Test Case: TC-ONB-AP-008
 PUT {{apiPrefix}}/onboarding/me/application/sections/QUALIFICATIONS
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -108,6 +116,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Update the DECLARATIONS section
+# Test Case: TC-ONB-AP-009
 PUT {{apiPrefix}}/onboarding/me/application/sections/DECLARATIONS
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -124,6 +133,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Request a document upload URL
 # @name uploadRequest
+# Test Case: TC-ONB-AP-010
 POST {{apiPrefix}}/onboarding/me/application/documents/upload-request
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -145,6 +155,7 @@ Authorization: Bearer {{accessToken}}
 ### Confirm a document upload
 # In a real client you'd PUT the file bytes to `uploadUrl` from the
 # response above before calling this.
+# Test Case: TC-ONB-AP-011
 POST {{apiPrefix}}/onboarding/me/application/documents/{{applicationDocumentId}}/confirm
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -159,10 +170,12 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### List application documents
+# Test Case: TC-ONB-AP-012
 GET {{apiPrefix}}/onboarding/me/application/documents
 Authorization: Bearer {{accessToken}}
 
 ### Replace a document
+# Test Case: TC-ONB-AP-013
 POST {{apiPrefix}}/onboarding/me/application/documents/{{applicationDocumentId}}/replace
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -175,6 +188,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Delete a document
+# Test Case: TC-ONB-AP-014
 DELETE {{apiPrefix}}/onboarding/me/application/documents/{{applicationDocumentId}}
 Authorization: Bearer {{accessToken}}
 
@@ -184,6 +198,7 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### Submit the application for review
+# Test Case: TC-ONB-AP-015
 POST {{apiPrefix}}/onboarding/me/application/submit
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -196,6 +211,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Withdraw the application
+# Test Case: TC-ONB-AP-016
 POST {{apiPrefix}}/onboarding/me/application/withdraw
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -211,6 +227,7 @@ Authorization: Bearer {{accessToken}}
 
 ### List information requests on the application
 # @name listInfoRequests
+# Test Case: TC-ONB-AP-017
 GET {{apiPrefix}}/onboarding/me/application/information-requests
 Authorization: Bearer {{accessToken}}
 
@@ -219,6 +236,7 @@ Authorization: Bearer {{accessToken}}
 @informationRequestId = {{listInfoRequests.response.body.$.data[0].id}}
 
 ### Respond to an information request
+# Test Case: TC-ONB-AP-018
 POST {{apiPrefix}}/onboarding/me/application/information-requests/{{informationRequestId}}/respond
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -234,6 +252,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Resubmit after satisfying an information request
+# Test Case: TC-ONB-AP-019
 POST {{apiPrefix}}/onboarding/me/application/resubmit
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}

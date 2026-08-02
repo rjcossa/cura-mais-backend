@@ -151,7 +151,11 @@ async def test_attachment_reference_requires_valid_attachment(client, session_fa
 
     r = await client.post(
         f"/api/v1/consultations/{consultation_id}/messages",
-        json={"clientMessageId": str(uuid.uuid4()), "messageType": "ATTACHMENT_REFERENCE", "attachmentId": str(uuid.uuid4())},
+        json={
+            "clientMessageId": str(uuid.uuid4()),
+            "messageType": "ATTACHMENT_REFERENCE",
+            "attachmentId": str(uuid.uuid4()),
+        },
         headers=await _patient_headers(appt),
     )
     assert r.status_code == 422

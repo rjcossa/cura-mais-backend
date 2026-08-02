@@ -23,7 +23,8 @@ async def list_guidance_messages():
     return success(
         {
             "messages": [
-                {"code": code, "label": entry["label"], "message": entry["message"]} for code, entry in GUIDANCE_MESSAGES.items()
+                {"code": code, "label": entry["label"], "message": entry["message"]}
+                for code, entry in GUIDANCE_MESSAGES.items()
             ],
             "emergencyServiceDisclaimer": EMERGENCY_SERVICE_DISCLAIMER,
         }

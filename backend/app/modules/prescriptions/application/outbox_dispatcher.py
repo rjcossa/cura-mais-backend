@@ -65,7 +65,9 @@ async def _deliver_document_request(session: AsyncSession, payload: dict) -> Non
         get_settings(),
     )
     await service.request_generation(
-        uuid.UUID(payload["prescriptionId"]), canonical_payload_hash=payload["canonicalPayloadHash"], now=datetime.datetime.now(datetime.UTC)
+        uuid.UUID(payload["prescriptionId"]),
+        canonical_payload_hash=payload["canonicalPayloadHash"],
+        now=datetime.datetime.now(datetime.UTC),
     )
 
 
@@ -80,7 +82,9 @@ async def _deliver(row: EventOutbox, session: AsyncSession) -> None:
 def _get_dispatcher() -> OutboxDispatcher:
     global _dispatcher
     if _dispatcher is None:
-        _dispatcher = OutboxDispatcher(name="prescriptions", session_factory=get_session_factory(), model=EventOutbox, deliver=_deliver)
+        _dispatcher = OutboxDispatcher(
+            name="prescriptions", session_factory=get_session_factory(), model=EventOutbox, deliver=_deliver
+        )
     return _dispatcher
 
 

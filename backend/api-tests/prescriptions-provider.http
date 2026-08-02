@@ -30,6 +30,7 @@
 
 ### Log in as the prescriber
 # @name doctorLogin
+# Test Case: TC-RX-PR-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -44,6 +45,7 @@ Content-Type: application/json
 
 ### Log in as the patient
 # @name patientLogin
+# Test Case: TC-RX-PR-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -58,6 +60,7 @@ Content-Type: application/json
 
 ### Patient user id
 # @name patientMe
+# Test Case: TC-RX-PR-003
 GET {{apiPrefix}}/users/me
 Authorization: Bearer {{patientToken}}
 
@@ -67,6 +70,7 @@ Authorization: Bearer {{patientToken}}
 
 ### Create a prescription draft
 # @name createDraft
+# Test Case: TC-RX-PR-004
 POST {{apiPrefix}}/prescriptions
 Authorization: Bearer {{doctorToken}}
 Content-Type: application/json
@@ -86,6 +90,7 @@ Idempotency-Key: {{$guid}}
 
 ### Add an item
 # @name addItem
+# Test Case: TC-RX-PR-005
 POST {{apiPrefix}}/prescriptions/{{prescriptionId}}/items
 Authorization: Bearer {{doctorToken}}
 Content-Type: application/json
@@ -113,6 +118,7 @@ Content-Type: application/json
 
 ### Validate the draft
 # @name validateDraft
+# Test Case: TC-RX-PR-006
 POST {{apiPrefix}}/prescriptions/{{prescriptionId}}/validate
 Authorization: Bearer {{doctorToken}}
 Content-Type: application/json
@@ -129,6 +135,7 @@ Content-Type: application/json
 ### why acknowledge/validate deliberately leave `version` alone once a run
 ### exists — but re-fetching here keeps this file robust either way)
 # @name getPrescription
+# Test Case: TC-RX-PR-007
 GET {{apiPrefix}}/prescriptions/{{prescriptionId}}
 Authorization: Bearer {{doctorToken}}
 
@@ -138,6 +145,7 @@ Authorization: Bearer {{doctorToken}}
 
 ### Issue the prescription
 # @name issue
+# Test Case: TC-RX-PR-008
 POST {{apiPrefix}}/prescriptions/{{prescriptionId}}/issue
 Authorization: Bearer {{doctorToken}}
 Content-Type: application/json
@@ -156,12 +164,14 @@ Idempotency-Key: {{$guid}}
 @verificationCode = {{issue.response.body.$.data.verificationCode}}
 
 ### List my (prescriber) prescriptions
+# Test Case: TC-RX-PR-009
 GET {{apiPrefix}}/prescriptions/provider/me?page=0&size=20
 Authorization: Bearer {{doctorToken}}
 
 ###
 
 ### Get lineage
+# Test Case: TC-RX-PR-010
 GET {{apiPrefix}}/prescriptions/{{prescriptionId}}/lineage
 Authorization: Bearer {{doctorToken}}
 
@@ -169,6 +179,7 @@ Authorization: Bearer {{doctorToken}}
 
 ### Amend the issued prescription
 # @name amend
+# Test Case: TC-RX-PR-011
 POST {{apiPrefix}}/prescriptions/{{prescriptionId}}/amend
 Authorization: Bearer {{doctorToken}}
 Content-Type: application/json
@@ -183,11 +194,13 @@ Content-Type: application/json
 
 ### Cancel the original issued prescription (fresh version — re-fetch first)
 # @name getForCancel
+# Test Case: TC-RX-PR-012
 GET {{apiPrefix}}/prescriptions/{{prescriptionId}}
 Authorization: Bearer {{doctorToken}}
 
 ###
 
+# Test Case: TC-RX-PR-013
 POST {{apiPrefix}}/prescriptions/{{prescriptionId}}/cancel
 Authorization: Bearer {{doctorToken}}
 Content-Type: application/json

@@ -87,7 +87,10 @@ class ImportService:
         job.status = "VALIDATING"
         job.processing_started_at = datetime.datetime.now(datetime.UTC)
         await self._outbox.enqueue(
-            PharmacyEvent.CATALOGUE_IMPORT_SUBMITTED, {"importJobId": str(job.id)}, aggregate_id=job.id, aggregate_type="PharmacyCatalogueImportJob"
+            PharmacyEvent.CATALOGUE_IMPORT_SUBMITTED,
+            {"importJobId": str(job.id)},
+            aggregate_id=job.id,
+            aggregate_type="PharmacyCatalogueImportJob",
         )
         return await self.validate(job)
 
@@ -98,7 +101,10 @@ class ImportService:
         job.validated_at = datetime.datetime.now(datetime.UTC)
         job.total_rows = job.valid_rows = job.warning_rows = job.error_rows = 0
         await self._outbox.enqueue(
-            PharmacyEvent.CATALOGUE_IMPORT_VALIDATED, {"importJobId": str(job.id)}, aggregate_id=job.id, aggregate_type="PharmacyCatalogueImportJob"
+            PharmacyEvent.CATALOGUE_IMPORT_VALIDATED,
+            {"importJobId": str(job.id)},
+            aggregate_id=job.id,
+            aggregate_type="PharmacyCatalogueImportJob",
         )
         return job
 
@@ -111,6 +117,9 @@ class ImportService:
         job.status = "COMPLETED"
         job.committed_at = datetime.datetime.now(datetime.UTC)
         await self._outbox.enqueue(
-            PharmacyEvent.CATALOGUE_IMPORT_COMPLETED, {"importJobId": str(job.id)}, aggregate_id=job.id, aggregate_type="PharmacyCatalogueImportJob"
+            PharmacyEvent.CATALOGUE_IMPORT_COMPLETED,
+            {"importJobId": str(job.id)},
+            aggregate_id=job.id,
+            aggregate_type="PharmacyCatalogueImportJob",
         )
         return job

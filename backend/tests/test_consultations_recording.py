@@ -60,14 +60,18 @@ async def test_start_stop_recording_round_trip(client, session_factory):
     await _grant_recording_consent(client, consultation_id, appt)
     await _permit_recording(session_factory, consultation_id)
 
-    r = await client.post(f"/api/v1/consultations/{consultation_id}/recording/start", headers=await _provider_headers(appt))
+    r = await client.post(
+        f"/api/v1/consultations/{consultation_id}/recording/start", headers=await _provider_headers(appt)
+    )
     assert r.status_code == 200, r.text
     data = r.json()["data"]
     assert data["status"] == "RECORDING"
     assert data["startedAt"] is not None
     recording_id = data["id"]
 
-    r2 = await client.post(f"/api/v1/consultations/{consultation_id}/recording/stop", headers=await _provider_headers(appt))
+    r2 = await client.post(
+        f"/api/v1/consultations/{consultation_id}/recording/stop", headers=await _provider_headers(appt)
+    )
     assert r2.status_code == 200, r2.text
     data2 = r2.json()["data"]
     assert data2["id"] == recording_id
@@ -80,7 +84,9 @@ async def test_start_rejected_when_not_permitted(client, session_factory):
     await _grant_recording_consent(client, consultation_id, appt)
     # recording_permitted left at its default False.
 
-    r = await client.post(f"/api/v1/consultations/{consultation_id}/recording/start", headers=await _provider_headers(appt))
+    r = await client.post(
+        f"/api/v1/consultations/{consultation_id}/recording/start", headers=await _provider_headers(appt)
+    )
     assert r.status_code == 403, r.text
     assert r.json()["error"]["code"] == "CONSULTATION_RECORDING_NOT_ALLOWED"
 
@@ -90,7 +96,9 @@ async def test_start_rejected_without_patient_consent(client, session_factory):
     await _permit_recording(session_factory, consultation_id)
     # No CONSULTATION_RECORDING consent captured.
 
-    r = await client.post(f"/api/v1/consultations/{consultation_id}/recording/start", headers=await _provider_headers(appt))
+    r = await client.post(
+        f"/api/v1/consultations/{consultation_id}/recording/start", headers=await _provider_headers(appt)
+    )
     assert r.status_code == 409, r.text
     assert r.json()["error"]["code"] == "CONSULTATION_RECORDING_CONSENT_REQUIRED"
 
@@ -110,7 +118,9 @@ async def test_start_requires_mfa(client, session_factory):
 async def test_stop_rejects_when_no_active_recording(client, session_factory):
     appt, consultation_id = await _make_in_progress_consultation(client, session_factory)
 
-    r = await client.post(f"/api/v1/consultations/{consultation_id}/recording/stop", headers=await _provider_headers(appt))
+    r = await client.post(
+        f"/api/v1/consultations/{consultation_id}/recording/stop", headers=await _provider_headers(appt)
+    )
     assert r.status_code == 409, r.text
     assert r.json()["error"]["code"] == "CONSULTATION_RECORDING_NOT_ACTIVE"
 

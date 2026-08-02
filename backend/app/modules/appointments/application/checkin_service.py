@@ -61,7 +61,9 @@ class CheckInService:
             count += 1
         return count
 
-    async def check_in_patient(self, appointment: Appointment, *, patient_id: uuid.UUID, now: datetime.datetime) -> Appointment:
+    async def check_in_patient(
+        self, appointment: Appointment, *, patient_id: uuid.UUID, now: datetime.datetime
+    ) -> Appointment:
         # Checked first, before the status gate below: once checked in, the
         # appointment's status has already moved to CHECKED_IN (see
         # `_maybe_mark_checked_in`), which the status gate would otherwise
@@ -92,7 +94,9 @@ class CheckInService:
         await self._maybe_mark_checked_in(appointment, now=now)
         return appointment
 
-    async def check_in_provider(self, appointment: Appointment, *, provider_user_id: uuid.UUID, now: datetime.datetime) -> Appointment:
+    async def check_in_provider(
+        self, appointment: Appointment, *, provider_user_id: uuid.UUID, now: datetime.datetime
+    ) -> Appointment:
         if appointment.provider_checked_in_at is not None:
             raise AppointmentError.for_code("APPOINTMENT_ALREADY_CHECKED_IN")
         appointment.provider_checked_in_at = now
@@ -112,7 +116,10 @@ class CheckInService:
         appointment.status = AppointmentStatus.CHECKED_IN.value
         await self._status_history.add(
             AppointmentStatusHistory(
-                appointment_id=appointment.id, previous_status=previous, new_status=appointment.status, source_type="CHECK_IN"
+                appointment_id=appointment.id,
+                previous_status=previous,
+                new_status=appointment.status,
+                source_type="CHECK_IN",
             )
         )
         await self._outbox.enqueue(

@@ -24,7 +24,11 @@ from app.modules.appointments.application.schemas import DeclineAppointmentReque
 from app.modules.appointments.domain.exceptions import AppointmentError
 from app.modules.identity.domain.enums import PermissionCode
 
-router = APIRouter(prefix="/appointments/provider", tags=["Appointments — Provider"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/appointments/provider",
+    tags=["Appointments — Provider"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:
@@ -32,7 +36,9 @@ def _require(auth: CurrentAuth, code: str) -> None:
         raise PermissionDeniedError()
 
 
-async def _require_own_appointment(appointment_id: uuid.UUID, provider_id: uuid.UUID, query_service: AppointmentQueryService):
+async def _require_own_appointment(
+    appointment_id: uuid.UUID, provider_id: uuid.UUID, query_service: AppointmentQueryService
+):
     appointment = await query_service.get_appointment(appointment_id)
     if appointment.provider_id != provider_id:
         raise AppointmentError.for_code("APPOINTMENT_NOT_FOUND")
@@ -50,7 +56,9 @@ async def accept_appointment(
 ):
     _require(auth, PermissionCode.PROVIDER_APPOINTMENT_ACCEPT_SELF.value)
     appointment = await _require_own_appointment(appointment_id, provider_id, query_service)
-    appointment = await service.accept(appointment, provider_user_id=auth.user.id, now=datetime.datetime.now(datetime.UTC))
+    appointment = await service.accept(
+        appointment, provider_user_id=auth.user.id, now=datetime.datetime.now(datetime.UTC)
+    )
     await flush_and_refresh(db, appointment)
     return success({"id": str(appointment.id), "status": appointment.status})
 
@@ -68,7 +76,11 @@ async def decline_appointment(
     _require(auth, PermissionCode.PROVIDER_APPOINTMENT_DECLINE_SELF.value)
     appointment = await _require_own_appointment(appointment_id, provider_id, query_service)
     appointment = await service.decline(
-        appointment, provider_user_id=auth.user.id, reason_code=body.reason_code, comments=body.comments, now=datetime.datetime.now(datetime.UTC)
+        appointment,
+        provider_user_id=auth.user.id,
+        reason_code=body.reason_code,
+        comments=body.comments,
+        now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, appointment)
     return success({"id": str(appointment.id), "status": appointment.status})

@@ -49,11 +49,7 @@ class SqlAlchemyProviderRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def get_by_id_for_update(self, provider_id: uuid.UUID) -> Provider | None:
-        stmt = (
-            select(Provider)
-            .where(Provider.id == provider_id, Provider.deleted_at.is_(None))
-            .with_for_update()
-        )
+        stmt = select(Provider).where(Provider.id == provider_id, Provider.deleted_at.is_(None)).with_for_update()
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def get_by_user_id(self, user_id: uuid.UUID, provider_type: str | None = None) -> Provider | None:
@@ -98,7 +94,11 @@ class SqlAlchemyProviderRepository:
         if name:
             pattern = f"%{name}%"
             conditions.append(
-                or_(Provider.display_name.ilike(pattern), Provider.first_name.ilike(pattern), Provider.last_name.ilike(pattern))
+                or_(
+                    Provider.display_name.ilike(pattern),
+                    Provider.first_name.ilike(pattern),
+                    Provider.last_name.ilike(pattern),
+                )
             )
         if speciality_id:
             conditions.append(
@@ -333,7 +333,11 @@ class SqlAlchemyLanguageRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_provider(self, provider_id: uuid.UUID) -> list[ProviderLanguage]:
-        stmt = select(ProviderLanguage).where(ProviderLanguage.provider_id == provider_id).order_by(ProviderLanguage.created_at)
+        stmt = (
+            select(ProviderLanguage)
+            .where(ProviderLanguage.provider_id == provider_id)
+            .order_by(ProviderLanguage.created_at)
+        )
         return list((await self._session.execute(stmt)).scalars().all())
 
     async def delete(self, language: ProviderLanguage) -> None:
@@ -379,7 +383,9 @@ class SqlAlchemyServiceRepository:
         stmt = select(ProviderService).where(*conditions).order_by(ProviderService.created_at)
         return list((await self._session.execute(stmt)).scalars().all())
 
-    async def code_exists(self, provider_id: uuid.UUID, service_code: str, *, exclude_id: uuid.UUID | None = None) -> bool:
+    async def code_exists(
+        self, provider_id: uuid.UUID, service_code: str, *, exclude_id: uuid.UUID | None = None
+    ) -> bool:
         conditions = [
             ProviderService.provider_id == provider_id,
             ProviderService.service_code == service_code,
@@ -396,7 +402,9 @@ class SqlAlchemyServiceRepository:
         return list((await self._session.execute(stmt)).scalars().all())
 
     async def replace_modes(self, service_id: uuid.UUID, modes: list[str]) -> None:
-        await self._session.execute(delete(ProviderServiceMode).where(ProviderServiceMode.provider_service_id == service_id))
+        await self._session.execute(
+            delete(ProviderServiceMode).where(ProviderServiceMode.provider_service_id == service_id)
+        )
         for mode in modes:
             self._session.add(ProviderServiceMode(provider_service_id=service_id, delivery_mode=mode))
         await self._session.flush()
@@ -431,11 +439,15 @@ class SqlAlchemyLocationRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def count_active_physical(self, provider_id: uuid.UUID) -> int:
-        stmt = select(func.count()).select_from(ProviderLocation).where(
-            ProviderLocation.provider_id == provider_id,
-            ProviderLocation.active.is_(True),
-            ProviderLocation.deleted_at.is_(None),
-            ProviderLocation.location_type != "VIRTUAL",
+        stmt = (
+            select(func.count())
+            .select_from(ProviderLocation)
+            .where(
+                ProviderLocation.provider_id == provider_id,
+                ProviderLocation.active.is_(True),
+                ProviderLocation.deleted_at.is_(None),
+                ProviderLocation.location_type != "VIRTUAL",
+            )
         )
         return (await self._session.execute(stmt)).scalar_one()
 
@@ -542,6 +554,8 @@ class SqlAlchemyOutboxRepository:
         aggregate_type: str = "Provider",
     ) -> None:
         self._session.add(
-            EventOutbox(event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload)
+            EventOutbox(
+                event_type=event_type, aggregate_type=aggregate_type, aggregate_id=aggregate_id, payload=payload
+            )
         )
         await self._session.flush()

@@ -140,7 +140,13 @@ def _translate_leaf(leaf: dict, questions_by_code: dict) -> RuleCondition | Rule
     comparison = leaf.get("comparison")
     source_type, reference, value_type = _reference_and_value_type(leaf, questions_by_code)
     if comparison in _DIRECT_OPERATORS:
-        return RuleCondition(source_type=source_type, reference=reference, operator=comparison, value=leaf.get("value"), value_type=value_type)
+        return RuleCondition(
+            source_type=source_type,
+            reference=reference,
+            operator=comparison,
+            value=leaf.get("value"),
+            value_type=value_type,
+        )
     if comparison == "IS_EMPTY":
         return RuleCondition(source_type=source_type, reference=reference, operator="IS_ABSENT", value_type=value_type)
     if comparison == "IS_NOT_EMPTY":
@@ -150,8 +156,20 @@ def _translate_leaf(leaf: dict, questions_by_code: dict) -> RuleCondition | Rule
         return RuleConditionGroup(
             operator="AND",
             conditions=(
-                RuleCondition(source_type=source_type, reference=reference, operator="GREATER_THAN_OR_EQUAL", value=low, value_type=value_type),
-                RuleCondition(source_type=source_type, reference=reference, operator="LESS_THAN_OR_EQUAL", value=high, value_type=value_type),
+                RuleCondition(
+                    source_type=source_type,
+                    reference=reference,
+                    operator="GREATER_THAN_OR_EQUAL",
+                    value=low,
+                    value_type=value_type,
+                ),
+                RuleCondition(
+                    source_type=source_type,
+                    reference=reference,
+                    operator="LESS_THAN_OR_EQUAL",
+                    value=high,
+                    value_type=value_type,
+                ),
             ),
         )
     raise _UntranslatableRule(f"unsupported comparison operator '{comparison}'")
@@ -198,12 +216,16 @@ def _translate_action(action: dict) -> RuleAction | None:
         code = configuration.get("recommendationCode") or configuration.get("code")
         message_template_code = configuration.get("messageTemplateCode")
         if not code or not message_template_code:
-            raise _UntranslatableRule("ADD_RECOMMENDATION action is missing 'recommendationCode' or 'messageTemplateCode'")
+            raise _UntranslatableRule(
+                "ADD_RECOMMENDATION action is missing 'recommendationCode' or 'messageTemplateCode'"
+            )
         configuration["code"] = code
         return RuleAction(action_type="ADD_RECOMMENDATION", parameters=configuration)
     if action_type in ("REQUIRE_PROVIDER_REVIEW", "REQUIRE_EMERGENCY_ACKNOWLEDGEMENT"):
         return RuleAction(action_type=action_type, parameters=configuration)
-    logger.warning("Screening Definitions action type '%s' has no Screening Evaluation equivalent; dropping", action_type)
+    logger.warning(
+        "Screening Definitions action type '%s' has no Screening Evaluation equivalent; dropping", action_type
+    )
     return None
 
 
@@ -226,8 +248,12 @@ def _translate_contribution(rule: dict) -> ScoringContribution:
     matcher = rule.get("answer_matcher") or {}
     operator = matcher.get("operator", "EQUALS")
     if operator != "EQUALS":
-        raise _UntranslatableRule(f"scoring rule for '{rule['question_code']}' uses unsupported answer_matcher operator '{operator}'")
-    return ScoringContribution(question_code=rule["question_code"], match_value=matcher.get("value"), points=float(rule["score"]))
+        raise _UntranslatableRule(
+            f"scoring rule for '{rule['question_code']}' uses unsupported answer_matcher operator '{operator}'"
+        )
+    return ScoringContribution(
+        question_code=rule["question_code"], match_value=matcher.get("value"), points=float(rule["score"])
+    )
 
 
 def _translate_dimension(dimension: dict) -> ScoringDimension:
@@ -277,7 +303,9 @@ class ScreeningDefinitionsAdapter:
             dimensions = tuple(_translate_dimension(d) for d in definition["scoring_dimensions"])
             rules = tuple(_translate_rule(r, questions_by_code) for r in definition["evaluation_rules"] if r["enabled"])
         except _UntranslatableRule:
-            logger.exception("Screening Definitions version %s has content this adapter cannot safely translate", version_id)
+            logger.exception(
+                "Screening Definitions version %s has content this adapter cannot safely translate", version_id
+            )
             return None
         return EvaluationDefinition(
             version_id=version_id,

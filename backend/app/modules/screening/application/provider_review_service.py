@@ -70,10 +70,18 @@ class ProviderReviewService:
         size: int = 20,
     ) -> tuple[list[ScreeningProviderReview], int]:
         return await self._reviews.list_queue(
-            provider_id, status=status, priority=priority, appointment_id=appointment_id, due_before=due_before, page=page, size=size
+            provider_id,
+            status=status,
+            priority=priority,
+            appointment_id=appointment_id,
+            due_before=due_before,
+            page=page,
+            size=size,
         )
 
-    async def get_review(self, review_id: uuid.UUID, provider_id: uuid.UUID) -> tuple[ScreeningProviderReview, ScreeningEvaluation]:
+    async def get_review(
+        self, review_id: uuid.UUID, provider_id: uuid.UUID
+    ) -> tuple[ScreeningProviderReview, ScreeningEvaluation]:
         review = await self._reviews.get_by_id(review_id)
         if review is None:
             raise ScreeningError.for_code("SCREENING_PROVIDER_REVIEW_NOT_FOUND")
@@ -84,7 +92,9 @@ class ProviderReviewService:
             raise ScreeningError.for_code("SCREENING_EVALUATION_NOT_FOUND")
         return review, evaluation
 
-    async def start_review(self, review_id: uuid.UUID, provider_id: uuid.UUID, reviewer_user_id: uuid.UUID) -> ScreeningProviderReview:
+    async def start_review(
+        self, review_id: uuid.UUID, provider_id: uuid.UUID, reviewer_user_id: uuid.UUID
+    ) -> ScreeningProviderReview:
         review = await self._reviews.get_by_id_for_update(review_id)
         if review is None:
             raise ScreeningError.for_code("SCREENING_PROVIDER_REVIEW_NOT_FOUND")
@@ -175,7 +185,11 @@ class ProviderReviewService:
                 action="COMPLETED",
                 actor_user_id=reviewer_user_id,
                 previous_values=previous_values,
-                new_values={"decision": decision, "finalPriority": resolved_priority, "bookingEligibility": resolved_booking},
+                new_values={
+                    "decision": decision,
+                    "finalPriority": resolved_priority,
+                    "bookingEligibility": resolved_booking,
+                },
                 reason=comments,
             )
         )
@@ -217,19 +231,29 @@ class ProviderReviewService:
         if resolved_priority != evaluation.overall_priority:
             await self._outbox.enqueue(
                 ScreeningEvent.PRIORITY_OVERRIDDEN,
-                {"evaluationId": str(evaluation.id), "automatedPriority": evaluation.overall_priority, "finalPriority": resolved_priority},
+                {
+                    "evaluationId": str(evaluation.id),
+                    "automatedPriority": evaluation.overall_priority,
+                    "finalPriority": resolved_priority,
+                },
                 aggregate_id=evaluation.id,
             )
         if resolved_booking == BookingEligibility.ALLOWED.value:
             await self._outbox.enqueue(
                 ScreeningEvent.BOOKING_ALLOWED,
-                {"evaluationId": str(evaluation.id), "appointmentId": str(evaluation.appointment_id) if evaluation.appointment_id else None},
+                {
+                    "evaluationId": str(evaluation.id),
+                    "appointmentId": str(evaluation.appointment_id) if evaluation.appointment_id else None,
+                },
                 aggregate_id=evaluation.id,
             )
         elif resolved_booking == BookingEligibility.BLOCKED.value:
             await self._outbox.enqueue(
                 ScreeningEvent.BOOKING_BLOCKED,
-                {"evaluationId": str(evaluation.id), "appointmentId": str(evaluation.appointment_id) if evaluation.appointment_id else None},
+                {
+                    "evaluationId": str(evaluation.id),
+                    "appointmentId": str(evaluation.appointment_id) if evaluation.appointment_id else None,
+                },
                 aggregate_id=evaluation.id,
             )
 
@@ -268,7 +292,10 @@ class ProviderReviewService:
 
         await self._history.add(
             ScreeningProviderReviewHistory(
-                review_id=review.id, action="REQUESTED_MORE_INFORMATION", actor_user_id=reviewer_user_id, reason=comments
+                review_id=review.id,
+                action="REQUESTED_MORE_INFORMATION",
+                actor_user_id=reviewer_user_id,
+                reason=comments,
             )
         )
 

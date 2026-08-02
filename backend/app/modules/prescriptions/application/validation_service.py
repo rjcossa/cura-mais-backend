@@ -354,7 +354,9 @@ class ValidationService:
         error response if issue is blocked.
         """
         if prescription.last_validation_run_id is None:
-            raise PrescriptionError.for_code("PRESCRIPTION_VALIDATION_FAILED", "No validation has been run for this draft.")
+            raise PrescriptionError.for_code(
+                "PRESCRIPTION_VALIDATION_FAILED", "No validation has been run for this draft."
+            )
         run = await self._runs.get_by_id(prescription.last_validation_run_id)
         if run is None or run.prescription_version != prescription.version:
             raise PrescriptionError.for_code("PRESCRIPTION_VALIDATION_STALE")

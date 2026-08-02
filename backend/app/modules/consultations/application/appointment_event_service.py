@@ -85,7 +85,8 @@ class AppointmentEventService:
                     consultation_id=consultation.id,
                     category="OTHER",
                     severity="HIGH",
-                    summary="Appointment reschedule received for an in-progress consultation; rejected to operational review.",
+                    summary="Appointment reschedule received for an in-progress consultation; rejected to operational "
+                    "review.",
                 )
             )
             return consultation
@@ -155,7 +156,8 @@ class AppointmentEventService:
                     consultation_id=consultation.id,
                     category="OTHER",
                     severity="CRITICAL",
-                    summary="Appointment cancelled while the consultation is in progress; requires an authorised termination decision.",
+                    summary="Appointment cancelled while the consultation is in progress; requires an authorised "
+                    "termination decision.",
                 )
             )
             return consultation
@@ -170,7 +172,9 @@ class AppointmentEventService:
 
         participants = await self._participants.list_for_consultation(consultation.id)
         for participant in participants:
-            await self._access_grants.revoke_all_for_participant(participant.id, reason="CONSULTATION_CANCELLED", now=now)
+            await self._access_grants.revoke_all_for_participant(
+                participant.id, reason="CONSULTATION_CANCELLED", now=now
+            )
 
         active_session = await self._sessions.get_active_for_consultation(consultation.id)
         if active_session is not None:

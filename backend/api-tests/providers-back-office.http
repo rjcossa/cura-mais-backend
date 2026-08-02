@@ -23,6 +23,7 @@
 
 ### Log in as a back-office reviewer/approver
 # @name login
+# Test Case: TC-PROV-BO-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -42,6 +43,7 @@ Content-Type: application/json
 
 ### Search providers
 # @name searchProviders
+# Test Case: TC-PROV-BO-002
 GET {{apiPrefix}}/back-office/providers?verificationStatus=VERIFIED&page=0&size=20
 Authorization: Bearer {{accessToken}}
 
@@ -50,19 +52,23 @@ Authorization: Bearer {{accessToken}}
 @searchedProviderId = {{searchProviders.response.body.$.data.content[0].id}}
 
 ### Search providers — by name and type
+# Test Case: TC-PROV-BO-003
 GET {{apiPrefix}}/back-office/providers?providerType=DOCTOR&name=Mucavele&page=0&size=20
 Authorization: Bearer {{accessToken}}
 
 ### Get provider detail (profile + registrations + qualifications +
 ### specialities + services + locations + affiliations + history)
+# Test Case: TC-PROV-BO-004
 GET {{apiPrefix}}/back-office/providers/{{providerId}}
 Authorization: Bearer {{accessToken}}
 
 ### Get provider status history
+# Test Case: TC-PROV-BO-005
 GET {{apiPrefix}}/back-office/providers/{{providerId}}/status-history
 Authorization: Bearer {{accessToken}}
 
 ### Get provider publication history
+# Test Case: TC-PROV-BO-006
 GET {{apiPrefix}}/back-office/providers/{{providerId}}/publication-history
 Authorization: Bearer {{accessToken}}
 
@@ -76,6 +82,7 @@ Authorization: Bearer {{accessToken}}
 # .../providers/me (spec 9.2) — material fields (name/title/nationality)
 # still trigger ProviderMaterialChangeDetected when the provider is
 # already verified.
+# Test Case: TC-PROV-BO-007
 PATCH {{apiPrefix}}/back-office/providers/{{providerId}}
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -96,6 +103,7 @@ Authorization: Bearer {{accessToken}}
 ### Suspend a provider profile
 # Cascades: verification -> SUSPENDED, profile -> SUSPENDED, publication
 # -> HIDDEN, and every ACTIVE service -> SUSPENDED.
+# Test Case: TC-PROV-BO-008
 POST {{apiPrefix}}/back-office/providers/{{providerId}}/suspend
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -109,6 +117,7 @@ Authorization: Bearer {{accessToken}}
 ### Reinstate a provider
 # Publication is deliberately NOT auto-restored — the provider must
 # request publication again once eligible.
+# Test Case: TC-PROV-BO-009
 POST {{apiPrefix}}/back-office/providers/{{providerId}}/reinstate
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -119,6 +128,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Administratively hide a profile (does not revoke professional approval)
+# Test Case: TC-PROV-BO-010
 POST {{apiPrefix}}/back-office/providers/{{providerId}}/hide
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -138,10 +148,12 @@ Authorization: Bearer {{accessToken}}
 @affiliationId = REPLACE_WITH_AFFILIATION_ID
 
 ### Confirm an affiliation
+# Test Case: TC-PROV-BO-011
 POST {{apiPrefix}}/back-office/providers/{{providerId}}/affiliations/{{affiliationId}}/confirm
 Authorization: Bearer {{accessToken}}
 
 ### Reject an affiliation
+# Test Case: TC-PROV-BO-012
 POST {{apiPrefix}}/back-office/providers/{{providerId}}/affiliations/{{affiliationId}}/reject
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}

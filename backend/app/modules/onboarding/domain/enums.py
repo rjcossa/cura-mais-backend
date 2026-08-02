@@ -1,15 +1,15 @@
 """Framework-free domain enums for the Onboarding module (spec sections
 3, 5, 6). Same rationale as `app.modules.identity.domain.enums`: plain
-`str, Enum` classes with zero framework dependency, imported by both the
+`StrEnum` classes with zero framework dependency, imported by both the
 domain layer and the API layer's Pydantic schemas.
 """
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class ApplicantType(str, Enum):
+class ApplicantType(StrEnum):
     DOCTOR = "DOCTOR"
     NUTRITIONIST = "NUTRITIONIST"
     HOSPITAL = "HOSPITAL"
@@ -17,7 +17,7 @@ class ApplicantType(str, Enum):
     PHARMACY = "PHARMACY"
 
 
-class ApplicationPurpose(str, Enum):
+class ApplicationPurpose(StrEnum):
     INITIAL_ONBOARDING = "INITIAL_ONBOARDING"
     PERIODIC_REVERIFICATION = "PERIODIC_REVERIFICATION"
     CREDENTIAL_RENEWAL = "CREDENTIAL_RENEWAL"
@@ -25,7 +25,7 @@ class ApplicationPurpose(str, Enum):
     REINSTATEMENT = "REINSTATEMENT"
 
 
-class ApplicationStatus(str, Enum):
+class ApplicationStatus(StrEnum):
     DRAFT = "DRAFT"
     SUBMITTED = "SUBMITTED"
     QUEUED = "QUEUED"
@@ -70,7 +70,7 @@ EDITABLE_STATUSES: frozenset[ApplicationStatus] = frozenset(
 )
 
 
-class PartyType(str, Enum):
+class PartyType(StrEnum):
     PRIMARY_APPLICANT = "PRIMARY_APPLICANT"
     AUTHORISED_REPRESENTATIVE = "AUTHORISED_REPRESENTATIVE"
     DIRECTOR = "DIRECTOR"
@@ -80,7 +80,7 @@ class PartyType(str, Enum):
     ADMINISTRATOR = "ADMINISTRATOR"
 
 
-class SectionStatus(str, Enum):
+class SectionStatus(StrEnum):
     NOT_STARTED = "NOT_STARTED"
     IN_PROGRESS = "IN_PROGRESS"
     COMPLETE = "COMPLETE"
@@ -88,7 +88,7 @@ class SectionStatus(str, Enum):
     NOT_APPLICABLE = "NOT_APPLICABLE"
 
 
-class DocumentProcessingStatus(str, Enum):
+class DocumentProcessingStatus(StrEnum):
     PENDING_UPLOAD = "PENDING_UPLOAD"
     UPLOADED = "UPLOADED"
     PROCESSING = "PROCESSING"
@@ -98,7 +98,7 @@ class DocumentProcessingStatus(str, Enum):
     DELETED = "DELETED"
 
 
-class DocumentReviewStatus(str, Enum):
+class DocumentReviewStatus(StrEnum):
     PENDING = "PENDING"
     ACCEPTED = "ACCEPTED"
     REJECTED = "REJECTED"
@@ -107,14 +107,14 @@ class DocumentReviewStatus(str, Enum):
     UNVERIFIABLE = "UNVERIFIABLE"
 
 
-class AssignmentType(str, Enum):
+class AssignmentType(StrEnum):
     PRIMARY_REVIEW = "PRIMARY_REVIEW"
     SECOND_LEVEL_REVIEW = "SECOND_LEVEL_REVIEW"
     COMPLIANCE_REVIEW = "COMPLIANCE_REVIEW"
     FINAL_APPROVAL = "FINAL_APPROVAL"
 
 
-class ReviewType(str, Enum):
+class ReviewType(StrEnum):
     INITIAL_REVIEW = "INITIAL_REVIEW"
     DOCUMENT_REVIEW = "DOCUMENT_REVIEW"
     COMPLIANCE_REVIEW = "COMPLIANCE_REVIEW"
@@ -124,13 +124,13 @@ class ReviewType(str, Enum):
     REVERIFICATION_REVIEW = "REVERIFICATION_REVIEW"
 
 
-class ReviewStatus(str, Enum):
+class ReviewStatus(StrEnum):
     IN_PROGRESS = "IN_PROGRESS"
     COMPLETED = "COMPLETED"
     CANCELLED = "CANCELLED"
 
 
-class ReviewRecommendation(str, Enum):
+class ReviewRecommendation(StrEnum):
     APPROVE = "APPROVE"
     CONDITIONAL_APPROVAL = "CONDITIONAL_APPROVAL"
     REJECT = "REJECT"
@@ -138,7 +138,7 @@ class ReviewRecommendation(str, Enum):
     ESCALATE = "ESCALATE"
 
 
-class ChecklistResult(str, Enum):
+class ChecklistResult(StrEnum):
     NOT_REVIEWED = "NOT_REVIEWED"
     PASS_ = "PASS"  # `PASS` shadows a Python keyword-ish builtin pattern; value is still "PASS"
     FAIL = "FAIL"
@@ -146,7 +146,7 @@ class ChecklistResult(str, Enum):
     CLARIFICATION_REQUIRED = "CLARIFICATION_REQUIRED"
 
 
-class DocumentReviewDecision(str, Enum):
+class DocumentReviewDecision(StrEnum):
     ACCEPTED = "ACCEPTED"
     REJECTED = "REJECTED"
     CLARIFICATION_REQUIRED = "CLARIFICATION_REQUIRED"
@@ -154,7 +154,7 @@ class DocumentReviewDecision(str, Enum):
     UNVERIFIABLE = "UNVERIFIABLE"
 
 
-class VerificationCheckStatus(str, Enum):
+class VerificationCheckStatus(StrEnum):
     PENDING = "PENDING"
     IN_PROGRESS = "IN_PROGRESS"
     COMPLETED = "COMPLETED"
@@ -162,7 +162,7 @@ class VerificationCheckStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class VerificationCheckResult(str, Enum):
+class VerificationCheckResult(StrEnum):
     MATCH = "MATCH"
     PARTIAL_MATCH = "PARTIAL_MATCH"
     NO_MATCH = "NO_MATCH"
@@ -172,7 +172,7 @@ class VerificationCheckResult(str, Enum):
     MANUAL_REVIEW_REQUIRED = "MANUAL_REVIEW_REQUIRED"
 
 
-class InformationRequestStatus(str, Enum):
+class InformationRequestStatus(StrEnum):
     OPEN = "OPEN"
     PARTIALLY_RESPONDED = "PARTIALLY_RESPONDED"
     RESPONDED = "RESPONDED"
@@ -182,7 +182,7 @@ class InformationRequestStatus(str, Enum):
     CANCELLED = "CANCELLED"
 
 
-class InformationRequestItemType(str, Enum):
+class InformationRequestItemType(StrEnum):
     DOCUMENT = "DOCUMENT"
     FIELD = "FIELD"
     DECLARATION = "DECLARATION"
@@ -190,14 +190,14 @@ class InformationRequestItemType(str, Enum):
     OTHER = "OTHER"
 
 
-class InformationRequestItemStatus(str, Enum):
+class InformationRequestItemStatus(StrEnum):
     OPEN = "OPEN"
     RESPONDED = "RESPONDED"
     SATISFIED = "SATISFIED"
     REJECTED = "REJECTED"
 
 
-class DecisionType(str, Enum):
+class DecisionType(StrEnum):
     APPROVED = "APPROVED"
     CONDITIONALLY_APPROVED = "CONDITIONALLY_APPROVED"
     REJECTED = "REJECTED"
@@ -207,7 +207,7 @@ class DecisionType(str, Enum):
     ADMINISTRATIVE_CORRECTION = "ADMINISTRATIVE_CORRECTION"
 
 
-class RiskLevel(str, Enum):
+class RiskLevel(StrEnum):
     LOW = "LOW"
     MEDIUM = "MEDIUM"
     HIGH = "HIGH"
@@ -219,7 +219,7 @@ class RiskLevel(str, Enum):
 BLOCKING_RISK_LEVELS: frozenset[RiskLevel] = frozenset({RiskLevel.HIGH, RiskLevel.CRITICAL})
 
 
-class RiskFlagStatus(str, Enum):
+class RiskFlagStatus(StrEnum):
     OPEN = "OPEN"
     UNDER_REVIEW = "UNDER_REVIEW"
     RESOLVED = "RESOLVED"

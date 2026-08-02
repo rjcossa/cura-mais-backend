@@ -47,6 +47,7 @@ from app.modules.nutrition.domain.repositories import (
     NutritionStatusHistoryRepository,
     OutboxRepository,
 )
+from app.modules.nutrition.infrastructure.crypto import get_content_cipher
 from app.modules.nutrition.infrastructure.identity_adapter import IdentityAdapter
 from app.modules.nutrition.infrastructure.providers_adapter import ProvidersAdapter
 
@@ -204,11 +205,20 @@ class NutritionEngagementService:
         )
         await self._members.add(member)
         await self._audit_write(
-            "NUTRITION_CARE_TEAM_MEMBER_ADD", actor_user_id, engagement, outcome="SUCCESS", patient_id=engagement.patient_id
+            "NUTRITION_CARE_TEAM_MEMBER_ADD",
+            actor_user_id,
+            engagement,
+            outcome="SUCCESS",
+            patient_id=engagement.patient_id,
         )
         await self._outbox.enqueue(
             NutritionEvent.CARE_TEAM_MEMBER_ADDED,
-            {"engagementId": str(engagement_id), "memberId": str(member.id), "providerId": str(provider_id), "role": role},
+            {
+                "engagementId": str(engagement_id),
+                "memberId": str(member.id),
+                "providerId": str(provider_id),
+                "role": role,
+            },
             aggregate_id=engagement_id,
         )
         return member
@@ -287,7 +297,13 @@ class NutritionEngagementService:
         return engagement
 
     async def complete_engagement(
-        self, engagement_id: uuid.UUID, *, actor_user_id: uuid.UUID, summary: str, expected_version: int, now: datetime.datetime
+        self,
+        engagement_id: uuid.UUID,
+        *,
+        actor_user_id: uuid.UUID,
+        summary: str,
+        expected_version: int,
+        now: datetime.datetime,
     ) -> NutritionEngagement:
         engagement = await self._load_for_update(engagement_id)
         access.require_primary_nutritionist(engagement, actor_user_id)
@@ -299,14 +315,20 @@ class NutritionEngagementService:
         engagement.status = "COMPLETED"
         engagement.ended_at = now
         engagement.closure_reason_code = "COMPLETED"
-        engagement.closure_comments_encrypted = summary
+        engagement.closure_comments_encrypted = get_content_cipher().encrypt(summary)
         await self._transition_side_effects(
             engagement, previous, "COMPLETED", actor_user_id, summary, NutritionEvent.ENGAGEMENT_COMPLETED
         )
         return engagement
 
     async def terminate_engagement(
-        self, engagement_id: uuid.UUID, *, actor_user_id: uuid.UUID, reason: str, expected_version: int, now: datetime.datetime
+        self,
+        engagement_id: uuid.UUID,
+        *,
+        actor_user_id: uuid.UUID,
+        reason: str,
+        expected_version: int,
+        now: datetime.datetime,
     ) -> NutritionEngagement:
         engagement = await self._load_for_update(engagement_id)
         access.require_primary_nutritionist(engagement, actor_user_id)
@@ -318,7 +340,7 @@ class NutritionEngagementService:
         engagement.status = "TERMINATED"
         engagement.ended_at = now
         engagement.closure_reason_code = "TERMINATED"
-        engagement.closure_comments_encrypted = reason
+        engagement.closure_comments_encrypted = get_content_cipher().encrypt(reason)
         await self._transition_side_effects(
             engagement, previous, "TERMINATED", actor_user_id, reason, NutritionEvent.ENGAGEMENT_TERMINATED
         )
@@ -408,7 +430,11 @@ class NutritionEngagementService:
             )
         )
         await self._audit_write(
-            f"NUTRITION_ENGAGEMENT_{new}", actor_user_id, engagement, outcome="SUCCESS", patient_id=engagement.patient_id
+            f"NUTRITION_ENGAGEMENT_{new}",
+            actor_user_id,
+            engagement,
+            outcome="SUCCESS",
+            patient_id=engagement.patient_id,
         )
         await self._outbox.enqueue(
             event_type, {"engagementId": str(engagement.id), "status": new}, aggregate_id=engagement.id

@@ -49,8 +49,14 @@ async def test_creation_from_confirmed_virtual_appointment(session_factory):
         assert consultation.appointment_snapshot["deliveryMode"] == "VIDEO"
 
         participants = (
-            await session.execute(select(ConsultationParticipant).where(ConsultationParticipant.consultation_id == session_id))
-        ).scalars().all()
+            (
+                await session.execute(
+                    select(ConsultationParticipant).where(ConsultationParticipant.consultation_id == session_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
         types = {p.participant_type for p in participants}
         assert types == {"PRIMARY_PROVIDER", "PATIENT"}
         for p in participants:
@@ -79,8 +85,10 @@ async def test_creation_is_idempotent_by_appointment(session_factory):
 
     async with session_factory() as session:
         count = (
-            await session.execute(select(Consultation).where(Consultation.appointment_id == appt.appointment_id))
-        ).scalars().all()
+            (await session.execute(select(Consultation).where(Consultation.appointment_id == appt.appointment_id)))
+            .scalars()
+            .all()
+        )
         assert len(count) == 1
 
 
@@ -169,14 +177,18 @@ async def test_resolve_consultation_by_appointment(client, session_factory):
     appt = await make_confirmed_appointment(session_factory)
     await create_consultation_via_adapter(session_factory, appt.appointment_id)
 
-    r = await client.get(f"/api/v1/appointments/{appt.appointment_id}/consultation", headers=await _patient_headers(appt))
+    r = await client.get(
+        f"/api/v1/appointments/{appt.appointment_id}/consultation", headers=await _patient_headers(appt)
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["appointmentId"] == str(appt.appointment_id)
 
 
 async def test_resolve_consultation_by_appointment_404_before_creation(client, session_factory):
     appt = await make_confirmed_appointment(session_factory)
-    r = await client.get(f"/api/v1/appointments/{appt.appointment_id}/consultation", headers=await _patient_headers(appt))
+    r = await client.get(
+        f"/api/v1/appointments/{appt.appointment_id}/consultation", headers=await _patient_headers(appt)
+    )
     assert r.status_code == 404
 
 
@@ -217,7 +229,8 @@ async def test_reschedule_updates_join_window_and_revokes_grants(session_factory
         participant = (
             await session.execute(
                 select(ConsultationParticipant).where(
-                    ConsultationParticipant.consultation_id == session_id, ConsultationParticipant.participant_type == "PATIENT"
+                    ConsultationParticipant.consultation_id == session_id,
+                    ConsultationParticipant.participant_type == "PATIENT",
                 )
             )
         ).scalar_one()
@@ -260,7 +273,9 @@ async def test_reschedule_updates_join_window_and_revokes_grants(session_factory
         assert consultation.scheduled_end_at == new_end
 
         grant = (
-            await session.execute(select(ConsultationAccessGrant).where(ConsultationAccessGrant.consultation_id == session_id))
+            await session.execute(
+                select(ConsultationAccessGrant).where(ConsultationAccessGrant.consultation_id == session_id)
+            )
         ).scalar_one()
         assert grant.revoked_at is not None
         assert grant.revoke_reason == "CONSULTATION_RESCHEDULED"
@@ -353,7 +368,13 @@ async def test_cancel_during_active_encounter_creates_incident_not_silent_cancel
         assert consultation.status == "IN_PROGRESS"
 
         incidents = (
-            await session.execute(select(ConsultationIncident).where(ConsultationIncident.consultation_id == session_id))
-        ).scalars().all()
+            (
+                await session.execute(
+                    select(ConsultationIncident).where(ConsultationIncident.consultation_id == session_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert len(incidents) == 1
         assert incidents[0].severity == "CRITICAL"

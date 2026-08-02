@@ -24,6 +24,7 @@
 
 ### Log in as the provider
 # @name providerLogin
+# Test Case: TC-APPT-SS-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -38,6 +39,7 @@ Content-Type: application/json
 
 ### Log in as the patient
 # @name patientLogin
+# Test Case: TC-APPT-SS-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -57,6 +59,7 @@ Content-Type: application/json
 
 ### Create a service to schedule availability against
 # @name createService
+# Test Case: TC-APPT-SS-003
 POST {{apiPrefix}}/providers/me/services
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -82,6 +85,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Create a weekly availability rule
 # @name createRule
+# Test Case: TC-APPT-SS-004
 POST {{apiPrefix}}/appointments/provider/availability-rules
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -105,10 +109,12 @@ Authorization: Bearer {{providerToken}}
 @ruleId = {{createRule.response.body.$.data.id}}
 
 ### List availability rules
+# Test Case: TC-APPT-SS-005
 GET {{apiPrefix}}/appointments/provider/availability-rules
 Authorization: Bearer {{providerToken}}
 
 ### Create a leave exception (reports affected appointments, doesn't cancel them)
+# Test Case: TC-APPT-SS-006
 POST {{apiPrefix}}/appointments/provider/availability-exceptions
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -122,6 +128,7 @@ Authorization: Bearer {{providerToken}}
 }
 
 ### List exceptions
+# Test Case: TC-APPT-SS-007
 GET {{apiPrefix}}/appointments/provider/availability-exceptions
 Authorization: Bearer {{providerToken}}
 
@@ -136,6 +143,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Search availability — adjust dateFrom/dateTo to a Mon/Wed/Fri after effectiveFrom
 # @name search
+# Test Case: TC-APPT-SS-008
 GET {{apiPrefix}}/public/providers/{{createRule.response.body.$.data.id}}/availability?serviceId={{serviceId}}&dateFrom=2026-08-03&dateTo=2026-08-14&deliveryMode=VIDEO&timezone=Africa/Maputo
 Content-Type: application/json
 
@@ -150,6 +158,7 @@ Content-Type: application/json
 
 ### Create a hold on the first available slot
 # @name createHold
+# Test Case: TC-APPT-SS-009
 POST {{apiPrefix}}/appointments/holds
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -167,6 +176,7 @@ Idempotency-Key: hold-key-{{$guid}}
 
 ### Book the appointment
 # @name book
+# Test Case: TC-APPT-SS-010
 POST {{apiPrefix}}/appointments
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -193,14 +203,17 @@ Idempotency-Key: book-key-{{$guid}}
 ###############################################################################
 
 ### Get my appointments (patient)
+# Test Case: TC-APPT-SS-011
 GET {{apiPrefix}}/appointments/me?status=CONFIRMED,PENDING_PAYMENT&page=0&size=20&sort=startAt,asc
 Authorization: Bearer {{patientToken}}
 
 ### Get a specific appointment
+# Test Case: TC-APPT-SS-012
 GET {{apiPrefix}}/appointments/{{appointmentId}}
 Authorization: Bearer {{patientToken}}
 
 ### Provider calendar
+# Test Case: TC-APPT-SS-013
 GET {{apiPrefix}}/appointments/provider/calendar?dateFrom=2026-08-01&dateTo=2026-08-07&timezone=Africa/Maputo
 Authorization: Bearer {{providerToken}}
 
@@ -211,6 +224,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Hold a new slot first, then reschedule into it
 # @name newHold
+# Test Case: TC-APPT-SS-014
 POST {{apiPrefix}}/appointments/holds
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -223,6 +237,7 @@ Authorization: Bearer {{patientToken}}
 ###
 
 ### Reschedule (patient)
+# Test Case: TC-APPT-SS-015
 POST {{apiPrefix}}/appointments/{{appointmentId}}/reschedule
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -234,6 +249,7 @@ Authorization: Bearer {{patientToken}}
 }
 
 ### Cancel (patient)
+# Test Case: TC-APPT-SS-016
 POST {{apiPrefix}}/appointments/{{appointmentId}}/cancel
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -244,6 +260,7 @@ Authorization: Bearer {{patientToken}}
 }
 
 ### Cancel (provider)
+# Test Case: TC-APPT-SS-017
 POST {{apiPrefix}}/appointments/provider/{{appointmentId}}/cancel
 Content-Type: application/json
 Authorization: Bearer {{providerToken}}
@@ -258,6 +275,7 @@ Authorization: Bearer {{providerToken}}
 ###############################################################################
 
 ### Patient check-in (only once check-in has opened — 15 min before for VIDEO)
+# Test Case: TC-APPT-SS-018
 POST {{apiPrefix}}/appointments/{{appointmentId}}/check-in
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -265,6 +283,7 @@ Authorization: Bearer {{patientToken}}
 {}
 
 ### Provider check-in
+# Test Case: TC-APPT-SS-019
 POST {{apiPrefix}}/appointments/provider/{{appointmentId}}/check-in
 Authorization: Bearer {{providerToken}}
 
@@ -275,6 +294,7 @@ Authorization: Bearer {{providerToken}}
 
 ### Join a provider's waitlist
 # @name joinWaitlist
+# Test Case: TC-APPT-SS-020
 POST {{apiPrefix}}/appointments/waitlist
 Content-Type: application/json
 Authorization: Bearer {{patientToken}}
@@ -293,5 +313,6 @@ Authorization: Bearer {{patientToken}}
 @waitlistEntryId = {{joinWaitlist.response.body.$.data.id}}
 
 ### Leave the waitlist
+# Test Case: TC-APPT-SS-021
 DELETE {{apiPrefix}}/appointments/waitlist/{{waitlistEntryId}}
 Authorization: Bearer {{patientToken}}

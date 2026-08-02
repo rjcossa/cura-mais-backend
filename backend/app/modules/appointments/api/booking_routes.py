@@ -53,7 +53,9 @@ async def _to_appointment_out(appointment: Appointment, db: DbSession) -> dict:
         appointment_number=appointment.appointment_number,
         status=appointment.status,
         payment_status=appointment.payment_status,
-        provider=AppointmentProviderRefOut(id=appointment.provider_id, display_name=provider.display_name if provider else None),
+        provider=AppointmentProviderRefOut(
+            id=appointment.provider_id, display_name=provider.display_name if provider else None
+        ),
         service=AppointmentServiceRefOut(id=appointment.service_id, name=service.name if service else ""),
         start_at=appointment.start_at,
         end_at=appointment.end_at,
@@ -133,20 +135,39 @@ async def get_my_appointments(
     _require(auth, PermissionCode.APPOINTMENT_READ_SELF.value)
     statuses = status.split(",") if status else None
     date_from_dt = datetime.datetime.combine(date_from, datetime.time.min, tzinfo=datetime.UTC) if date_from else None
-    date_to_dt = datetime.datetime.combine(date_to + datetime.timedelta(days=1), datetime.time.min, tzinfo=datetime.UTC) if date_to else None
+    date_to_dt = (
+        datetime.datetime.combine(date_to + datetime.timedelta(days=1), datetime.time.min, tzinfo=datetime.UTC)
+        if date_to
+        else None
+    )
     ascending = not sort.endswith("desc")
 
     appointments, total = await query_service.get_appointments_for_patient(
-        auth.user.id, status=statuses, date_from=date_from_dt, date_to=date_to_dt, page=page, size=size, sort_ascending=ascending
+        auth.user.id,
+        status=statuses,
+        date_from=date_from_dt,
+        date_to=date_to_dt,
+        page=page,
+        size=size,
+        sort_ascending=ascending,
     )
     content = [
         AppointmentSummaryOut(
-            id=a.id, appointment_number=a.appointment_number, status=a.status, payment_status=a.payment_status,
-            provider_id=a.provider_id, service_id=a.service_id, start_at=a.start_at, end_at=a.end_at, delivery_mode=a.delivery_mode,
+            id=a.id,
+            appointment_number=a.appointment_number,
+            status=a.status,
+            payment_status=a.payment_status,
+            provider_id=a.provider_id,
+            service_id=a.service_id,
+            start_at=a.start_at,
+            end_at=a.end_at,
+            delivery_mode=a.delivery_mode,
         ).model_dump(by_alias=True, mode="json")
         for a in appointments
     ]
-    out = PagedAppointmentsOut(content=content, page=page, size=size, total_elements=total, total_pages=math.ceil(total / size) if size else 0)
+    out = PagedAppointmentsOut(
+        content=content, page=page, size=size, total_elements=total, total_pages=math.ceil(total / size) if size else 0
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -159,7 +180,9 @@ async def get_appointment(
 ):
     appointment = await query_service.get_appointment(appointment_id)
 
-    is_patient = "APPOINTMENT_READ_SELF" in auth.claims.permissions and await query_service.is_patient_of(appointment_id, auth.user.id)
+    is_patient = "APPOINTMENT_READ_SELF" in auth.claims.permissions and await query_service.is_patient_of(
+        appointment_id, auth.user.id
+    )
     is_provider = False
     if "PROVIDER_APPOINTMENT_READ_SELF" in auth.claims.permissions:
         provider = await ProvidersAdapter(db).get_provider_by_user_id(auth.user.id)

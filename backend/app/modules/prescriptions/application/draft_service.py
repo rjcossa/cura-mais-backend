@@ -234,7 +234,9 @@ class DraftService:
         )
         return prescription
 
-    async def _resolve_catalogue_item(self, medication_catalogue_item_id: uuid.UUID, *, route_code: str) -> MedicationCatalogueItem:
+    async def _resolve_catalogue_item(
+        self, medication_catalogue_item_id: uuid.UUID, *, route_code: str
+    ) -> MedicationCatalogueItem:
         catalogue_item = await self._catalogue.get_medication(medication_catalogue_item_id)
         if catalogue_item is None:
             raise PrescriptionError.for_code("PRESCRIPTION_MEDICATION_NOT_FOUND")

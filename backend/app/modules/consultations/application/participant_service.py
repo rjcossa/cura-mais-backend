@@ -70,7 +70,9 @@ class ParticipantService:
             raise ConsultationError.for_code("CONSULTATION_PARTICIPANT_TYPE_NOT_ALLOWED")
 
         if not await self._identity.is_user_active(identity_user_id):
-            raise ConsultationError.for_code("CONSULTATION_PARTICIPANT_NOT_AUTHORISED", "The invited account is not active.")
+            raise ConsultationError.for_code(
+                "CONSULTATION_PARTICIPANT_NOT_AUTHORISED", "The invited account is not active."
+            )
 
         display_name = await self._identity.get_display_name(identity_user_id, fallback=participant_type.title())
         capabilities = [c for c in allowed_capabilities if c in _MEDIA_CAPABILITIES] or ["AUDIO", "VIDEO", "CHAT"]
@@ -91,7 +93,11 @@ class ParticipantService:
         await self._participants.add(participant)
         await self._outbox.enqueue(
             ConsultationEvent.PARTICIPANT_INVITED,
-            {"consultationId": str(consultation_id), "participantId": str(participant.id), "participantType": participant_type},
+            {
+                "consultationId": str(consultation_id),
+                "participantId": str(participant.id),
+                "participantType": participant_type,
+            },
             aggregate_id=consultation_id,
             aggregate_version=consultation.version,
         )

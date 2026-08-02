@@ -172,7 +172,9 @@ def get_appointment_event_service(db: DbSession, settings: SettingsDep) -> Appoi
 
 def get_consultation_query_service(db: DbSession) -> ConsultationQueryService:
     r = _repos(db)
-    return ConsultationQueryService(r["consultation"], r["participant"], r["consent"], r["status_history"], r["incident"])
+    return ConsultationQueryService(
+        r["consultation"], r["participant"], r["consent"], r["status_history"], r["incident"]
+    )
 
 
 def _realtime_adapter() -> RealtimePort:
@@ -189,7 +191,12 @@ def get_provisioning_service(db: DbSession, settings: SettingsDep) -> Provisioni
 def get_join_access_service(db: DbSession, settings: SettingsDep) -> JoinAccessService:
     r = _repos(db)
     return JoinAccessService(
-        r["consultation"], r["participant"], r["communication_session"], r["access_grant"], _realtime_adapter(), settings
+        r["consultation"],
+        r["participant"],
+        r["communication_session"],
+        r["access_grant"],
+        _realtime_adapter(),
+        settings,
     )
 
 
@@ -205,7 +212,9 @@ def get_presence_service(db: DbSession) -> PresenceService:
 
 def get_consent_service(db: DbSession) -> ConsentService:
     r = _repos(db)
-    return ConsentService(r["consultation"], r["participant"], r["consent"], r["incident"], r["outbox"], _identity_adapter(db))
+    return ConsentService(
+        r["consultation"], r["participant"], r["consent"], r["incident"], r["outbox"], _identity_adapter(db)
+    )
 
 
 def get_participant_service(db: DbSession) -> ParticipantService:
@@ -217,24 +226,37 @@ def get_participant_service(db: DbSession) -> ParticipantService:
 
 def get_message_service(db: DbSession, settings: SettingsDep) -> MessageService:
     r = _repos(db)
-    return MessageService(r["consultation"], r["participant"], r["message"], r["attachment"], r["outbox"], _cipher(settings), settings)
+    return MessageService(
+        r["consultation"], r["participant"], r["message"], r["attachment"], r["outbox"], _cipher(settings), settings
+    )
 
 
 def get_attachment_service(db: DbSession, settings: SettingsDep) -> AttachmentService:
     r = _repos(db)
-    return AttachmentService(r["consultation"], r["participant"], r["attachment"], r["outbox"], get_document_adapter(), settings)
+    return AttachmentService(
+        r["consultation"], r["participant"], r["attachment"], r["outbox"], get_document_adapter(), settings
+    )
 
 
 def get_note_service(db: DbSession, settings: SettingsDep) -> NoteService:
     r = _repos(db)
     return NoteService(
-        r["consultation"], r["note"], r["note_version"], r["note_signature"], r["outbox"], _providers_adapter(db), _cipher(settings), settings
+        r["consultation"],
+        r["note"],
+        r["note_version"],
+        r["note_signature"],
+        r["outbox"],
+        _providers_adapter(db),
+        _cipher(settings),
+        settings,
     )
 
 
 def get_summary_service(db: DbSession, settings: SettingsDep) -> SummaryService:
     r = _repos(db)
-    return SummaryService(r["consultation"], r["note"], r["note_version"], r["diagnosis"], r["outcome"], _cipher(settings))
+    return SummaryService(
+        r["consultation"], r["note"], r["note_version"], r["diagnosis"], r["outcome"], _cipher(settings)
+    )
 
 
 def get_diagnosis_service(db: DbSession) -> DiagnosisService:
@@ -295,7 +317,12 @@ def get_recording_service(db: DbSession) -> RecordingService:
 def get_webhook_service(db: DbSession) -> WebhookService:
     r = _repos(db)
     return WebhookService(
-        r["consultation"], r["communication_session"], r["recording"], r["processed_event"], r["outbox"], _realtime_adapter()
+        r["consultation"],
+        r["communication_session"],
+        r["recording"],
+        r["processed_event"],
+        r["outbox"],
+        _realtime_adapter(),
     )
 
 
@@ -335,7 +362,9 @@ async def require_internal_service_token(
     """
     import hmac
 
-    if not x_internal_service_token or not hmac.compare_digest(x_internal_service_token, settings.internal_service_token):
+    if not x_internal_service_token or not hmac.compare_digest(
+        x_internal_service_token, settings.internal_service_token
+    ):
         raise UnauthorizedError("INTERNAL_SERVICE_TOKEN_INVALID", "A valid internal service token is required.")
 
 

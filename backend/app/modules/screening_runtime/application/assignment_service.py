@@ -110,7 +110,11 @@ class AssignmentService:
         await self._assignments.add(assignment)
         await self._status_history.add(
             ScreeningRuntimeStatusHistory(
-                entity_type="ASSIGNMENT", entity_id=assignment.id, previous_status=None, new_status=assignment.status, changed_by=created_by
+                entity_type="ASSIGNMENT",
+                entity_id=assignment.id,
+                previous_status=None,
+                new_status=assignment.status,
+                changed_by=created_by,
             )
         )
         await self._outbox.enqueue(
@@ -147,7 +151,13 @@ class AssignmentService:
         )
 
     async def cancel_assignment(
-        self, assignment: ScreeningAssignment, *, reason_code: str | None, comments: str | None, cancelled_by: uuid.UUID, now: datetime.datetime
+        self,
+        assignment: ScreeningAssignment,
+        *,
+        reason_code: str | None,
+        comments: str | None,
+        cancelled_by: uuid.UUID,
+        now: datetime.datetime,
     ) -> ScreeningAssignment:
         if assignment.status in ASSIGNMENT_TERMINAL_STATUSES:
             raise ScreeningRuntimeError.for_code("SCREENING_ASSIGNMENT_NOT_ACTIVE")
@@ -157,8 +167,13 @@ class AssignmentService:
         assignment.cancelled_at = now
         await self._status_history.add(
             ScreeningRuntimeStatusHistory(
-                entity_type="ASSIGNMENT", entity_id=assignment.id, previous_status=previous, new_status=assignment.status,
-                changed_by=cancelled_by, reason_code=reason_code, comments=comments,
+                entity_type="ASSIGNMENT",
+                entity_id=assignment.id,
+                previous_status=previous,
+                new_status=assignment.status,
+                changed_by=cancelled_by,
+                reason_code=reason_code,
+                comments=comments,
             )
         )
         await self._outbox.enqueue(
@@ -175,7 +190,12 @@ class AssignmentService:
         return assignment
 
     async def replace_assignment(
-        self, assignment: ScreeningAssignment, *, new_template_version_id: uuid.UUID, replaced_by: uuid.UUID, now: datetime.datetime
+        self,
+        assignment: ScreeningAssignment,
+        *,
+        new_template_version_id: uuid.UUID,
+        replaced_by: uuid.UUID,
+        now: datetime.datetime,
     ) -> ScreeningAssignment:
         # "A started or submitted session must remain on its original
         # version" (spec 8.5) — once an attempt has started, replacement
@@ -192,7 +212,11 @@ class AssignmentService:
         assignment.status = AssignmentStatus.REPLACED.value
         await self._status_history.add(
             ScreeningRuntimeStatusHistory(
-                entity_type="ASSIGNMENT", entity_id=assignment.id, previous_status=previous, new_status=assignment.status, changed_by=replaced_by
+                entity_type="ASSIGNMENT",
+                entity_id=assignment.id,
+                previous_status=previous,
+                new_status=assignment.status,
+                changed_by=replaced_by,
             )
         )
 
@@ -215,7 +239,11 @@ class AssignmentService:
         await self._assignments.add(new_assignment)
         await self._outbox.enqueue(
             ScreeningRuntimeEvent.ASSIGNMENT_REPLACED,
-            {"oldAssignmentId": str(assignment.id), "newAssignmentId": str(new_assignment.id), "patientId": str(assignment.patient_id)},
+            {
+                "oldAssignmentId": str(assignment.id),
+                "newAssignmentId": str(new_assignment.id),
+                "patientId": str(assignment.patient_id),
+            },
             aggregate_id=assignment.id,
         )
         return new_assignment
@@ -226,10 +254,17 @@ class AssignmentService:
             previous = assignment.status
             assignment.status = AssignmentStatus.EXPIRED.value
             await self._status_history.add(
-                ScreeningRuntimeStatusHistory(entity_type="ASSIGNMENT", entity_id=assignment.id, previous_status=previous, new_status=assignment.status)
+                ScreeningRuntimeStatusHistory(
+                    entity_type="ASSIGNMENT",
+                    entity_id=assignment.id,
+                    previous_status=previous,
+                    new_status=assignment.status,
+                )
             )
             await self._outbox.enqueue(
-                ScreeningRuntimeEvent.ASSIGNMENT_EXPIRED, {"assignmentId": str(assignment.id), "patientId": str(assignment.patient_id)}, aggregate_id=assignment.id
+                ScreeningRuntimeEvent.ASSIGNMENT_EXPIRED,
+                {"assignmentId": str(assignment.id), "patientId": str(assignment.patient_id)},
+                aggregate_id=assignment.id,
             )
         await self._assignments.flush()
         return len(due)

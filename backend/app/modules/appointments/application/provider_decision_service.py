@@ -45,7 +45,9 @@ class ProviderDecisionService:
         self._reminders = reminders
         self._outbox = outbox_repo
 
-    async def accept(self, appointment: Appointment, *, provider_user_id: uuid.UUID, now: datetime.datetime) -> Appointment:
+    async def accept(
+        self, appointment: Appointment, *, provider_user_id: uuid.UUID, now: datetime.datetime
+    ) -> Appointment:
         if appointment.status != AppointmentStatus.PENDING_CONFIRMATION.value:
             raise AppointmentError.for_code(
                 "APPOINTMENT_STATE_INVALID", "Only a pending-confirmation appointment can be accepted."

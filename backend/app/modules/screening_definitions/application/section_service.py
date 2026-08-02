@@ -16,7 +16,9 @@ from app.modules.screening_definitions.domain.repositories import (
 
 
 class SectionService:
-    def __init__(self, section_repo: SectionRepository, version_repo: VersionRepository, outbox_repo: OutboxRepository) -> None:
+    def __init__(
+        self, section_repo: SectionRepository, version_repo: VersionRepository, outbox_repo: OutboxRepository
+    ) -> None:
         self._sections = section_repo
         self._versions = version_repo
         self._outbox = outbox_repo
@@ -52,11 +54,18 @@ class SectionService:
             raise ScreeningDefinitionError.for_code("SCREENING_SECTION_ORDER_CONFLICT")
 
         section = ScreeningSection(
-            version_id=version.id, code=code, title=title, description=description, display_order=display_order, optional=optional
+            version_id=version.id,
+            code=code,
+            title=title,
+            description=description,
+            display_order=display_order,
+            optional=optional,
         )
         await self._sections.add(section)
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.DEFINITION_CHANGED, {"versionId": str(version.id), "sectionId": str(section.id)}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.DEFINITION_CHANGED,
+            {"versionId": str(version.id), "sectionId": str(section.id)},
+            aggregate_id=version.template_id,
         )
         return section
 
@@ -72,11 +81,15 @@ class SectionService:
                 setattr(section, field, value)
 
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.DEFINITION_CHANGED, {"versionId": str(version.id), "sectionId": str(section.id)}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.DEFINITION_CHANGED,
+            {"versionId": str(version.id), "sectionId": str(section.id)},
+            aggregate_id=version.template_id,
         )
         return section
 
-    async def reorder_sections(self, version_id: uuid.UUID, *, ordered_section_ids: list[uuid.UUID]) -> list[ScreeningSection]:
+    async def reorder_sections(
+        self, version_id: uuid.UUID, *, ordered_section_ids: list[uuid.UUID]
+    ) -> list[ScreeningSection]:
         version = await self._get_editable_version(version_id)
         sections = await self._sections.list_for_version(version.id)
         by_id = {s.id: s for s in sections}
@@ -93,7 +106,9 @@ class SectionService:
         for index, section_id in enumerate(ordered_section_ids):
             by_id[section_id].display_order = index
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.DEFINITION_CHANGED, {"versionId": str(version.id), "reordered": "sections"}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.DEFINITION_CHANGED,
+            {"versionId": str(version.id), "reordered": "sections"},
+            aggregate_id=version.template_id,
         )
         return sorted(sections, key=lambda s: s.display_order)
 
@@ -102,5 +117,7 @@ class SectionService:
         version = await self._get_editable_version(section.version_id)
         await self._sections.delete(section)
         await self._outbox.enqueue(
-            ScreeningDefinitionEvent.DEFINITION_CHANGED, {"versionId": str(version.id), "deletedSectionId": str(section_id)}, aggregate_id=version.template_id
+            ScreeningDefinitionEvent.DEFINITION_CHANGED,
+            {"versionId": str(version.id), "deletedSectionId": str(section_id)},
+            aggregate_id=version.template_id,
         )

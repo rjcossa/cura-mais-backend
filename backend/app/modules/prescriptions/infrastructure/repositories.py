@@ -70,7 +70,9 @@ class SqlAlchemyPrescriptionRepository:
         conditions = [Prescription.patient_id == patient_id, Prescription.deleted_at.is_(None)]
         if status:
             conditions.append(Prescription.clinical_status.in_(status))
-        total = (await self._session.execute(select(func.count()).select_from(Prescription).where(*conditions))).scalar_one()
+        total = (
+            await self._session.execute(select(func.count()).select_from(Prescription).where(*conditions))
+        ).scalar_one()
         stmt = (
             select(Prescription)
             .where(*conditions)
@@ -87,7 +89,9 @@ class SqlAlchemyPrescriptionRepository:
         conditions = [Prescription.prescriber_provider_id == provider_id, Prescription.deleted_at.is_(None)]
         if status:
             conditions.append(Prescription.clinical_status.in_(status))
-        total = (await self._session.execute(select(func.count()).select_from(Prescription).where(*conditions))).scalar_one()
+        total = (
+            await self._session.execute(select(func.count()).select_from(Prescription).where(*conditions))
+        ).scalar_one()
         stmt = (
             select(Prescription)
             .where(*conditions)
@@ -120,7 +124,9 @@ class SqlAlchemyPrescriptionRepository:
             conditions.append(Prescription.clinical_status == status)
         if fulfilment_status:
             conditions.append(Prescription.fulfilment_status == fulfilment_status)
-        total = (await self._session.execute(select(func.count()).select_from(Prescription).where(*conditions))).scalar_one()
+        total = (
+            await self._session.execute(select(func.count()).select_from(Prescription).where(*conditions))
+        ).scalar_one()
         stmt = (
             select(Prescription)
             .where(*conditions)
@@ -142,7 +148,11 @@ class SqlAlchemyPrescriptionRepository:
     async def list_expiry_candidates(self, *, now: datetime.datetime, limit: int = 500) -> list[Prescription]:
         stmt = (
             select(Prescription)
-            .where(Prescription.clinical_status == "ISSUED", Prescription.expires_at.is_not(None), Prescription.expires_at <= now)
+            .where(
+                Prescription.clinical_status == "ISSUED",
+                Prescription.expires_at.is_not(None),
+                Prescription.expires_at <= now,
+            )
             .order_by(Prescription.expires_at)
             .limit(limit)
         )
@@ -259,11 +269,17 @@ class SqlAlchemyValidationFindingRepository:
         return await self._session.get(PrescriptionValidationFinding, finding_id)
 
     async def get_by_id_for_update(self, finding_id: uuid.UUID) -> PrescriptionValidationFinding | None:
-        stmt = select(PrescriptionValidationFinding).where(PrescriptionValidationFinding.id == finding_id).with_for_update()
+        stmt = (
+            select(PrescriptionValidationFinding)
+            .where(PrescriptionValidationFinding.id == finding_id)
+            .with_for_update()
+        )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_run(self, validation_run_id: uuid.UUID) -> list[PrescriptionValidationFinding]:
-        stmt = select(PrescriptionValidationFinding).where(PrescriptionValidationFinding.validation_run_id == validation_run_id)
+        stmt = select(PrescriptionValidationFinding).where(
+            PrescriptionValidationFinding.validation_run_id == validation_run_id
+        )
         return list((await self._session.execute(stmt)).scalars().all())
 
     async def flush(self) -> None:
@@ -403,7 +419,9 @@ class SqlAlchemyClarificationRepository:
         return await self._session.get(PrescriptionClarificationCase, case_id)
 
     async def get_by_id_for_update(self, case_id: uuid.UUID) -> PrescriptionClarificationCase | None:
-        stmt = select(PrescriptionClarificationCase).where(PrescriptionClarificationCase.id == case_id).with_for_update()
+        stmt = (
+            select(PrescriptionClarificationCase).where(PrescriptionClarificationCase.id == case_id).with_for_update()
+        )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_prescription(self, prescription_id: uuid.UUID) -> list[PrescriptionClarificationCase]:
@@ -430,7 +448,11 @@ class SqlAlchemySubstitutionRepository:
         return await self._session.get(PrescriptionSubstitutionRequest, request_id)
 
     async def get_by_id_for_update(self, request_id: uuid.UUID) -> PrescriptionSubstitutionRequest | None:
-        stmt = select(PrescriptionSubstitutionRequest).where(PrescriptionSubstitutionRequest.id == request_id).with_for_update()
+        stmt = (
+            select(PrescriptionSubstitutionRequest)
+            .where(PrescriptionSubstitutionRequest.id == request_id)
+            .with_for_update()
+        )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_item(self, prescription_item_id: uuid.UUID) -> list[PrescriptionSubstitutionRequest]:
@@ -496,7 +518,9 @@ class SqlAlchemyDispenseClaimItemRepository:
         await self._session.flush()
 
     async def list_for_claim(self, dispense_claim_id: uuid.UUID) -> list[PrescriptionDispenseClaimItem]:
-        stmt = select(PrescriptionDispenseClaimItem).where(PrescriptionDispenseClaimItem.dispense_claim_id == dispense_claim_id)
+        stmt = select(PrescriptionDispenseClaimItem).where(
+            PrescriptionDispenseClaimItem.dispense_claim_id == dispense_claim_id
+        )
         return list((await self._session.execute(stmt)).scalars().all())
 
 
@@ -534,7 +558,11 @@ class SqlAlchemyDispensationRepository:
 
     async def count_for_year(self, year: int) -> int:
         prefix = f"DISP-{year}-%"
-        stmt = select(func.count()).select_from(PrescriptionDispensation).where(PrescriptionDispensation.dispensation_number.like(prefix))
+        stmt = (
+            select(func.count())
+            .select_from(PrescriptionDispensation)
+            .where(PrescriptionDispensation.dispensation_number.like(prefix))
+        )
         return (await self._session.execute(stmt)).scalar_one()
 
     async def flush(self) -> None:
@@ -557,7 +585,9 @@ class SqlAlchemyDispensationItemRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def list_for_dispensation(self, dispensation_id: uuid.UUID) -> list[PrescriptionDispensationItem]:
-        stmt = select(PrescriptionDispensationItem).where(PrescriptionDispensationItem.dispensation_id == dispensation_id)
+        stmt = select(PrescriptionDispensationItem).where(
+            PrescriptionDispensationItem.dispensation_id == dispensation_id
+        )
         return list((await self._session.execute(stmt)).scalars().all())
 
 
@@ -610,8 +640,12 @@ class SqlAlchemyProcessedEventRepository:
         stmt = select(PrescriptionProcessedEvent.event_id).where(PrescriptionProcessedEvent.event_id == event_id)
         return (await self._session.execute(stmt)).scalar_one_or_none() is not None
 
-    async def mark_processed(self, event_id: uuid.UUID, event_type: str, *, aggregate_id: uuid.UUID | None = None) -> None:
-        self._session.add(PrescriptionProcessedEvent(event_id=event_id, event_type=event_type, aggregate_id=aggregate_id))
+    async def mark_processed(
+        self, event_id: uuid.UUID, event_type: str, *, aggregate_id: uuid.UUID | None = None
+    ) -> None:
+        self._session.add(
+            PrescriptionProcessedEvent(event_id=event_id, event_type=event_type, aggregate_id=aggregate_id)
+        )
         await self._session.flush()
 
 

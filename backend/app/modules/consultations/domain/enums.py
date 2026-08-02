@@ -1,5 +1,5 @@
 """Enum value sets for the Consultation module (spec sections 4-5, 26).
-Plain `str, Enum` classes transcribed directly from the spec's CHECK
+Plain `StrEnum` classes transcribed directly from the spec's CHECK
 constraints, same convention as every other module's `domain/enums.py`
 (e.g. `app.modules.appointments.domain.enums`).
 
@@ -12,10 +12,10 @@ keeps relative to Providers.
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class DeliveryMode(str, Enum):
+class DeliveryMode(StrEnum):
     """Spec section 1 / 26.2 `delivery_mode` check."""
 
     VIDEO = "VIDEO"
@@ -42,7 +42,7 @@ DEFAULT_CAPABILITIES_BY_DELIVERY_MODE: dict[str, list[str]] = {
 }
 
 
-class ConsultationStatus(str, Enum):
+class ConsultationStatus(StrEnum):
     """Spec section 5.1/5.2."""
 
     SCHEDULED = "SCHEDULED"
@@ -131,7 +131,7 @@ def is_transition_allowed(current: str, target: str) -> bool:
     return target in CONSULTATION_STATUS_TRANSITIONS.get(current, frozenset())
 
 
-class ProvisioningStatus(str, Enum):
+class ProvisioningStatus(StrEnum):
     """Spec section 5.3."""
 
     NOT_REQUIRED = "NOT_REQUIRED"
@@ -144,7 +144,7 @@ class ProvisioningStatus(str, Enum):
     EXPIRED = "EXPIRED"
 
 
-class DocumentationStatus(str, Enum):
+class DocumentationStatus(StrEnum):
     """Spec section 5.4."""
 
     NOT_STARTED = "NOT_STARTED"
@@ -156,7 +156,7 @@ class DocumentationStatus(str, Enum):
     VOIDED = "VOIDED"
 
 
-class ConsentState(str, Enum):
+class ConsentState(StrEnum):
     """Spec section 5.5."""
 
     NOT_REQUIRED = "NOT_REQUIRED"
@@ -167,7 +167,7 @@ class ConsentState(str, Enum):
     EXPIRED = "EXPIRED"
 
 
-class CommunicationSessionStatus(str, Enum):
+class CommunicationSessionStatus(StrEnum):
     """Spec section 5.6."""
 
     PENDING = "PENDING"
@@ -179,7 +179,7 @@ class CommunicationSessionStatus(str, Enum):
     EXPIRED = "EXPIRED"
 
 
-class ParticipantType(str, Enum):
+class ParticipantType(StrEnum):
     """Spec section 4.2 / 26.3 `participant_type` check."""
 
     PATIENT = "PATIENT"
@@ -206,7 +206,7 @@ INVITABLE_PARTICIPANT_TYPES: frozenset[str] = frozenset(
 )
 
 
-class InvitationStatus(str, Enum):
+class InvitationStatus(StrEnum):
     """Spec section 5.7."""
 
     NOT_REQUIRED = "NOT_REQUIRED"
@@ -216,7 +216,7 @@ class InvitationStatus(str, Enum):
     REVOKED = "REVOKED"
 
 
-class AttendanceStatus(str, Enum):
+class AttendanceStatus(StrEnum):
     """Spec section 5.7."""
 
     EXPECTED = "EXPECTED"
@@ -227,7 +227,7 @@ class AttendanceStatus(str, Enum):
     NO_SHOW = "NO_SHOW"
 
 
-class NoteStatus(str, Enum):
+class NoteStatus(StrEnum):
     """Spec section 5.8."""
 
     DRAFT = "DRAFT"
@@ -236,7 +236,7 @@ class NoteStatus(str, Enum):
     VOIDED = "VOIDED"
 
 
-class NoteType(str, Enum):
+class NoteType(StrEnum):
     """Spec section 26.10 `note_type` check."""
 
     ENCOUNTER_NOTE = "ENCOUNTER_NOTE"
@@ -244,7 +244,7 @@ class NoteType(str, Enum):
     SUPERVISOR_NOTE = "SUPERVISOR_NOTE"
 
 
-class NoteVersionChangeType(str, Enum):
+class NoteVersionChangeType(StrEnum):
     """Spec section 26.11 `change_type` check."""
 
     DRAFT_SAVE = "DRAFT_SAVE"
@@ -252,7 +252,7 @@ class NoteVersionChangeType(str, Enum):
     ADMINISTRATIVE_VOID = "ADMINISTRATIVE_VOID"
 
 
-class SignatureMethod(str, Enum):
+class SignatureMethod(StrEnum):
     """Spec section 26.12 `signature_method` check."""
 
     REAUTHENTICATED_ELECTRONIC_SIGNATURE = "REAUTHENTICATED_ELECTRONIC_SIGNATURE"
@@ -260,14 +260,14 @@ class SignatureMethod(str, Enum):
     DIGITAL_CERTIFICATE = "DIGITAL_CERTIFICATE"
 
 
-class IdentityAssuranceLevel(str, Enum):
+class IdentityAssuranceLevel(StrEnum):
     """Spec section 26.12 `identity_assurance_level` check."""
 
     AAL2 = "AAL2"
     AAL3 = "AAL3"
 
 
-class DiagnosisType(str, Enum):
+class DiagnosisType(StrEnum):
     """Spec section 4.9 / 26.13 `diagnosis_type` check."""
 
     DIFFERENTIAL = "DIFFERENTIAL"
@@ -276,7 +276,7 @@ class DiagnosisType(str, Enum):
     RULED_OUT = "RULED_OUT"
 
 
-class DiagnosisStatus(str, Enum):
+class DiagnosisStatus(StrEnum):
     """Spec section 26.13 `status` check."""
 
     ACTIVE = "ACTIVE"
@@ -284,7 +284,7 @@ class DiagnosisStatus(str, Enum):
     SUPERSEDED = "SUPERSEDED"
 
 
-class ObservationValueType(str, Enum):
+class ObservationValueType(StrEnum):
     """Spec section 26.14 `value_type` check."""
 
     NUMERIC = "NUMERIC"
@@ -293,7 +293,7 @@ class ObservationValueType(str, Enum):
     CODED = "CODED"
 
 
-class ObservationSource(str, Enum):
+class ObservationSource(StrEnum):
     """Spec section 4.10 / 26.14 `source` check."""
 
     PATIENT_REPORTED = "PATIENT_REPORTED"
@@ -302,7 +302,7 @@ class ObservationSource(str, Enum):
     SCREENING_IMPORTED = "SCREENING_IMPORTED"
 
 
-class AbnormalFlag(str, Enum):
+class AbnormalFlag(StrEnum):
     """Spec section 26.14 `abnormal_flag` check."""
 
     LOW = "LOW"
@@ -312,7 +312,7 @@ class AbnormalFlag(str, Enum):
     UNKNOWN = "UNKNOWN"
 
 
-class AttachmentType(str, Enum):
+class AttachmentType(StrEnum):
     """Spec section 18.3 / 26.15 `attachment_type` check."""
 
     PATIENT_SHARED_IMAGE = "PATIENT_SHARED_IMAGE"
@@ -332,12 +332,10 @@ DEFAULT_DISABLED_ATTACHMENT_TYPES: frozenset[str] = frozenset({AttachmentType.SC
 # no per-document-type requirement table like Onboarding's (spec gives no
 # per-attachment-type variation), so a single global allow-list plays that
 # role here. Paired with `Settings.consultation_attachment_max_file_size_bytes`.
-ALLOWED_ATTACHMENT_MIME_TYPES: frozenset[str] = frozenset(
-    {"application/pdf", "image/jpeg", "image/png", "image/heic"}
-)
+ALLOWED_ATTACHMENT_MIME_TYPES: frozenset[str] = frozenset({"application/pdf", "image/jpeg", "image/png", "image/heic"})
 
 
-class AttachmentVisibility(str, Enum):
+class AttachmentVisibility(StrEnum):
     """Spec section 26.15 `visibility` check."""
 
     ALL_PARTICIPANTS = "ALL_PARTICIPANTS"
@@ -346,7 +344,7 @@ class AttachmentVisibility(str, Enum):
     PROVIDER_ONLY = "PROVIDER_ONLY"
 
 
-class AttachmentProcessingStatus(str, Enum):
+class AttachmentProcessingStatus(StrEnum):
     """Spec section 26.15 `processing_status` check."""
 
     PENDING_UPLOAD = "PENDING_UPLOAD"
@@ -358,7 +356,7 @@ class AttachmentProcessingStatus(str, Enum):
     REMOVED = "REMOVED"
 
 
-class OutcomeDisposition(str, Enum):
+class OutcomeDisposition(StrEnum):
     """Spec section 4.12 / 26.16 `disposition` check."""
 
     SELF_CARE = "SELF_CARE"
@@ -373,7 +371,7 @@ class OutcomeDisposition(str, Enum):
     OTHER = "OTHER"
 
 
-class RecordingStatus(str, Enum):
+class RecordingStatus(StrEnum):
     """Spec section 5.9."""
 
     DISABLED = "DISABLED"
@@ -398,7 +396,7 @@ ACTIVE_RECORDING_STATUSES: frozenset[str] = frozenset(
 )
 
 
-class IncidentCategory(str, Enum):
+class IncidentCategory(StrEnum):
     """Spec section 4.13 / 26.20 `category` check."""
 
     CONNECTION_FAILURE = "CONNECTION_FAILURE"
@@ -413,7 +411,7 @@ class IncidentCategory(str, Enum):
     OTHER = "OTHER"
 
 
-class IncidentSeverity(str, Enum):
+class IncidentSeverity(StrEnum):
     """Spec section 26.20 `severity` check."""
 
     LOW = "LOW"
@@ -422,7 +420,7 @@ class IncidentSeverity(str, Enum):
     CRITICAL = "CRITICAL"
 
 
-class IncidentStatus(str, Enum):
+class IncidentStatus(StrEnum):
     """Spec section 26.20 `status` check."""
 
     OPEN = "OPEN"
@@ -431,7 +429,7 @@ class IncidentStatus(str, Enum):
     CLOSED = "CLOSED"
 
 
-class ConsentType(str, Enum):
+class ConsentType(StrEnum):
     """Spec section 4.5 / 26.4 `consent_type` check."""
 
     TELECONSULTATION = "TELECONSULTATION"
@@ -452,14 +450,14 @@ BASE_MANDATORY_CONSENT_TYPES: frozenset[str] = frozenset(
 )
 
 
-class ConsentDecision(str, Enum):
+class ConsentDecision(StrEnum):
     """Spec section 26.4 `decision` check."""
 
     GRANTED = "GRANTED"
     DECLINED = "DECLINED"
 
 
-class ConsentCaptureMethod(str, Enum):
+class ConsentCaptureMethod(StrEnum):
     """Spec section 26.4 `capture_method` check."""
 
     WEB_CHECKBOX = "WEB_CHECKBOX"
@@ -469,7 +467,7 @@ class ConsentCaptureMethod(str, Enum):
     EXTERNAL_SIGNED_FORM = "EXTERNAL_SIGNED_FORM"
 
 
-class MessageType(str, Enum):
+class MessageType(StrEnum):
     """Spec section 4.7 / 26.8 `message_type` check."""
 
     TEXT = "TEXT"
@@ -486,7 +484,7 @@ PARTICIPANT_SUBMITTABLE_MESSAGE_TYPES: frozenset[str] = frozenset(
 )
 
 
-class StatusDimension(str, Enum):
+class StatusDimension(StrEnum):
     """Spec section 26.19 `status_dimension` check."""
 
     OPERATIONAL = "OPERATIONAL"
@@ -496,7 +494,7 @@ class StatusDimension(str, Enum):
     RECORDING = "RECORDING"
 
 
-class DeviceClass(str, Enum):
+class DeviceClass(StrEnum):
     """Spec section 26.7 `device_class` check."""
 
     WEB = "WEB"
@@ -506,7 +504,7 @@ class DeviceClass(str, Enum):
     OTHER = "OTHER"
 
 
-class ConnectionQuality(str, Enum):
+class ConnectionQuality(StrEnum):
     """Spec section 13.3 / 26.7 `connection_quality` check."""
 
     GOOD = "GOOD"
@@ -515,7 +513,7 @@ class ConnectionQuality(str, Enum):
     UNKNOWN = "UNKNOWN"
 
 
-class ConnectionCheckResult(str, Enum):
+class ConnectionCheckResult(StrEnum):
     """Spec section 13.4 — bounded connection-check outcome."""
 
     PASS_ = "PASS"

@@ -47,7 +47,9 @@ from app.modules.screening_runtime.domain.rules import compute_progress
 from app.modules.screening_runtime.infrastructure.definition_adapter import DefinitionAdapter
 from app.modules.screening_runtime.infrastructure.patients_adapter import PatientsAdapter
 
-_SELF_SERVICE_RESPONDENT_TYPES = frozenset({RespondentType.PATIENT.value, RespondentType.GUARDIAN.value, RespondentType.AUTHORISED_CAREGIVER.value})
+_SELF_SERVICE_RESPONDENT_TYPES = frozenset(
+    {RespondentType.PATIENT.value, RespondentType.GUARDIAN.value, RespondentType.AUTHORISED_CAREGIVER.value}
+)
 
 
 class SessionService:
@@ -73,18 +75,24 @@ class SessionService:
         self._patients = patients
         self._settings = settings
 
-    async def _authorise_respondent(self, assignment: ScreeningAssignment, *, user_id: uuid.UUID, respondent_type: str) -> None:
+    async def _authorise_respondent(
+        self, assignment: ScreeningAssignment, *, user_id: uuid.UUID, respondent_type: str
+    ) -> None:
         if respondent_type not in _SELF_SERVICE_RESPONDENT_TYPES:
             raise ScreeningRuntimeError.for_code("SCREENING_RESPONDENT_NOT_AUTHORISED")
 
         if respondent_type == RespondentType.PATIENT.value:
-            if assignment.dependant_id is not None or not await self._patients.can_user_respond_for_patient(user_id, assignment.patient_id):
+            if assignment.dependant_id is not None or not await self._patients.can_user_respond_for_patient(
+                user_id, assignment.patient_id
+            ):
                 raise ScreeningRuntimeError.for_code("SCREENING_RESPONDENT_NOT_AUTHORISED")
             return
 
         # GUARDIAN / AUTHORISED_CAREGIVER only makes sense against a
         # dependant assignment.
-        if assignment.dependant_id is None or not await self._patients.can_user_respond_for_dependant(user_id, assignment.dependant_id):
+        if assignment.dependant_id is None or not await self._patients.can_user_respond_for_dependant(
+            user_id, assignment.dependant_id
+        ):
             raise ScreeningRuntimeError.for_code("SCREENING_RESPONDENT_NOT_AUTHORISED")
 
     async def start_session(
@@ -97,7 +105,11 @@ class SessionService:
         accept_emergency_disclaimer: bool,
         now: datetime.datetime,
     ) -> ScreeningSession:
-        if assignment.status in {AssignmentStatus.CANCELLED.value, AssignmentStatus.COMPLETED.value, AssignmentStatus.REPLACED.value}:
+        if assignment.status in {
+            AssignmentStatus.CANCELLED.value,
+            AssignmentStatus.COMPLETED.value,
+            AssignmentStatus.REPLACED.value,
+        }:
             raise ScreeningRuntimeError.for_code("SCREENING_ASSIGNMENT_NOT_ACTIVE")
         if assignment.due_at is not None and now > assignment.due_at:
             assignment.status = AssignmentStatus.EXPIRED.value
@@ -105,7 +117,9 @@ class SessionService:
 
         await self._authorise_respondent(assignment, user_id=user_id, respondent_type=respondent_type)
         if not accept_emergency_disclaimer:
-            raise ScreeningRuntimeError.for_code("SCREENING_CONFIRMATION_REQUIRED", "The emergency disclaimer must be accepted to start.")
+            raise ScreeningRuntimeError.for_code(
+                "SCREENING_CONFIRMATION_REQUIRED", "The emergency disclaimer must be accepted to start."
+            )
 
         existing = await self._sessions.get_active_for_assignment(assignment.id)
         if existing is not None:
@@ -139,12 +153,21 @@ class SessionService:
             assignment.status = AssignmentStatus.IN_PROGRESS.value
             await self._status_history.add(
                 ScreeningRuntimeStatusHistory(
-                    entity_type="ASSIGNMENT", entity_id=assignment.id, previous_status=previous_assignment_status, new_status=assignment.status
+                    entity_type="ASSIGNMENT",
+                    entity_id=assignment.id,
+                    previous_status=previous_assignment_status,
+                    new_status=assignment.status,
                 )
             )
-            await self._outbox.enqueue(ScreeningRuntimeEvent.ASSIGNMENT_STARTED, {"assignmentId": str(assignment.id)}, aggregate_id=assignment.id)
+            await self._outbox.enqueue(
+                ScreeningRuntimeEvent.ASSIGNMENT_STARTED,
+                {"assignmentId": str(assignment.id)},
+                aggregate_id=assignment.id,
+            )
 
-        await sync_visibility_and_progress(session=session, definition=definition, answer_repo=self._answers, section_repo=self._sections, now=now)
+        await sync_visibility_and_progress(
+            session=session, definition=definition, answer_repo=self._answers, section_repo=self._sections, now=now
+        )
 
         await self._outbox.enqueue(
             ScreeningRuntimeEvent.SESSION_STARTED,

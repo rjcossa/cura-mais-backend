@@ -151,7 +151,9 @@ async def get_operational_detail(
             for h in status_history
         ],
         incidents=[
-            IncidentSummaryOut(id=i.id, category=i.category, severity=i.severity, status=i.status, raised_at=i.raised_at)
+            IncidentSummaryOut(
+                id=i.id, category=i.category, severity=i.severity, status=i.status, raised_at=i.raised_at
+            )
             for i in incidents
         ],
     )

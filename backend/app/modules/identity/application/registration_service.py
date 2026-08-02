@@ -75,9 +75,7 @@ class RegistrationService:
             first_name=request.first_name,
             last_name=request.last_name,
             consents_ok=(
-                request.terms_accepted
-                and request.privacy_policy_accepted
-                and request.health_data_consent_accepted
+                request.terms_accepted and request.privacy_policy_accepted and request.health_data_consent_accepted
             ),
             initial_role=RoleCode.PATIENT,
             identity_created_event=IdentityEvent.PATIENT_IDENTITY_CREATED,
@@ -230,9 +228,7 @@ class RegistrationService:
         )
 
     async def _issue_email_verification_token(self, user_id) -> str:
-        await self._verifications.invalidate_active_for_user(
-            user_id, VerificationTokenType.EMAIL_VERIFICATION.value
-        )
+        await self._verifications.invalidate_active_for_user(user_id, VerificationTokenType.EMAIL_VERIFICATION.value)
         raw_token = generate_opaque_token()
         token_hash = hash_opaque_token(raw_token, self._settings.token_hash_pepper)
         expires_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(
@@ -249,9 +245,7 @@ class RegistrationService:
         return raw_token
 
     async def _issue_mobile_otp(self, user_id) -> str:
-        await self._verifications.invalidate_active_for_user(
-            user_id, VerificationTokenType.MOBILE_OTP.value
-        )
+        await self._verifications.invalidate_active_for_user(user_id, VerificationTokenType.MOBILE_OTP.value)
         raw_otp = generate_numeric_otp(self._settings.mobile_otp_length)
         otp_hash = hash_opaque_token(raw_otp, self._settings.token_hash_pepper)
         expires_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(

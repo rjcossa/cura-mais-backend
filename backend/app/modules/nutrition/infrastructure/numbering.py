@@ -36,3 +36,8 @@ async def next_assessment_number(session: AsyncSession, *, now: datetime.datetim
 async def next_recipe_number(session: AsyncSession, *, now: datetime.datetime) -> str:
     seq = await _next(session, "nutrition_recipe_number_seq")
     return f"NRCP-{now.year}-{seq:06d}"
+
+
+async def next_plan_number(session: AsyncSession, *, now: datetime.datetime) -> str:
+    seq = await _next(session, "nutrition_plan_number_seq")
+    return f"NPLN-{now.year}-{seq:06d}"

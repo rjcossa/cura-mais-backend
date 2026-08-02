@@ -20,6 +20,7 @@
 
 ### Log in as the provider
 # @name login
+# Test Case: TC-PROV-SS-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -39,6 +40,7 @@ Content-Type: application/json
 
 ### Get the current provider's profile
 # @name getProfile
+# Test Case: TC-PROV-SS-002
 GET {{apiPrefix}}/providers/me
 Authorization: Bearer {{accessToken}}
 
@@ -47,6 +49,7 @@ Authorization: Bearer {{accessToken}}
 @profileVersion = {{getProfile.response.body.$.data.version}}
 
 ### Update the current provider's profile
+# Test Case: TC-PROV-SS-003
 PATCH {{apiPrefix}}/providers/me
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -64,6 +67,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Get profile completeness
+# Test Case: TC-PROV-SS-004
 GET {{apiPrefix}}/providers/me/completeness
 Authorization: Bearer {{accessToken}}
 
@@ -73,11 +77,13 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### List registrations
+# Test Case: TC-PROV-SS-005
 GET {{apiPrefix}}/providers/me/registrations
 Authorization: Bearer {{accessToken}}
 
 ### Create a professional registration
 # @name createRegistration
+# Test Case: TC-PROV-SS-006
 POST {{apiPrefix}}/providers/me/registrations
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -97,6 +103,7 @@ Authorization: Bearer {{accessToken}}
 @registrationId = {{createRegistration.response.body.$.data.id}}
 
 ### Update a registration
+# Test Case: TC-PROV-SS-007
 PATCH {{apiPrefix}}/providers/me/registrations/{{registrationId}}
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -106,10 +113,12 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Set the primary registration
+# Test Case: TC-PROV-SS-008
 POST {{apiPrefix}}/providers/me/registrations/{{registrationId}}/set-primary
 Authorization: Bearer {{accessToken}}
 
 ### Delete a registration (only allowed while unverified and unlocked)
+# Test Case: TC-PROV-SS-009
 DELETE {{apiPrefix}}/providers/me/registrations/{{registrationId}}
 Authorization: Bearer {{accessToken}}
 
@@ -119,11 +128,13 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### List qualifications
+# Test Case: TC-PROV-SS-010
 GET {{apiPrefix}}/providers/me/qualifications
 Authorization: Bearer {{accessToken}}
 
 ### Create a qualification
 # @name createQualification
+# Test Case: TC-PROV-SS-011
 POST {{apiPrefix}}/providers/me/qualifications
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -142,6 +153,7 @@ Authorization: Bearer {{accessToken}}
 @qualificationId = {{createQualification.response.body.$.data.id}}
 
 ### Update a qualification
+# Test Case: TC-PROV-SS-012
 PATCH {{apiPrefix}}/providers/me/qualifications/{{qualificationId}}
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -151,6 +163,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Delete a qualification (only allowed while unverified)
+# Test Case: TC-PROV-SS-013
 DELETE {{apiPrefix}}/providers/me/qualifications/{{qualificationId}}
 Authorization: Bearer {{accessToken}}
 
@@ -161,6 +174,7 @@ Authorization: Bearer {{accessToken}}
 
 ### List reference specialities (public reference data, no auth)
 # @name listReferenceSpecialities
+# Test Case: TC-PROV-SS-014
 GET {{apiPrefix}}/reference-data/provider-specialities?providerType=DOCTOR&active=true
 Authorization: Bearer {{accessToken}}
 
@@ -169,11 +183,13 @@ Authorization: Bearer {{accessToken}}
 @specialityId = {{listReferenceSpecialities.response.body.$.data[0].id}}
 
 ### List provider specialities
+# Test Case: TC-PROV-SS-015
 GET {{apiPrefix}}/providers/me/specialities
 Authorization: Bearer {{accessToken}}
 
 ### Add a provider speciality
 # @name addSpeciality
+# Test Case: TC-PROV-SS-016
 POST {{apiPrefix}}/providers/me/specialities
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -189,6 +205,7 @@ Authorization: Bearer {{accessToken}}
 @providerSpecialityId = {{addSpeciality.response.body.$.data.id}}
 
 ### Update a provider speciality
+# Test Case: TC-PROV-SS-017
 PATCH {{apiPrefix}}/providers/me/specialities/{{providerSpecialityId}}
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -198,10 +215,12 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Set the primary speciality
+# Test Case: TC-PROV-SS-018
 POST {{apiPrefix}}/providers/me/specialities/{{providerSpecialityId}}/set-primary
 Authorization: Bearer {{accessToken}}
 
 ### Remove a speciality
+# Test Case: TC-PROV-SS-019
 DELETE {{apiPrefix}}/providers/me/specialities/{{providerSpecialityId}}
 Authorization: Bearer {{accessToken}}
 
@@ -211,10 +230,12 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### List languages
+# Test Case: TC-PROV-SS-020
 GET {{apiPrefix}}/providers/me/languages
 Authorization: Bearer {{accessToken}}
 
 ### Add a language
+# Test Case: TC-PROV-SS-021
 POST {{apiPrefix}}/providers/me/languages
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -226,6 +247,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Add a second language
+# Test Case: TC-PROV-SS-022
 POST {{apiPrefix}}/providers/me/languages
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -237,6 +259,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Update a language
+# Test Case: TC-PROV-SS-023
 PATCH {{apiPrefix}}/providers/me/languages/en
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -246,6 +269,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Remove a language
+# Test Case: TC-PROV-SS-024
 DELETE {{apiPrefix}}/providers/me/languages/en
 Authorization: Bearer {{accessToken}}
 
@@ -255,11 +279,13 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### List services
+# Test Case: TC-PROV-SS-025
 GET {{apiPrefix}}/providers/me/services
 Authorization: Bearer {{accessToken}}
 
 ### Create a service
 # @name createService
+# Test Case: TC-PROV-SS-026
 POST {{apiPrefix}}/providers/me/services
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -285,10 +311,12 @@ Authorization: Bearer {{accessToken}}
 @serviceId = {{createService.response.body.$.data.id}}
 
 ### Get a service
+# Test Case: TC-PROV-SS-027
 GET {{apiPrefix}}/providers/me/services/{{serviceId}}
 Authorization: Bearer {{accessToken}}
 
 ### Update a service
+# Test Case: TC-PROV-SS-028
 PATCH {{apiPrefix}}/providers/me/services/{{serviceId}}
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -302,14 +330,17 @@ Authorization: Bearer {{accessToken}}
 # Preconditions: provider VERIFIED + ACTIVE, >=1 delivery mode, valid
 # price/currency, linked speciality active+assigned, and an active
 # physical location if the modes include IN_PERSON/HOME_VISIT.
+# Test Case: TC-PROV-SS-029
 POST {{apiPrefix}}/providers/me/services/{{serviceId}}/activate
 Authorization: Bearer {{accessToken}}
 
 ### Deactivate a service
+# Test Case: TC-PROV-SS-030
 POST {{apiPrefix}}/providers/me/services/{{serviceId}}/deactivate
 Authorization: Bearer {{accessToken}}
 
 ### Archive a service
+# Test Case: TC-PROV-SS-031
 POST {{apiPrefix}}/providers/me/services/{{serviceId}}/archive
 Authorization: Bearer {{accessToken}}
 
@@ -319,11 +350,13 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### List locations
+# Test Case: TC-PROV-SS-032
 GET {{apiPrefix}}/providers/me/locations
 Authorization: Bearer {{accessToken}}
 
 ### Create a location
 # @name createLocation
+# Test Case: TC-PROV-SS-033
 POST {{apiPrefix}}/providers/me/locations
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -349,6 +382,7 @@ Authorization: Bearer {{accessToken}}
 @locationId = {{createLocation.response.body.$.data.id}}
 
 ### Update a location
+# Test Case: TC-PROV-SS-034
 PATCH {{apiPrefix}}/providers/me/locations/{{locationId}}
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -358,10 +392,12 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Set the primary location
+# Test Case: TC-PROV-SS-035
 POST {{apiPrefix}}/providers/me/locations/{{locationId}}/set-primary
 Authorization: Bearer {{accessToken}}
 
 ### Deactivate a location
+# Test Case: TC-PROV-SS-036
 POST {{apiPrefix}}/providers/me/locations/{{locationId}}/deactivate
 Authorization: Bearer {{accessToken}}
 
@@ -371,12 +407,14 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### List affiliations
+# Test Case: TC-PROV-SS-037
 GET {{apiPrefix}}/providers/me/affiliations
 Authorization: Bearer {{accessToken}}
 
 ### Request an affiliation (remains PENDING until a back-office user
 ### confirms it — see providers-back-office.http)
 # @name requestAffiliation
+# Test Case: TC-PROV-SS-038
 POST {{apiPrefix}}/providers/me/affiliations
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -394,6 +432,7 @@ Authorization: Bearer {{accessToken}}
 @affiliationId = {{requestAffiliation.response.body.$.data.id}}
 
 ### Update an affiliation
+# Test Case: TC-PROV-SS-039
 PATCH {{apiPrefix}}/providers/me/affiliations/{{affiliationId}}
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -403,6 +442,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### End an affiliation
+# Test Case: TC-PROV-SS-040
 POST {{apiPrefix}}/providers/me/affiliations/{{affiliationId}}/end
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -419,6 +459,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Create a profile-photo upload request
 # @name createPhotoUpload
+# Test Case: TC-PROV-SS-041
 POST {{apiPrefix}}/providers/me/media/profile-photo/upload-request
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -436,6 +477,7 @@ Authorization: Bearer {{accessToken}}
 ### Confirm the profile-photo upload
 # In a real client you'd PUT the file bytes to `uploadUrl` from the
 # response above before calling this.
+# Test Case: TC-PROV-SS-042
 POST {{apiPrefix}}/providers/me/media/profile-photo/{{mediaId}}/confirm
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -454,6 +496,7 @@ Authorization: Bearer {{accessToken}}
 # profile (incl. profile photo), primary speciality, a consultation
 # language, an active service, and a valid primary registration — see
 # GET .../completeness above to check readiness first.
+# Test Case: TC-PROV-SS-043
 POST {{apiPrefix}}/providers/me/publication/publish
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -463,6 +506,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Unpublish
+# Test Case: TC-PROV-SS-044
 POST {{apiPrefix}}/providers/me/publication/unpublish
 Authorization: Bearer {{accessToken}}
 
@@ -472,7 +516,9 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### Get a public provider profile by ID
+# Test Case: TC-PROV-SS-045
 GET {{apiPrefix}}/public/providers/{{getProfile.response.body.$.data.id}}
 
 ### Get a public provider profile by slug
+# Test Case: TC-PROV-SS-046
 GET {{apiPrefix}}/public/providers/slug/{{getProfile.response.body.$.data.slug}}

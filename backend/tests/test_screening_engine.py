@@ -26,7 +26,9 @@ from app.modules.screening.domain.engine import (
 
 
 def _cond(reference, operator, value, value_type="string", source_type="ANSWER"):
-    return RuleCondition(source_type=source_type, reference=reference, operator=operator, value=value, value_type=value_type)
+    return RuleCondition(
+        source_type=source_type, reference=reference, operator=operator, value=value, value_type=value_type
+    )
 
 
 def test_and_condition_all_match_applies_actions():
@@ -56,7 +58,10 @@ def test_and_condition_one_false_does_not_match():
         priority=10,
         condition=RuleConditionGroup(
             operator="AND",
-            conditions=(_cond("chestPain", "EQUALS", True, "boolean"), _cond("age", "GREATER_THAN_OR_EQUAL", 18, "number")),
+            conditions=(
+                _cond("chestPain", "EQUALS", True, "boolean"),
+                _cond("age", "GREATER_THAN_OR_EQUAL", 18, "number"),
+            ),
         ),
         actions=(RuleAction(action_type="SET_PRIORITY", parameters={"priority": "URGENT"}),),
     )
@@ -239,7 +244,9 @@ def test_scoring_out_of_bound_score_is_clamped():
 
 def test_score_explainability_includes_source_question_and_points():
     dimension = ScoringDimension(
-        code="ANXIETY", aggregation="SUM", contributions=(ScoringContribution(question_code="q1", match_value="YES", points=3),)
+        code="ANXIETY",
+        aggregation="SUM",
+        contributions=(ScoringContribution(question_code="q1", match_value="YES", points=3),),
     )
     results = calculate_scores([dimension], {"q1": "YES"}, calculation_version="1.0.0")
     assert results[0].contribution_details == [{"questionCode": "q1", "answerValue": "YES", "points": 3}]

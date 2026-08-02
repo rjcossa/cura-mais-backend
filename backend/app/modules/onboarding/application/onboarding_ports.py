@@ -21,9 +21,7 @@ class OnboardingQueryService:
         return await self._applications.get_by_id(application_id)
 
     async def get_current_application(self, applicant_type: str, applicant_entity_id: uuid.UUID):
-        return await self._applications.find_open_application(
-            applicant_type, applicant_entity_id, "INITIAL_ONBOARDING"
-        )
+        return await self._applications.find_open_application(applicant_type, applicant_entity_id, "INITIAL_ONBOARDING")
 
     async def get_application_status(self, application_id: uuid.UUID) -> str | None:
         application = await self._applications.get_by_id(application_id)

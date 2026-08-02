@@ -34,6 +34,4 @@ class IdempotencyKey(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime.datetime] = mapped_column(nullable=False)
 
-    __table_args__ = (
-        Index("ux_idempotency_endpoint_key", "endpoint", "idempotency_key", unique=True),
-    )
+    __table_args__ = (Index("ux_idempotency_endpoint_key", "endpoint", "idempotency_key", unique=True),)

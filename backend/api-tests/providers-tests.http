@@ -42,6 +42,7 @@
 ### T01 — Provider login
 # PASS: 200; success=true; data.accessToken is non-empty.
 # @name providerLogin
+# Test Case: TC-PROV-E2E-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -57,6 +58,7 @@ Content-Type: application/json
 ### T02 — Admin login
 # PASS: 200; success=true; data.accessToken is non-empty.
 # @name adminLogin
+# Test Case: TC-PROV-E2E-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -71,6 +73,7 @@ Content-Type: application/json
 
 ### T03 — Anonymous provider profile read is blocked
 # PASS: 401; success=false.
+# Test Case: TC-PROV-E2E-003
 GET {{apiPrefix}}/providers/me
 
 ###
@@ -79,6 +82,7 @@ GET {{apiPrefix}}/providers/me
 # PASS: 200; providerType=DOCTOR; verificationStatus=NOT_VERIFIED;
 # profileStatus=DRAFT; publicationStatus=UNPUBLISHED.
 # @name freshProfile
+# Test Case: TC-PROV-E2E-004
 GET {{apiPrefix}}/providers/me
 Authorization: Bearer {{providerToken}}
 
@@ -90,6 +94,7 @@ Authorization: Bearer {{providerToken}}
 
 ### T05 — Optimistic locking rejects a stale profile version
 # PASS: 409; error.code=PROVIDER_PROFILE_VERSION_CONFLICT.
+# Test Case: TC-PROV-E2E-005
 PATCH {{apiPrefix}}/providers/me
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -104,6 +109,7 @@ Content-Type: application/json
 ### T06 — Complete the editable profile fields
 # PASS: 200; professionalTitle=Dr.; yearsOfExperience=12;
 # data.version is greater than {{freshProfileVersion}}.
+# Test Case: TC-PROV-E2E-006
 PATCH {{apiPrefix}}/providers/me
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -126,6 +132,7 @@ Content-Type: application/json
 # PASS: 200; complete=false; missingRelationships contains
 # PROFESSIONAL_REGISTRATION, PRIMARY_SPECIALITY, CONSULTATION_LANGUAGE;
 # missingFields contains profilePhoto; missingRequirements contains ACTIVE_SERVICE.
+# Test Case: TC-PROV-E2E-007
 GET {{apiPrefix}}/providers/me/completeness
 Authorization: Bearer {{providerToken}}
 
@@ -136,6 +143,7 @@ Authorization: Bearer {{providerToken}}
 
 ### T08 — Invalid registration date order
 # PASS: 422; error.code=PROVIDER_REGISTRATION_INVALID.
+# Test Case: TC-PROV-E2E-008
 POST {{apiPrefix}}/providers/me/registrations
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -155,6 +163,7 @@ Content-Type: application/json
 ### T09 — Create the first/primary registration
 # PASS: 200; verificationStatus=UNVERIFIED; isPrimary=true.
 # @name createRegistrationOne
+# Test Case: TC-PROV-E2E-009
 POST {{apiPrefix}}/providers/me/registrations
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -175,6 +184,7 @@ Content-Type: application/json
 
 ### T10 — Duplicate registration is rejected
 # PASS: 409; error.code=PROVIDER_REGISTRATION_ALREADY_EXISTS.
+# Test Case: TC-PROV-E2E-010
 POST {{apiPrefix}}/providers/me/registrations
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -192,6 +202,7 @@ Content-Type: application/json
 ### T11 — Create a second registration
 # PASS: 200; isPrimary=false.
 # @name createRegistrationTwo
+# Test Case: TC-PROV-E2E-011
 POST {{apiPrefix}}/providers/me/registrations
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -212,6 +223,7 @@ Content-Type: application/json
 
 ### T12 — Make the second registration primary
 # PASS: 200; data.id={{registrationTwoId}}; isPrimary=true.
+# Test Case: TC-PROV-E2E-012
 POST {{apiPrefix}}/providers/me/registrations/{{registrationTwoId}}/set-primary
 Authorization: Bearer {{providerToken}}
 
@@ -220,6 +232,7 @@ Authorization: Bearer {{providerToken}}
 ### T13 — Verify the primary-registration invariant
 # PASS: 200; exactly one row has isPrimary=true, and its id is
 # {{registrationTwoId}}.
+# Test Case: TC-PROV-E2E-013
 GET {{apiPrefix}}/providers/me/registrations
 Authorization: Bearer {{providerToken}}
 
@@ -227,6 +240,7 @@ Authorization: Bearer {{providerToken}}
 
 ### T14 — Invalid qualification date order
 # PASS: 422; error.code=PROVIDER_QUALIFICATION_INVALID.
+# Test Case: TC-PROV-E2E-014
 POST {{apiPrefix}}/providers/me/qualifications
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -244,6 +258,7 @@ Content-Type: application/json
 ### T15 — Create a qualification
 # PASS: 200; verificationStatus=UNVERIFIED.
 # @name createQualification
+# Test Case: TC-PROV-E2E-015
 POST {{apiPrefix}}/providers/me/qualifications
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -263,6 +278,7 @@ Content-Type: application/json
 
 ### T16 — Update the qualification
 # PASS: 200; institutionCountry=MZ.
+# Test Case: TC-PROV-E2E-016
 PATCH {{apiPrefix}}/providers/me/qualifications/{{qualificationId}}
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -280,6 +296,7 @@ Content-Type: application/json
 # PASS: 200; non-empty data; every row has providerType=DOCTOR and active=true;
 # at least one row has requiresVerifiedQualification=false.
 # @name doctorSpecialities
+# Test Case: TC-PROV-E2E-017
 GET {{apiPrefix}}/reference-data/provider-specialities?providerType=DOCTOR&active=true
 
 ###
@@ -289,6 +306,7 @@ GET {{apiPrefix}}/reference-data/provider-specialities?providerType=DOCTOR&activ
 ### T18 — Add the publication-safe speciality as primary
 # PASS: 200; specialityId={{publicationSafeSpecialityId}}; isPrimary=true.
 # @name addPrimarySpeciality
+# Test Case: TC-PROV-E2E-018
 POST {{apiPrefix}}/providers/me/specialities
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -305,6 +323,7 @@ Content-Type: application/json
 
 ### T19 — Duplicate speciality assignment
 # PASS: 409; error.code=PROVIDER_SPECIALITY_ALREADY_ASSIGNED.
+# Test Case: TC-PROV-E2E-019
 POST {{apiPrefix}}/providers/me/specialities
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -317,6 +336,7 @@ Content-Type: application/json
 
 ### T20 — Update speciality experience
 # PASS: 200; yearsOfExperience=11.
+# Test Case: TC-PROV-E2E-020
 PATCH {{apiPrefix}}/providers/me/specialities/{{providerSpecialityId}}
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -329,6 +349,7 @@ Content-Type: application/json
 
 ### T21 — Add Portuguese as a consultation language
 # PASS: 200; languageCode=pt-MZ; proficiency=NATIVE; canConsult=true.
+# Test Case: TC-PROV-E2E-021
 POST {{apiPrefix}}/providers/me/languages
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -343,6 +364,7 @@ Content-Type: application/json
 
 ### T22 — Duplicate language
 # PASS: 409; error.code=PROVIDER_LANGUAGE_ALREADY_EXISTS.
+# Test Case: TC-PROV-E2E-022
 POST {{apiPrefix}}/providers/me/languages
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -357,6 +379,7 @@ Content-Type: application/json
 
 ### T23 — Invalid language code
 # PASS: 422; error.code=PROVIDER_LANGUAGE_INVALID.
+# Test Case: TC-PROV-E2E-023
 POST {{apiPrefix}}/providers/me/languages
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -371,6 +394,7 @@ Content-Type: application/json
 
 ### T24 — Add a disposable second language
 # PASS: 200; languageCode=en; proficiency=FLUENT.
+# Test Case: TC-PROV-E2E-024
 POST {{apiPrefix}}/providers/me/languages
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -385,6 +409,7 @@ Content-Type: application/json
 
 ### T25 — Update the second language
 # PASS: 200; proficiency=NATIVE.
+# Test Case: TC-PROV-E2E-025
 PATCH {{apiPrefix}}/providers/me/languages/en
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -397,6 +422,7 @@ Content-Type: application/json
 
 ### T26 — Delete the disposable language
 # PASS: 200; data.deleted=true.
+# Test Case: TC-PROV-E2E-026
 DELETE {{apiPrefix}}/providers/me/languages/en
 Authorization: Bearer {{providerToken}}
 
@@ -407,6 +433,7 @@ Authorization: Bearer {{providerToken}}
 
 ### T27 — Invalid latitude
 # PASS: 422; error.code=PROVIDER_LOCATION_INVALID.
+# Test Case: TC-PROV-E2E-027
 POST {{apiPrefix}}/providers/me/locations
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -426,6 +453,7 @@ Content-Type: application/json
 ### T28 — Create a primary physical location
 # PASS: 200; active=true; isPrimary=true.
 # @name createLocation
+# Test Case: TC-PROV-E2E-028
 POST {{apiPrefix}}/providers/me/locations
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -449,6 +477,7 @@ Content-Type: application/json
 
 ### T29 — Update the physical location
 # PASS: 200; contactNumber=+258842345679.
+# Test Case: TC-PROV-E2E-029
 PATCH {{apiPrefix}}/providers/me/locations/{{locationId}}
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -461,6 +490,7 @@ Content-Type: application/json
 
 ### T30 — Negative paid-service price
 # PASS: 422; error.code=PROVIDER_SERVICE_PRICE_INVALID.
+# Test Case: TC-PROV-E2E-030
 POST {{apiPrefix}}/providers/me/services
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -480,6 +510,7 @@ Content-Type: application/json
 ### T31 — Create a valid video service
 # PASS: 200; status=DRAFT; deliveryModes contains VIDEO.
 # @name createService
+# Test Case: TC-PROV-E2E-031
 POST {{apiPrefix}}/providers/me/services
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -505,6 +536,7 @@ Content-Type: application/json
 
 ### T32 — Read the service
 # PASS: 200; id={{serviceId}}; status=DRAFT; price=1500.
+# Test Case: TC-PROV-E2E-032
 GET {{apiPrefix}}/providers/me/services/{{serviceId}}
 Authorization: Bearer {{providerToken}}
 
@@ -512,6 +544,7 @@ Authorization: Bearer {{providerToken}}
 
 ### T33 — Unverified provider cannot activate a service
 # PASS: 409; error.code=PROVIDER_NOT_VERIFIED.
+# Test Case: TC-PROV-E2E-033
 POST {{apiPrefix}}/providers/me/services/{{serviceId}}/activate
 Authorization: Bearer {{providerToken}}
 
@@ -519,6 +552,7 @@ Authorization: Bearer {{providerToken}}
 
 ### T34 — Invalid profile-photo MIME type
 # PASS: 422; error.code=PROVIDER_MEDIA_INVALID.
+# Test Case: TC-PROV-E2E-034
 POST {{apiPrefix}}/providers/me/media/profile-photo/upload-request
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -534,6 +568,7 @@ Content-Type: application/json
 ### T35 — Create a valid profile-photo upload request
 # PASS: 200; mediaId, documentId, uploadUrl and expiresAt are non-empty.
 # @name createPhotoUpload
+# Test Case: TC-PROV-E2E-035
 POST {{apiPrefix}}/providers/me/media/profile-photo/upload-request
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -551,6 +586,7 @@ Content-Type: application/json
 ### T36 — Confirm the mock profile-photo upload
 # PASS: 200; processingStatus=AVAILABLE; moderationStatus=NOT_REQUIRED;
 # active=true.
+# Test Case: TC-PROV-E2E-036
 POST {{apiPrefix}}/providers/me/media/profile-photo/{{mediaId}}/confirm
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -566,6 +602,7 @@ Content-Type: application/json
 
 ### T37 — Publication before verification
 # PASS: 409; error.code=PROVIDER_NOT_VERIFIED.
+# Test Case: TC-PROV-E2E-037
 POST {{apiPrefix}}/providers/me/publication/publish
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -578,6 +615,7 @@ Content-Type: application/json
 
 ### T38 — Provider token cannot search back-office providers
 # PASS: 403; error.code=PERMISSION_DENIED.
+# Test Case: TC-PROV-E2E-038
 GET {{apiPrefix}}/back-office/providers?page=0&size=20
 Authorization: Bearer {{providerToken}}
 
@@ -586,6 +624,7 @@ Authorization: Bearer {{providerToken}}
 ### T39 — Admin search finds the test provider
 # PASS: 200; data.content contains id={{providerId}} and displayName
 # containing Paulo Mucavele.
+# Test Case: TC-PROV-E2E-039
 GET {{apiPrefix}}/back-office/providers?name=Mucavele&page=0&size=20
 Authorization: Bearer {{adminToken}}
 
@@ -596,6 +635,7 @@ Authorization: Bearer {{adminToken}}
 # qualifications, specialities, services, locations, affiliations,
 # statusHistory and publicationHistory are arrays.
 # @name providerDetailBeforeCorrection
+# Test Case: TC-PROV-E2E-040
 GET {{apiPrefix}}/back-office/providers/{{providerId}}
 Authorization: Bearer {{adminToken}}
 
@@ -605,6 +645,7 @@ Authorization: Bearer {{adminToken}}
 
 ### T41 — Admin correction with current optimistic-lock version
 # PASS: 200; yearsOfExperience=13; version>{{correctionVersion}}.
+# Test Case: TC-PROV-E2E-041
 PATCH {{apiPrefix}}/back-office/providers/{{providerId}}
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -625,6 +666,7 @@ Content-Type: application/json
 ### T42 — Request the first affiliation
 # PASS: 200; status=PENDING; affiliationSource=SELF_DECLARED.
 # @name requestAffiliationOne
+# Test Case: TC-PROV-E2E-042
 POST {{apiPrefix}}/providers/me/affiliations
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -642,6 +684,7 @@ Content-Type: application/json
 
 ### T43 — Admin confirms the first affiliation
 # PASS: 200; status=ACTIVE; confirmedAt is non-null.
+# Test Case: TC-PROV-E2E-043
 POST {{apiPrefix}}/back-office/providers/{{providerId}}/affiliations/{{affiliationOneId}}/confirm
 Authorization: Bearer {{adminToken}}
 
@@ -650,6 +693,7 @@ Authorization: Bearer {{adminToken}}
 ### T44 — Request the second affiliation
 # PASS: 200; status=PENDING.
 # @name requestAffiliationTwo
+# Test Case: TC-PROV-E2E-044
 POST {{apiPrefix}}/providers/me/affiliations
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -666,6 +710,7 @@ Content-Type: application/json
 
 ### T45 — Rejecting an affiliation without a reason fails validation
 # PASS: 422; success=false.
+# Test Case: TC-PROV-E2E-045
 POST {{apiPrefix}}/back-office/providers/{{providerId}}/affiliations/{{affiliationTwoId}}/reject
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -676,6 +721,7 @@ Content-Type: application/json
 
 ### T46 — Admin rejects the second affiliation with a reason
 # PASS: 200; status=REJECTED; rejectionReason matches the request.
+# Test Case: TC-PROV-E2E-046
 POST {{apiPrefix}}/back-office/providers/{{providerId}}/affiliations/{{affiliationTwoId}}/reject
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -691,6 +737,7 @@ Content-Type: application/json
 # assigned the approved DOCTOR Identity role required for publication.
 # PASS: 200; verificationStatus=VERIFIED; profileStatus=ACTIVE;
 # approvalReference=REST-APPROVAL-{{runId}}.
+# Test Case: TC-PROV-E2E-047
 POST {{apiPrefix}}/back-office/providers/{{providerId}}/reinstate
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -704,6 +751,7 @@ Content-Type: application/json
 
 ### T48 — Verified provider activates the valid video service
 # PASS: 200; status=ACTIVE.
+# Test Case: TC-PROV-E2E-048
 POST {{apiPrefix}}/providers/me/services/{{serviceId}}/activate
 Authorization: Bearer {{providerToken}}
 
@@ -713,6 +761,7 @@ Authorization: Bearer {{providerToken}}
 # PASS: 200; complete=true; completionPercentage=100;
 # missingFields=[], missingRelationships=[], missingRequirements=[];
 # publicationEligible=true.
+# Test Case: TC-PROV-E2E-049
 GET {{apiPrefix}}/providers/me/completeness
 Authorization: Bearer {{providerToken}}
 
@@ -720,6 +769,7 @@ Authorization: Bearer {{providerToken}}
 
 ### T50 — Publish the complete provider
 # PASS: 200; publicationStatus=PUBLISHED.
+# Test Case: TC-PROV-E2E-050
 POST {{apiPrefix}}/providers/me/publication/publish
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -735,18 +785,21 @@ Content-Type: application/json
 # specialities, languages, services, locations and affiliations; response DOES
 # NOT include dateOfBirth, userId, nationalIdNumber, mobileNumber, email, or
 # approvalReference.
+# Test Case: TC-PROV-E2E-051
 GET {{apiPrefix}}/public/providers/{{providerId}}
 
 ###
 
 ### T52 — Public profile by slug resolves to the same provider
 # PASS: 200; id={{providerId}}; slug={{providerSlug}}.
+# Test Case: TC-PROV-E2E-052
 GET {{apiPrefix}}/public/providers/slug/{{providerSlug}}
 
 ###
 
 ### T53 — Provider can unpublish
 # PASS: 200; publicationStatus=UNPUBLISHED.
+# Test Case: TC-PROV-E2E-053
 POST {{apiPrefix}}/providers/me/publication/unpublish
 Authorization: Bearer {{providerToken}}
 
@@ -754,12 +807,14 @@ Authorization: Bearer {{providerToken}}
 
 ### T54 — Unpublished provider is not publicly visible
 # PASS: 404; error.code=NOT_FOUND.
+# Test Case: TC-PROV-E2E-054
 GET {{apiPrefix}}/public/providers/{{providerId}}
 
 ###
 
 ### T55 — Eligible provider can publish again
 # PASS: 200; publicationStatus=PUBLISHED.
+# Test Case: TC-PROV-E2E-055
 POST {{apiPrefix}}/providers/me/publication/publish
 Authorization: Bearer {{providerToken}}
 Content-Type: application/json
@@ -773,6 +828,7 @@ Content-Type: application/json
 ### T56 — Admin suspension cascades across provider lifecycle state
 # PASS: 200; verificationStatus=SUSPENDED; profileStatus=SUSPENDED;
 # publicationStatus=HIDDEN.
+# Test Case: TC-PROV-E2E-056
 POST {{apiPrefix}}/back-office/providers/{{providerId}}/suspend
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -787,6 +843,7 @@ Content-Type: application/json
 
 ### T57 — Hidden provider is not publicly visible
 # PASS: 404; error.code=NOT_FOUND.
+# Test Case: TC-PROV-E2E-057
 GET {{apiPrefix}}/public/providers/{{providerId}}
 
 ###
@@ -794,6 +851,7 @@ GET {{apiPrefix}}/public/providers/{{providerId}}
 ### T58 — Back office still sees the hidden provider and service cascade
 # PASS: 200; provider.publicationStatus=HIDDEN; the service with
 # id={{serviceId}} has status=SUSPENDED.
+# Test Case: TC-PROV-E2E-058
 GET {{apiPrefix}}/back-office/providers/{{providerId}}
 Authorization: Bearer {{adminToken}}
 
@@ -802,6 +860,7 @@ Authorization: Bearer {{adminToken}}
 ### T59 — Status history contains the suspension
 # PASS: 200; non-empty data; at least one row has newStatus=SUSPENDED and
 # reasonCode=PROFESSIONAL_LICENCE_EXPIRED.
+# Test Case: TC-PROV-E2E-059
 GET {{apiPrefix}}/back-office/providers/{{providerId}}/status-history
 Authorization: Bearer {{adminToken}}
 
@@ -810,6 +869,7 @@ Authorization: Bearer {{adminToken}}
 ### T60 — Publication history contains publish, unpublish, and hide actions
 # PASS: 200; data contains action=PUBLISHED, action=UNPUBLISHED, and
 # action=HIDDEN rows.
+# Test Case: TC-PROV-E2E-060
 GET {{apiPrefix}}/back-office/providers/{{providerId}}/publication-history
 Authorization: Bearer {{adminToken}}
 
@@ -818,6 +878,7 @@ Authorization: Bearer {{adminToken}}
 ### T61 — Reinstatement restores approval but does not auto-publish
 # PASS: 200; verificationStatus=VERIFIED; profileStatus=ACTIVE;
 # publicationStatus=HIDDEN.
+# Test Case: TC-PROV-E2E-061
 POST {{apiPrefix}}/back-office/providers/{{providerId}}/reinstate
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -831,5 +892,6 @@ Content-Type: application/json
 
 ### T62 — OPTIONAL cleanup: delete the disposable qualification
 # PASS: 200; data.deleted=true. Run only after T01-T61 are green.
+# Test Case: TC-PROV-E2E-062
 DELETE {{apiPrefix}}/providers/me/qualifications/{{qualificationId}}
 Authorization: Bearer {{providerToken}}

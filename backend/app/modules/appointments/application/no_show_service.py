@@ -41,9 +41,13 @@ class NoShowService:
         self, appointment: Appointment, *, marked_by: uuid.UUID | None, now: datetime.datetime, override: bool = False
     ) -> Appointment:
         if not override and not is_no_show_grace_period_elapsed(
-            start_at=appointment.start_at, now=now, grace_minutes=self._settings.appointment_patient_no_show_grace_minutes
+            start_at=appointment.start_at,
+            now=now,
+            grace_minutes=self._settings.appointment_patient_no_show_grace_minutes,
         ):
-            raise AppointmentError.for_code("APPOINTMENT_STATE_INVALID", "The no-show grace period has not yet elapsed.")
+            raise AppointmentError.for_code(
+                "APPOINTMENT_STATE_INVALID", "The no-show grace period has not yet elapsed."
+            )
         if not is_transition_allowed(appointment.status, AppointmentStatus.NO_SHOW_PATIENT.value):
             raise AppointmentError.for_code("APPOINTMENT_STATE_INVALID")
 
@@ -87,7 +91,11 @@ class NoShowService:
         if outcome.refund_amount > 0:
             await self._outbox.enqueue(
                 AppointmentEvent.REFUND_REQUESTED,
-                {"appointmentId": str(appointment.id), "paymentReference": appointment.payment_reference, "amount": float(outcome.refund_amount)},
+                {
+                    "appointmentId": str(appointment.id),
+                    "paymentReference": appointment.payment_reference,
+                    "amount": float(outcome.refund_amount),
+                },
                 aggregate_id=appointment.id,
             )
         return appointment
@@ -96,9 +104,13 @@ class NoShowService:
         self, appointment: Appointment, *, marked_by: uuid.UUID | None, now: datetime.datetime, override: bool = False
     ) -> Appointment:
         if not override and not is_no_show_grace_period_elapsed(
-            start_at=appointment.start_at, now=now, grace_minutes=self._settings.appointment_provider_no_show_grace_minutes
+            start_at=appointment.start_at,
+            now=now,
+            grace_minutes=self._settings.appointment_provider_no_show_grace_minutes,
         ):
-            raise AppointmentError.for_code("APPOINTMENT_STATE_INVALID", "The no-show grace period has not yet elapsed.")
+            raise AppointmentError.for_code(
+                "APPOINTMENT_STATE_INVALID", "The no-show grace period has not yet elapsed."
+            )
         if not is_transition_allowed(appointment.status, AppointmentStatus.NO_SHOW_PROVIDER.value):
             raise AppointmentError.for_code("APPOINTMENT_STATE_INVALID")
 
@@ -153,7 +165,9 @@ class NoShowService:
             if appointment.patient_checked_in_at is not None:
                 continue
             if not is_no_show_grace_period_elapsed(
-                start_at=appointment.start_at, now=now, grace_minutes=self._settings.appointment_patient_no_show_grace_minutes
+                start_at=appointment.start_at,
+                now=now,
+                grace_minutes=self._settings.appointment_patient_no_show_grace_minutes,
             ):
                 continue
             await self.mark_patient_no_show(appointment, marked_by=None, now=now, override=True)

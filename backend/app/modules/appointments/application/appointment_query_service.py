@@ -61,13 +61,22 @@ class AppointmentQueryService:
         location_id: uuid.UUID | None = None,
     ) -> list[Appointment]:
         return await self._appointments.list_for_provider(
-            provider_id, date_from=date_from, date_to=date_to, status=status, service_id=service_id, location_id=location_id
+            provider_id,
+            date_from=date_from,
+            date_to=date_to,
+            status=status,
+            service_id=service_id,
+            location_id=location_id,
         )
 
-    async def has_patient_conflict(self, patient_id: uuid.UUID, start_at: datetime.datetime, end_at: datetime.datetime) -> bool:
+    async def has_patient_conflict(
+        self, patient_id: uuid.UUID, start_at: datetime.datetime, end_at: datetime.datetime
+    ) -> bool:
         return await self._appointments.find_patient_conflict(patient_id, start_at, end_at) is not None
 
-    async def has_provider_conflict(self, provider_id: uuid.UUID, start_at: datetime.datetime, end_at: datetime.datetime) -> bool:
+    async def has_provider_conflict(
+        self, provider_id: uuid.UUID, start_at: datetime.datetime, end_at: datetime.datetime
+    ) -> bool:
         # The DB-level exclusion constraint (`ex_provider_appointment_overlap`)
         # is the real guarantee; this is a cheap pre-check for callers that
         # want a clean error instead of an IntegrityError from the DB.

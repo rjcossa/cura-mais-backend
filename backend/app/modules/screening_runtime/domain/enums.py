@@ -1,14 +1,14 @@
 """Enum value sets for the Screening Runtime module (Agent 2 spec sections
-5, 18). Plain `str, Enum` classes, same convention as every other module's
+5, 18). Plain `StrEnum` classes, same convention as every other module's
 `domain/enums.py`.
 """
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class AssignmentSource(str, Enum):
+class AssignmentSource(StrEnum):
     """Spec 4.1."""
 
     APPOINTMENT = "APPOINTMENT"
@@ -20,7 +20,7 @@ class AssignmentSource(str, Enum):
     SYSTEM = "SYSTEM"
 
 
-class CompletionPolicy(str, Enum):
+class CompletionPolicy(StrEnum):
     """Spec 8.1 request example / 18.1 `completion_policy` check."""
 
     BEFORE_BOOKING = "BEFORE_BOOKING"
@@ -30,7 +30,7 @@ class CompletionPolicy(str, Enum):
     OPTIONAL = "OPTIONAL"
 
 
-class AssignmentStatus(str, Enum):
+class AssignmentStatus(StrEnum):
     """Spec 5.1."""
 
     PENDING = "PENDING"
@@ -51,7 +51,7 @@ ASSIGNMENT_TERMINAL_STATUSES: frozenset[str] = frozenset(
 )
 
 
-class SessionStatus(str, Enum):
+class SessionStatus(StrEnum):
     """Spec 5.2."""
 
     CREATED = "CREATED"
@@ -77,7 +77,7 @@ SESSION_TERMINAL_STATUSES: frozenset[str] = frozenset(
 )
 
 
-class RespondentType(str, Enum):
+class RespondentType(StrEnum):
     """Spec 4.5."""
 
     PATIENT = "PATIENT"
@@ -87,7 +87,7 @@ class RespondentType(str, Enum):
     BACK_OFFICE_ASSISTED = "BACK_OFFICE_ASSISTED"
 
 
-class FileProcessingStatus(str, Enum):
+class FileProcessingStatus(StrEnum):
     """Spec 5.3."""
 
     PENDING_UPLOAD = "PENDING_UPLOAD"

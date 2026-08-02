@@ -34,7 +34,9 @@ async def receive_webhook(
     x_internal_service_token: Annotated[str | None, Header(alias="X-Internal-Service-Token")] = None,
 ):
     settings = get_settings()
-    trust_internal = bool(x_internal_service_token) and hmac.compare_digest(x_internal_service_token, settings.internal_service_token)
+    trust_internal = bool(x_internal_service_token) and hmac.compare_digest(
+        x_internal_service_token, settings.internal_service_token
+    )
 
     body = await request.body()
     processed = await service.handle(provider, signature=x_webhook_signature, body=body, trust_internal=trust_internal)

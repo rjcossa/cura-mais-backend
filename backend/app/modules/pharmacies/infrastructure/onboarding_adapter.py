@@ -29,10 +29,15 @@ class OnboardingAdapter:
 
     async def is_pharmacy_application_approved(self, application_id: uuid.UUID) -> bool:
         application = await self._query.get_application(application_id)
-        return application is not None and application.applicant_type == "PHARMACY" and application.status in {
-            "APPROVED",
-            "CONDITIONALLY_APPROVED",
-        }
+        return (
+            application is not None
+            and application.applicant_type == "PHARMACY"
+            and application.status
+            in {
+                "APPROVED",
+                "CONDITIONALLY_APPROVED",
+            }
+        )
 
     async def get_approval_validity(self, application_id: uuid.UUID):
         application = await self._query.get_application(application_id)

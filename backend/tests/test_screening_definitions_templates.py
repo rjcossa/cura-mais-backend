@@ -66,11 +66,18 @@ async def test_provider_owned_template_for_unauthorised_provider_forces_own_scop
     other_provider = await make_bookable_provider(session_factory)
     headers = await _provider_headers(session_factory, provider)
 
-    payload = {**PLATFORM_TEMPLATE_PAYLOAD, "code": "PROVIDER_OWNED", "ownerType": "PROVIDER", "ownerProviderId": str(other_provider.provider_id)}
+    payload = {
+        **PLATFORM_TEMPLATE_PAYLOAD,
+        "code": "PROVIDER_OWNED",
+        "ownerType": "PROVIDER",
+        "ownerProviderId": str(other_provider.provider_id),
+    }
     r = await client.post("/api/v1/screening-definitions/templates", json=payload, headers=headers)
     assert r.status_code == 200, r.text
 
-    get_r = await client.get(f"/api/v1/screening-definitions/templates/{r.json()['data']['templateId']}", headers=headers)
+    get_r = await client.get(
+        f"/api/v1/screening-definitions/templates/{r.json()['data']['templateId']}", headers=headers
+    )
     assert get_r.status_code == 200, get_r.text
     assert get_r.json()["data"]["ownerProviderId"] == str(provider.provider_id)
 
@@ -104,7 +111,9 @@ async def test_list_templates_filters_by_owner_type(client, session_factory):
 
 async def test_update_template_metadata(client, session_factory):
     headers = await _platform_headers(session_factory)
-    created = (await client.post("/api/v1/screening-definitions/templates", json=PLATFORM_TEMPLATE_PAYLOAD, headers=headers)).json()["data"]
+    created = (
+        await client.post("/api/v1/screening-definitions/templates", json=PLATFORM_TEMPLATE_PAYLOAD, headers=headers)
+    ).json()["data"]
 
     get_r = await client.get(f"/api/v1/screening-definitions/templates/{created['templateId']}", headers=headers)
     version = get_r.json()["data"]["version"]
@@ -120,7 +129,9 @@ async def test_update_template_metadata(client, session_factory):
 
 async def test_update_template_metadata_stale_version_conflict(client, session_factory):
     headers = await _platform_headers(session_factory)
-    created = (await client.post("/api/v1/screening-definitions/templates", json=PLATFORM_TEMPLATE_PAYLOAD, headers=headers)).json()["data"]
+    created = (
+        await client.post("/api/v1/screening-definitions/templates", json=PLATFORM_TEMPLATE_PAYLOAD, headers=headers)
+    ).json()["data"]
 
     r = await client.patch(
         f"/api/v1/screening-definitions/templates/{created['templateId']}",
@@ -133,8 +144,12 @@ async def test_update_template_metadata_stale_version_conflict(client, session_f
 
 async def test_deactivate_template(client, session_factory):
     headers = await _platform_headers(session_factory)
-    created = (await client.post("/api/v1/screening-definitions/templates", json=PLATFORM_TEMPLATE_PAYLOAD, headers=headers)).json()["data"]
+    created = (
+        await client.post("/api/v1/screening-definitions/templates", json=PLATFORM_TEMPLATE_PAYLOAD, headers=headers)
+    ).json()["data"]
 
-    r = await client.post(f"/api/v1/screening-definitions/templates/{created['templateId']}/deactivate", headers=headers)
+    r = await client.post(
+        f"/api/v1/screening-definitions/templates/{created['templateId']}/deactivate", headers=headers
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["active"] is False

@@ -95,7 +95,8 @@ def assemble_definition_dict(version: ScreeningTemplateVersion, graph: dict) -> 
         for section in sorted(graph["sections"], key=lambda s: s.display_order)
     ]
     scoring_dimensions = [
-        _dimension_dict(dimension, scoring_rules_by_dimension[dimension.id]) for dimension in graph["scoring_dimensions"]
+        _dimension_dict(dimension, scoring_rules_by_dimension[dimension.id])
+        for dimension in graph["scoring_dimensions"]
     ]
     evaluation_rules = [
         _evaluation_rule_dict(rule, conditions_by_rule.get(rule.id), actions_by_rule[rule.id])
@@ -175,7 +176,12 @@ def _visibility_rule_dict(rule) -> dict:
 
 
 def _scoring_rule_dict(rule) -> dict:
-    return {"id": rule.id, "question_code": rule.question_code, "answer_matcher": rule.answer_matcher, "score": float(rule.score)}
+    return {
+        "id": rule.id,
+        "question_code": rule.question_code,
+        "answer_matcher": rule.answer_matcher,
+        "score": float(rule.score),
+    }
 
 
 def _dimension_dict(dimension, rules: list[dict]) -> dict:
@@ -192,7 +198,12 @@ def _dimension_dict(dimension, rules: list[dict]) -> dict:
 
 
 def _action_dict(action) -> dict:
-    return {"id": action.id, "action_type": action.action_type, "configuration": action.configuration, "display_order": action.display_order}
+    return {
+        "id": action.id,
+        "action_type": action.action_type,
+        "configuration": action.configuration,
+        "display_order": action.display_order,
+    }
 
 
 def _evaluation_rule_dict(rule, condition, actions: list[dict]) -> dict:

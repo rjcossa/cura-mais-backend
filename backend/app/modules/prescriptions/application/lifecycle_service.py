@@ -74,7 +74,9 @@ class LifecycleService:
         self._consultations = consultations
         self._settings = settings
 
-    async def _copy_items_onto_draft(self, original_items: list[PrescriptionItem], new_prescription_id: uuid.UUID) -> None:
+    async def _copy_items_onto_draft(
+        self, original_items: list[PrescriptionItem], new_prescription_id: uuid.UUID
+    ) -> None:
         for original in original_items:
             if original.item_status != "ACTIVE":
                 continue
@@ -143,11 +145,18 @@ class LifecycleService:
         if original.clinical_status != "ISSUED":
             raise PrescriptionError.for_code("PRESCRIPTION_AMENDMENT_NOT_ALLOWED")
         if not reason_code or not clinical_rationale:
-            raise PrescriptionError.for_code("PRESCRIPTION_ITEM_INVALID", "A reason code and clinical rationale are required.")
+            raise PrescriptionError.for_code(
+                "PRESCRIPTION_ITEM_INVALID", "A reason code and clinical rationale are required."
+            )
 
         lineage = await self._prescriptions.list_lineage(original.root_prescription_id)
-        if any(p.supersedes_prescription_id == original.id and p.clinical_status not in _UNSUPERSEDABLE_STATUSES for p in lineage):
-            raise PrescriptionError.for_code("PRESCRIPTION_AMENDMENT_NOT_ALLOWED", "An active replacement already exists.")
+        if any(
+            p.supersedes_prescription_id == original.id and p.clinical_status not in _UNSUPERSEDABLE_STATUSES
+            for p in lineage
+        ):
+            raise PrescriptionError.for_code(
+                "PRESCRIPTION_AMENDMENT_NOT_ALLOWED", "An active replacement already exists."
+            )
 
         original_items = await self._items.list_for_prescription(prescription_id)
         dispensed_summary = await self._dispensed_summary(original_items)
@@ -313,7 +322,9 @@ class LifecycleService:
                 balance = await self._balances.get_for_item_for_update(claim_item.prescription_item_id)
                 if balance is None:
                     continue
-                balance.active_claimed_quantity = float(balance.active_claimed_quantity) - float(claim_item.claimed_quantity)
+                balance.active_claimed_quantity = float(balance.active_claimed_quantity) - float(
+                    claim_item.claimed_quantity
+                )
                 balance.active_claimed_fills = balance.active_claimed_fills - claim_item.claimed_fills
                 balance.updated_at = now
             claim.status = "RELEASED"
@@ -321,7 +332,11 @@ class LifecycleService:
             claim.updated_at = now
             await self._outbox.enqueue(
                 PrescriptionEvent.DISPENSE_CLAIM_RELEASED,
-                {"prescriptionId": str(prescription_id), "claimId": str(claim.id), "reason": "PRESCRIPTION_LIFECYCLE_CHANGE"},
+                {
+                    "prescriptionId": str(prescription_id),
+                    "claimId": str(claim.id),
+                    "reason": "PRESCRIPTION_LIFECYCLE_CHANGE",
+                },
                 aggregate_id=prescription_id,
             )
 

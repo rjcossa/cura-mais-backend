@@ -7,7 +7,7 @@ import math
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from app.core.envelope import success
 from app.core.exceptions import PermissionDeniedError
@@ -16,10 +16,13 @@ from app.modules.prescriptions.api.deps import (
     DbSession,
     flush_and_refresh,
     get_document_access_service,
+    get_fulfilment_query_service,
     get_pharmacy_review_service,
     get_query_service,
 )
+from app.modules.prescriptions.api.dto import fulfilment_history_out
 from app.modules.prescriptions.application.document_access_service import DocumentAccessService
+from app.modules.prescriptions.application.fulfilment_query_service import FulfilmentQueryService
 from app.modules.prescriptions.application.pharmacy_service import PharmacyReviewService
 from app.modules.prescriptions.application.query_service import PrescriptionQueryService
 from app.modules.prescriptions.application.schemas import (
@@ -82,8 +85,8 @@ async def list_my_prescriptions(
     auth: CurrentAuth,
     query: Annotated[PrescriptionQueryService, Depends(get_query_service)],
     status: str | None = None,
-    page: int = 0,
-    size: int = 20,
+    page: Annotated[int, Query(ge=0)] = 0,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
 ):
     _require(auth, "PRESCRIPTION_READ_SELF")
     status_list = [s.strip() for s in status.split(",")] if status else None
@@ -98,7 +101,9 @@ async def list_my_prescriptions(
         }
         for p in rows
     ]
-    out = PagedPrescriptionsOut(content=content, page=page, size=size, total_elements=total, total_pages=math.ceil(total / size) if size else 0)
+    out = PagedPrescriptionsOut(
+        content=content, page=page, size=size, total_elements=total, total_pages=math.ceil(total / size) if size else 0
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -122,6 +127,24 @@ async def get_prescription(
     return success(await _patient_out(prescription, query, document_available))
 
 
+@router.get("/{prescription_id}/fulfilments", summary="Get prescription fulfilment history")
+async def get_fulfilment_history(
+    prescription_id: uuid.UUID,
+    auth: CurrentAuth,
+    query: Annotated[PrescriptionQueryService, Depends(get_query_service)],
+    fulfilments: Annotated[FulfilmentQueryService, Depends(get_fulfilment_query_service)],
+):
+    _require(auth, "PRESCRIPTION_FULFILMENT_READ_SELF")
+    prescription = await query.require(prescription_id)
+    if prescription.patient_id != auth.user.id:
+        # 404, not 403 — the same non-disclosure the rest of this router
+        # uses: another patient's prescription must not be distinguishable
+        # from one that does not exist.
+        raise PrescriptionError.for_code("PRESCRIPTION_NOT_FOUND")
+    history = await fulfilments.get_history(prescription_id)
+    return success(fulfilment_history_out(history))
+
+
 @router.get("/{prescription_id}/document", summary="Get prescription document status")
 async def get_document_status(
     prescription_id: uuid.UUID,
@@ -130,7 +153,11 @@ async def get_document_status(
 ):
     _require(auth, "PRESCRIPTION_DOCUMENT_READ_SELF")
     document = await service.get_document_status(prescription_id, patient_id=auth.user.id)
-    out = DocumentStatusOut(document_id=document.document_id, generation_status=document.generation_status, generated_at=document.generated_at)
+    out = DocumentStatusOut(
+        document_id=document.document_id,
+        generation_status=document.generation_status,
+        generated_at=document.generated_at,
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -167,8 +194,13 @@ async def list_access_grants(
     grants = await service.list_grants(prescription_id, patient_id=auth.user.id)
     out = [
         AccessGrantOut(
-            id=g.id, pharmacy_id=g.pharmacy_id, pharmacy_branch_id=g.pharmacy_branch_id, purpose=g.purpose, status=g.status,
-            expires_at=g.expires_at, created_at=g.created_at,
+            id=g.id,
+            pharmacy_id=g.pharmacy_id,
+            pharmacy_branch_id=g.pharmacy_branch_id,
+            purpose=g.purpose,
+            status=g.status,
+            expires_at=g.expires_at,
+            created_at=g.created_at,
         ).model_dump(by_alias=True, mode="json")
         for g in grants
     ]
@@ -183,7 +215,9 @@ async def revoke_access_grant(
     service: Annotated[DocumentAccessService, Depends(get_document_access_service)],
 ):
     _require(auth, "PRESCRIPTION_ACCESS_REVOKE_SELF")
-    await service.revoke_grant(prescription_id, grant_id, patient_id=auth.user.id, now=datetime.datetime.now(datetime.UTC))
+    await service.revoke_grant(
+        prescription_id, grant_id, patient_id=auth.user.id, now=datetime.datetime.now(datetime.UTC)
+    )
     return success({"revoked": True})
 
 
@@ -202,7 +236,12 @@ async def decide_substitution(
     )
     await flush_and_refresh(db, request)
     out = SubstitutionOut(
-        id=request.id, prescription_item_id=request.prescription_item_id, proposed_medication_snapshot=request.proposed_medication_snapshot,
-        reason_code=request.reason_code, status=request.status, patient_decision=request.patient_decision, prescriber_decision=request.prescriber_decision,
+        id=request.id,
+        prescription_item_id=request.prescription_item_id,
+        proposed_medication_snapshot=request.proposed_medication_snapshot,
+        reason_code=request.reason_code,
+        status=request.status,
+        patient_decision=request.patient_decision,
+        prescriber_decision=request.prescriber_decision,
     )
     return success(out.model_dump(by_alias=True, mode="json"))

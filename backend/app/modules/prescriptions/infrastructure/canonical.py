@@ -35,7 +35,9 @@ def build_canonical_payload(prescription: Prescription, items: list[Prescription
     return {
         "prescriptionId": str(prescription.id),
         "rootPrescriptionId": str(prescription.root_prescription_id),
-        "supersedesPrescriptionId": str(prescription.supersedes_prescription_id) if prescription.supersedes_prescription_id else None,
+        "supersedesPrescriptionId": str(prescription.supersedes_prescription_id)
+        if prescription.supersedes_prescription_id
+        else None,
         "patientId": str(prescription.patient_id),
         "dependantId": str(prescription.dependant_id) if prescription.dependant_id else None,
         "prescriberProviderId": str(prescription.prescriber_provider_id),

@@ -113,7 +113,9 @@ async def update_service(
     provider = await profile_service.require_by_user_id(auth.user.id)
     service = await service_offering_service.get_owned(provider.id, service_id)
     updates = body.model_dump(exclude={"delivery_modes"}, exclude_unset=True)
-    service = await service_offering_service.update_service(service, updates=updates, delivery_modes=body.delivery_modes)
+    service = await service_offering_service.update_service(
+        service, updates=updates, delivery_modes=body.delivery_modes
+    )
     await flush_and_refresh(db, service)
     return success(await _out(service, service_offering_service))
 

@@ -66,7 +66,9 @@ class SqlAlchemyConsultationRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def count_for_year(self, year: int) -> int:
-        stmt = select(func.count()).select_from(Consultation).where(Consultation.consultation_number.like(f"CON-{year}-%"))
+        stmt = (
+            select(func.count()).select_from(Consultation).where(Consultation.consultation_number.like(f"CON-{year}-%"))
+        )
         return (await self._session.execute(stmt)).scalar_one()
 
     async def list_for_patient(
@@ -306,9 +308,7 @@ class SqlAlchemyCommunicationSessionRepository:
         )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
-    async def get_active_for_consultation(
-        self, consultation_id: uuid.UUID
-    ) -> ConsultationCommunicationSession | None:
+    async def get_active_for_consultation(self, consultation_id: uuid.UUID) -> ConsultationCommunicationSession | None:
         stmt = select(ConsultationCommunicationSession).where(
             ConsultationCommunicationSession.consultation_id == consultation_id,
             ConsultationCommunicationSession.status.in_(["PENDING", "READY", "ACTIVE"]),
@@ -371,7 +371,9 @@ class SqlAlchemyAccessGrantRepository:
     async def revoke_all_for_participant(
         self, participant_id: uuid.UUID, *, reason: str, now: datetime.datetime
     ) -> None:
-        grants = await self.list_active_for_participant(participant_id, now=datetime.datetime.min.replace(tzinfo=datetime.UTC))
+        grants = await self.list_active_for_participant(
+            participant_id, now=datetime.datetime.min.replace(tzinfo=datetime.UTC)
+        )
         for grant in grants:
             if grant.revoked_at is None:
                 grant.revoked_at = now
@@ -473,7 +475,9 @@ class SqlAlchemyMessageReceiptRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def upsert_delivered(self, message_id: uuid.UUID, participant_id: uuid.UUID, *, now: datetime.datetime) -> None:
+    async def upsert_delivered(
+        self, message_id: uuid.UUID, participant_id: uuid.UUID, *, now: datetime.datetime
+    ) -> None:
         stmt = select(ConsultationMessageReceipt).where(
             ConsultationMessageReceipt.message_id == message_id,
             ConsultationMessageReceipt.participant_id == participant_id,
@@ -654,7 +658,9 @@ class SqlAlchemyOutcomeRepository:
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def get_for_consultation_for_update(self, consultation_id: uuid.UUID) -> ConsultationOutcome | None:
-        stmt = select(ConsultationOutcome).where(ConsultationOutcome.consultation_id == consultation_id).with_for_update()
+        stmt = (
+            select(ConsultationOutcome).where(ConsultationOutcome.consultation_id == consultation_id).with_for_update()
+        )
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def flush(self) -> None:
@@ -781,7 +787,9 @@ class SqlAlchemyProcessedEventRepository:
     async def mark_processed(self, event_id: uuid.UUID, event_type: str, *, source_module: str | None = None) -> None:
         from app.modules.consultations.domain.models import ConsultationProcessedEvent
 
-        self._session.add(ConsultationProcessedEvent(event_id=event_id, event_type=event_type, source_module=source_module))
+        self._session.add(
+            ConsultationProcessedEvent(event_id=event_id, event_type=event_type, source_module=source_module)
+        )
         await self._session.flush()
 
 

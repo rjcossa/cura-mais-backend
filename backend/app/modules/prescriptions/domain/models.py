@@ -150,7 +150,8 @@ class Prescription(Base):
             "intent IN ('ORIGINAL_ORDER','AMENDMENT','RENEWAL','REPLACEMENT')", name="prescription_intent_check"
         ),
         CheckConstraint(
-            "clinical_status IN ('DRAFT','PENDING_SIGNATURE','SIGNATURE_FAILED','DISCARDED','ISSUED','CANCELLED','EXPIRED',"
+            "clinical_status IN "
+            "('DRAFT','PENDING_SIGNATURE','SIGNATURE_FAILED','DISCARDED','ISSUED','CANCELLED','EXPIRED',"
             "'SUPERSEDED','VOIDED')",
             name="prescription_clinical_status_check",
         ),
@@ -171,7 +172,12 @@ class Prescription(Base):
             name="prescription_issue_fields_check",
         ),
         CheckConstraint("signature_attempt_count >= 0", name="prescription_signature_attempt_check"),
-        Index("ux_prescriptions_number", "prescription_number", unique=True, postgresql_where=text("prescription_number IS NOT NULL")),
+        Index(
+            "ux_prescriptions_number",
+            "prescription_number",
+            unique=True,
+            postgresql_where=text("prescription_number IS NOT NULL"),
+        ),
         Index(
             "ux_prescriptions_verification_token",
             "verification_token_hash",
@@ -185,9 +191,19 @@ class Prescription(Base):
             postgresql_where=text("supersedes_prescription_id IS NOT NULL AND clinical_status NOT IN ('VOIDED')"),
         ),
         Index("ix_prescriptions_patient", "patient_id", "issued_at", postgresql_where=text("deleted_at IS NULL")),
-        Index("ix_prescriptions_prescriber", "prescriber_provider_id", "created_at", postgresql_where=text("deleted_at IS NULL")),
+        Index(
+            "ix_prescriptions_prescriber",
+            "prescriber_provider_id",
+            "created_at",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         Index("ix_prescriptions_consultation", "consultation_id", postgresql_where=text("consultation_id IS NOT NULL")),
-        Index("ix_prescriptions_status_expiry", "clinical_status", "expires_at", postgresql_where=text("clinical_status = 'ISSUED'")),
+        Index(
+            "ix_prescriptions_status_expiry",
+            "clinical_status",
+            "expires_at",
+            postgresql_where=text("clinical_status = 'ISSUED'"),
+        ),
         Index("ix_prescriptions_root", "root_prescription_id", "created_at"),
     )
 
@@ -199,7 +215,9 @@ class PrescriptionItem(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
     sequence_number: Mapped[int] = mapped_column(Integer, nullable=False)
 
     medication_catalogue_item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
@@ -270,7 +288,11 @@ class PrescriptionItem(Base):
         Index("ux_prescription_item_sequence", "prescription_id", "sequence_number", unique=True),
         Index("ix_prescription_items_prescription", "prescription_id", "sequence_number"),
         Index("ix_prescription_items_medication", "medication_catalogue_item_id"),
-        Index("ix_prescription_items_concept", "medication_concept_code", postgresql_where=text("medication_concept_code IS NOT NULL")),
+        Index(
+            "ix_prescription_items_concept",
+            "medication_concept_code",
+            postgresql_where=text("medication_concept_code IS NOT NULL"),
+        ),
     )
 
 
@@ -292,7 +314,8 @@ class PrescriptionItemBalance(Base):
     net_dispensed_quantity: Mapped[float] = mapped_column(Numeric(18, 6), nullable=False, default=0)
 
     available_quantity: Mapped[float] = mapped_column(
-        Numeric(18, 6), Computed("authorised_quantity - active_claimed_quantity - net_dispensed_quantity", persisted=True)
+        Numeric(18, 6),
+        Computed("authorised_quantity - active_claimed_quantity - net_dispensed_quantity", persisted=True),
     )
 
     authorised_fills: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
@@ -330,7 +353,9 @@ class PrescriptionValidationRun(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
     prescription_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
     validation_scope: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -376,8 +401,12 @@ class PrescriptionValidationFinding(Base):
     validation_run_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("prescription_validation_runs.id"), nullable=False
     )
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
-    prescription_item_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("prescription_items.id"))
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
+    prescription_item_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescription_items.id")
+    )
 
     category: Mapped[str] = mapped_column(String(80), nullable=False)
     finding_code: Mapped[str] = mapped_column(String(150), nullable=False)
@@ -407,7 +436,9 @@ class PrescriptionValidationFinding(Base):
             "status IN ('OPEN','ACKNOWLEDGED','OVERRIDDEN','RESOLVED','NOT_APPLICABLE')",
             name="prescription_finding_status_check",
         ),
-        CheckConstraint("severity <> 'HARD_STOP' OR override_allowed = FALSE", name="prescription_finding_override_check"),
+        CheckConstraint(
+            "severity <> 'HARD_STOP' OR override_allowed = FALSE", name="prescription_finding_override_check"
+        ),
         Index("ix_validation_findings_run", "validation_run_id", "severity", "status"),
         Index("ix_validation_findings_prescription", "prescription_id", "created_at"),
     )
@@ -420,7 +451,9 @@ class PrescriptionSafetyAcknowledgement(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
     validation_run_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("prescription_validation_runs.id"), nullable=False
     )
@@ -505,7 +538,9 @@ class PrescriptionDocument(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
 
     document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     document_type: Mapped[str] = mapped_column(String(40), nullable=False, default="PRESCRIPTION_PDF")
@@ -554,7 +589,9 @@ class PrescriptionAccessGrant(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
 
     granted_by_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     granted_for_patient_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
@@ -582,14 +619,21 @@ class PrescriptionAccessGrant(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint("purpose IN ('DISPENSING','PHARMACIST_REVIEW','PRICE_QUOTE')", name="prescription_access_purpose_check"),
+        CheckConstraint(
+            "purpose IN ('DISPENSING','PHARMACIST_REVIEW','PRICE_QUOTE')", name="prescription_access_purpose_check"
+        ),
         CheckConstraint("status IN ('ACTIVE','REVOKED','EXPIRED','CONSUMED')", name="prescription_access_status_check"),
         CheckConstraint("expires_at > valid_from", name="prescription_access_time_check"),
         CheckConstraint(
             "access_token_use_count >= 0 AND (access_token_max_uses IS NULL OR access_token_max_uses > 0)",
             name="prescription_access_use_count_check",
         ),
-        Index("ux_prescription_access_token", "access_token_hash", unique=True, postgresql_where=text("access_token_hash IS NOT NULL")),
+        Index(
+            "ux_prescription_access_token",
+            "access_token_hash",
+            unique=True,
+            postgresql_where=text("access_token_hash IS NOT NULL"),
+        ),
         Index(
             "ix_prescription_access_active",
             "prescription_id",
@@ -608,7 +652,9 @@ class PrescriptionPharmacyReview(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
     access_grant_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("prescription_access_grants.id"), nullable=False
     )
@@ -652,8 +698,12 @@ class PrescriptionClarificationCase(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
-    prescription_item_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("prescription_items.id"))
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
+    prescription_item_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescription_items.id")
+    )
     pharmacy_review_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("prescription_pharmacy_reviews.id")
     )
@@ -702,7 +752,9 @@ class PrescriptionSubstitutionRequest(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
     prescription_item_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("prescription_items.id"), nullable=False
     )
@@ -744,7 +796,10 @@ class PrescriptionSubstitutionRequest(Base):
     __mapper_args__ = {"version_id_col": version}
 
     __table_args__ = (
-        CheckConstraint("patient_decision IS NULL OR patient_decision IN ('APPROVED','REJECTED')", name="substitution_decision_check"),
+        CheckConstraint(
+            "patient_decision IS NULL OR patient_decision IN ('APPROVED','REJECTED')",
+            name="substitution_decision_check",
+        ),
         CheckConstraint(
             "prescriber_decision IS NULL OR prescriber_decision IN ('APPROVED','REJECTED')",
             name="substitution_prescriber_decision_check",
@@ -765,7 +820,9 @@ class PrescriptionDispenseClaim(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
     pharmacy_review_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("prescription_pharmacy_reviews.id"), nullable=False
     )
@@ -795,7 +852,9 @@ class PrescriptionDispenseClaim(Base):
     __mapper_args__ = {"version_id_col": version}
 
     __table_args__ = (
-        CheckConstraint("status IN ('ACTIVE','CONSUMED','RELEASED','EXPIRED','CANCELLED')", name="dispense_claim_status_check"),
+        CheckConstraint(
+            "status IN ('ACTIVE','CONSUMED','RELEASED','EXPIRED','CANCELLED')", name="dispense_claim_status_check"
+        ),
         Index(
             "ux_dispense_claim_idempotency",
             "pharmacist_user_id",
@@ -850,7 +909,9 @@ class PrescriptionDispensation(Base):
 
     dispensation_number: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
     dispense_claim_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("prescription_dispense_claims.id"), nullable=False, unique=True
     )
@@ -977,7 +1038,9 @@ class PrescriptionStatusHistory(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    prescription_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False)
+    prescription_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("prescriptions.id"), nullable=False
+    )
 
     status_dimension: Mapped[str] = mapped_column(String(40), nullable=False)
 
@@ -999,7 +1062,9 @@ class PrescriptionStatusHistory(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint("status_dimension IN ('CLINICAL_STATUS','FULFILMENT_STATUS')", name="prescription_status_dimension_check"),
+        CheckConstraint(
+            "status_dimension IN ('CLINICAL_STATUS','FULFILMENT_STATUS')", name="prescription_status_dimension_check"
+        ),
         CheckConstraint(
             "actor_type IN ('PRESCRIBER','PATIENT','PHARMACIST','BACK_OFFICE','SYSTEM')",
             name="prescription_status_actor_check",
@@ -1060,6 +1125,13 @@ class EventOutbox(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint("status IN ('PENDING','PROCESSING','PROCESSED','FAILED')", name="prescription_outbox_status_check"),
-        Index("ix_prescription_outbox_pending", "status", "available_at", postgresql_where=text("status IN ('PENDING', 'FAILED')")),
+        CheckConstraint(
+            "status IN ('PENDING','PROCESSING','PROCESSED','FAILED')", name="prescription_outbox_status_check"
+        ),
+        Index(
+            "ix_prescription_outbox_pending",
+            "status",
+            "available_at",
+            postgresql_where=text("status IN ('PENDING', 'FAILED')"),
+        ),
     )

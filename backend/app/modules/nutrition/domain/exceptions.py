@@ -19,7 +19,10 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "NUTRITION_ENGAGEMENT_ALREADY_EXISTS": (409, "An open nutrition engagement already exists for this scope."),
     "NUTRITION_ENGAGEMENT_STATE_INVALID": (409, "This action is not allowed in the engagement's current state."),
     "NUTRITION_ENGAGEMENT_NOT_ACTIVE": (409, "The nutrition engagement is not active."),
-    "NUTRITION_ENGAGEMENT_VERSION_CONFLICT": (409, "The engagement was modified elsewhere. Please refresh and try again."),
+    "NUTRITION_ENGAGEMENT_VERSION_CONFLICT": (
+        409,
+        "The engagement was modified elsewhere. Please refresh and try again.",
+    ),
     "NUTRITION_MEMBER_NOT_FOUND": (404, "The care-team member was not found."),
     "NUTRITION_MEMBER_NOT_AUTHORISED": (403, "You are not an authorised member of this engagement."),
     "NUTRITION_PROVIDER_NOT_AUTHORISED": (403, "You are not authorised to act as the primary nutritionist here."),
@@ -31,12 +34,21 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     # Assessment, goal, measurement (spec 26.2)
     "NUTRITION_ASSESSMENT_NOT_FOUND": (404, "The nutrition assessment was not found."),
     "NUTRITION_SCREENING_RESPONSE_NOT_FOUND": (404, "The referenced screening response was not found."),
-    "NUTRITION_SCREENING_RESPONSE_PATIENT_MISMATCH": (422, "The referenced screening response does not belong to this patient."),
+    "NUTRITION_SCREENING_RESPONSE_PATIENT_MISMATCH": (
+        422,
+        "The referenced screening response does not belong to this patient.",
+    ),
     "NUTRITION_ASSESSMENT_STATE_INVALID": (409, "This action is not allowed in the assessment's current state."),
     "NUTRITION_ASSESSMENT_IMMUTABLE": (409, "A completed assessment's facts cannot be changed."),
     "NUTRITION_ASSESSMENT_FACT_INVALID": (422, "This assessment fact is invalid."),
-    "NUTRITION_ASSESSMENT_ATTESTATION_REQUIRED": (422, "Professional attestation is required to complete an assessment."),
-    "NUTRITION_ASSESSMENT_VERSION_CONFLICT": (409, "The assessment was modified elsewhere. Please refresh and try again."),
+    "NUTRITION_ASSESSMENT_ATTESTATION_REQUIRED": (
+        422,
+        "Professional attestation is required to complete an assessment.",
+    ),
+    "NUTRITION_ASSESSMENT_VERSION_CONFLICT": (
+        409,
+        "The assessment was modified elsewhere. Please refresh and try again.",
+    ),
     "NUTRITION_GOAL_NOT_FOUND": (404, "The nutrition goal was not found."),
     "NUTRITION_GOAL_INVALID": (422, "This goal is invalid."),
     "NUTRITION_GOAL_STATE_INVALID": (409, "This status change is not allowed from the goal's current state."),
@@ -71,7 +83,8 @@ _REGISTRY: dict[str, tuple[int, str]] = {
     "NUTRITION_RECIPE_INGREDIENT_DUPLICATE": (409, "That food is already an ingredient of this recipe version."),
     "NUTRITION_RECIPE_NOT_CALCULABLE": (
         422,
-        "This recipe's nutrients could not be calculated. Check that every ingredient resolves to a catalogue quantity.",
+        "This recipe's nutrients could not be calculated. "
+        "Check that every ingredient resolves to a catalogue quantity.",
     ),
     "NUTRITION_FOOD_NOT_FOUND": (404, "The food was not found in the catalogue."),
     "NUTRITION_FOOD_NOT_AVAILABLE": (422, "This food is inactive or recalled and cannot be used in a recipe."),
@@ -83,6 +96,45 @@ _REGISTRY: dict[str, tuple[int, str]] = {
         409,
         "Only a recipe requesting platform visibility goes through moderation.",
     ),
+    # Plans (spec 26.3)
+    "NUTRITION_PLAN_NOT_FOUND": (404, "The nutrition plan was not found."),
+    "NUTRITION_PLAN_VERSION_NOT_FOUND": (404, "The plan version was not found."),
+    "NUTRITION_PLAN_DAY_NOT_FOUND": (404, "The plan day was not found."),
+    "NUTRITION_PLAN_MEAL_NOT_FOUND": (404, "The plan meal was not found."),
+    "NUTRITION_PLAN_ITEM_NOT_FOUND": (404, "The plan item was not found."),
+    "NUTRITION_PLAN_TARGET_NOT_FOUND": (404, "The plan target was not found."),
+    "NUTRITION_PLAN_STATE_INVALID": (409, "This action is not allowed in the plan's current state."),
+    "NUTRITION_PLAN_VERSION_STATE_INVALID": (409, "This action is not allowed in the plan version's current state."),
+    "NUTRITION_PLAN_VERSION_NOT_EDITABLE": (409, "Only a draft plan version can be changed. Start a new draft."),
+    "NUTRITION_PLAN_DRAFT_ALREADY_OPEN": (409, "This plan already has an open draft version."),
+    "NUTRITION_PLAN_VERSION_CONFLICT": (409, "The plan was modified elsewhere. Please refresh and try again."),
+    "NUTRITION_PLAN_DAY_ALREADY_EXISTS": (409, "That day number is already defined for this plan version."),
+    "NUTRITION_PLAN_DAY_OUT_OF_RANGE": (422, "That day number is outside the plan's declared duration."),
+    "NUTRITION_PLAN_MEAL_ALREADY_EXISTS": (409, "That meal is already defined for this day."),
+    "NUTRITION_PLAN_TARGET_ALREADY_EXISTS": (409, "That target is already set on this plan version."),
+    "NUTRITION_PLAN_TARGET_INVALID": (422, "The target's values are inconsistent."),
+    "NUTRITION_PLAN_ITEM_INVALID": (422, "The plan item's fields do not match its item type."),
+    "NUTRITION_PLAN_RECIPE_NOT_PUBLISHED": (
+        422,
+        "Only a published recipe version can be added to a plan.",
+    ),
+    "NUTRITION_PLAN_CALCULATION_NOT_APPLICABLE": (
+        422,
+        "That calculation record belongs to a different engagement.",
+    ),
+    "NUTRITION_PLAN_NOT_VALIDATED": (
+        409,
+        "Run validation before publishing this plan version.",
+    ),
+    "NUTRITION_PLAN_VALIDATION_FAILED": (
+        409,
+        "This plan version has unresolved validation errors and cannot be published.",
+    ),
+    "NUTRITION_PLAN_NOT_CALCULABLE": (
+        422,
+        "This plan's nutrients could not be calculated. Check that every item resolves to a nutrient source.",
+    ),
+    "NUTRITION_PLAN_WITHDRAWAL_REASON_REQUIRED": (422, "Withdrawing a published plan version requires a reason."),
     # Platform (spec 26.5)
     "NUTRITION_RESOURCE_VERSION_CONFLICT": (409, "The resource was modified elsewhere. Please refresh and try again."),
     "PERMISSION_DENIED": (403, "You do not have permission to perform this action."),
@@ -100,4 +152,6 @@ class NutritionError(AppError):
         details: dict | None = None,
     ) -> NutritionError:
         status_code, default_message = _REGISTRY.get(code, (400, "The request could not be completed."))
-        return cls(code=code, message=message or default_message, status_code=status_code, fields=fields, details=details)
+        return cls(
+            code=code, message=message or default_message, status_code=status_code, fields=fields, details=details
+        )

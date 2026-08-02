@@ -1,9 +1,9 @@
 # Nutrition Module — Handoff Document
 
-**Written:** 2026-07-26. **Updated:** 2026-07-30 (session 2), 2026-07-30
-(session 3), then **2026-07-30 again (session 4 — see "Session 4"
-immediately below, which built Iteration 3's recipe half and so completes
-Iteration 3).**
+**Written:** 2026-07-26. **Updated:** 2026-07-30 (sessions 2, 3 and 4),
+then **2026-08-01 (session 5 — see "Session 5" immediately below, which
+built Iteration 4: the plan aggregate, targets, validation and
+publication).**
 
 **Spec source:** `/Users/rjcossa/Downloads/health-platform-nutrition-backend-specification.md`
 (8,034 lines, sections 1-41). **The entire spec has been read** — no
@@ -13,6 +13,165 @@ several modules (Consent, Medical Records, Food and Nutrient Catalogue,
 Supplements/Clinical Safety, Notifications/Messaging, Payments/
 Entitlements, Device Integration) that don't exist as real modules in this
 codebase; see "Architecture decisions" below for how it was adapted.
+
+## Session 6 (2026-08-02) — the review queue, and nothing else
+
+A cross-module session working all four handoffs' outstanding lists (see
+`OUTSTANDING_WORK_REPORT_2026-08-02.md`). It took one bounded piece of
+session 5's "Suggested order" item 1 — the part that item explicitly
+flagged as ready — and deliberately left the rest of Iteration 5
+(assignments) alone rather than half-build it.
+
+**Built:** `GET /back-office/nutrition/plan-versions/pending-review`, the
+consumer `submit_for_review` never had.
+`SqlAlchemyNutritionPlanVersionRepository.list_pending_review` had existed
+and been called by nothing, so a submitted version sat in `PENDING_REVIEW`
+where nobody outside its own engagement could see it.
+`NutritionPlanService.list_pending_review` pairs each version with its plan
+(a queue row that names no plan, no engagement and no submitter is not
+actionable) and is the **one deliberately non-engagement-scoped read on
+that service** — a queue filtered to the caller's own engagements would
+show a back-office reviewer nothing, which is the whole reason the
+capability was inert.
+
+**Permission:** reused `NUTRITION_ENGAGEMENT_SEARCH`, the existing
+back-office "read across engagements" code. **No new permission code, no
+migration, no schema change.** A dedicated
+`NUTRITION_PLAN_REVIEW_QUEUE_READ` belongs with reviewer *assignment*, when
+there is something to assign; adding one now would seed a permission
+nothing distinguishes.
+
+**What this does not change:** deciding still runs through `review()`,
+which keeps its engagement-membership check. Surfacing the queue is a read,
+not a grant of authority over its contents — one of the two tests asserts
+exactly that a nutritionist outside the engagement cannot approve what the
+queue shows them.
+
+**Tests:** two, in `tests/test_nutrition_module.py` (queue contents before/
+after submission and after decision; permission gating).
+
+Iteration 5's actual substance — `nutrition_plan_assignments`,
+`nutrition_assignment_status_history`, acknowledgement/pause/revoke/expiry,
+the patient active-plan reads, and the `PLAN_NUTRIENTS` calculation record
+that wants an assignment as its consumer — remains **exactly as session 5
+left it**, and is still the top of the list below.
+
+## Session 5 (2026-08-01) — what changed
+
+Closed session 4's "Suggested order" item **1 — Iteration 4, plan authoring
+and safety**, which is the capability the whole module exists to produce.
+Everything before it was input; a plan is the artefact a patient is
+actually given.
+
+Also in this session, but *not* Nutrition-specific: a repo-wide production-
+readiness remediation pass (see `PRODUCTION_READINESS.md`). Two parts of it
+touched this module directly and are described under "Repo-wide changes
+that touched Nutrition" below.
+
+### What was built
+
+1. **Nine new tables** (spec 14, 23.10-23.12), migration `aa27a9d1f171`:
+   `nutrition_plans`, `nutrition_plan_versions`, `nutrition_plan_days`,
+   `nutrition_plan_meals`, `nutrition_plan_items`,
+   `nutrition_plan_item_alternatives`, `nutrition_plan_targets`,
+   `nutrition_plan_validation_runs`, `nutrition_plan_validation_findings`.
+   Plus the `nutrition_plan_number_seq` sequence (`NPLN-YYYY-nnnnnn`), and
+   a widening of `nutrition_status_history_entity_check` to admit `PLAN` as
+   a fourth entity type.
+
+2. **`domain/plan_nutrients.py`** — pure aggregation *and* validation, in
+   the same session-free, clock-free style as `domain/calculations.py` and
+   `domain/recipe_nutrients.py`. Validation lives in the domain, not the
+   service, so the rules are unit-testable at the edges rather than only
+   through HTTP.
+
+3. **`application/plan_service.py`** — the lifecycle, plus target
+   provenance, nutrient snapshotting and validation orchestration.
+
+4. **`api/plan_routes.py`** — 16 endpoints across two prefixes
+   (`/nutrition/engagements/{id}/plans` for create/list,
+   `/nutrition/plans/{id}/...` for everything else), reusing the six spec
+   6.1 plan permission codes that had been declared since session 1 and
+   unreachable until now. **No new permission codes.**
+
+5. **18 new tests** in `tests/test_nutrition_module.py`, covering each rule
+   below plus the BOLA and enumeration-resistance paths.
+
+### The decisions most likely to be "fixed" wrongly by a future session
+
+Each is stated at its own definition site too; this is the index.
+
+- **`DRAFT` is the only mutable state**, and **any structural edit resets
+  `validation_status` to `NOT_RUN`** (`_invalidate`). Without that reset a
+  nutritionist could validate a safe plan, add an allergenic item, and
+  publish on the stale `PASSED`. It is the single most important line in
+  `plan_service.py`.
+- **A plan item binds to a published recipe *version*, never a template**,
+  and snapshots that version's frozen `perServing`. Aggregation sums those
+  snapshots — it does **not** re-derive from the recipe's ingredients,
+  which would re-read the Food Catalogue and reintroduce exactly the drift
+  the recipe snapshot exists to prevent.
+- **`PLAN_NUTRIENTS` genuinely is a fit for `nutrition_calculation_records`
+  where `RECIPE_NUTRIENTS` was not** — a plan is engagement-scoped and
+  headlining on mean daily energy is defensible. The plan version carries
+  its own summary today; wiring a `PLAN_NUTRIENTS` calculation record
+  alongside it is a small, sound follow-up, not a correction.
+- **Per-day means, not totals.** A 7-day and a 14-day plan holding the same
+  pattern must compare equal, so every target comparison runs against the
+  daily mean.
+- **A `CALCULATION` target carries a real FK to the calculation record**,
+  and the record must belong to *this plan's engagement*. Accepting another
+  engagement's would let one patient's advisory numbers become another
+  patient's plan targets — a cross-patient leak arriving through a field
+  nobody thinks of as an access path.
+- **Severity is the design.** ERROR = "cannot be given to this patient"
+  (allergen conflict, unpublished recipe version, unresolvable nutrients,
+  structurally empty plan) and blocks publication. WARNING = a professional
+  judgement call (daily mean outside a target) and does not. Alternatives
+  are checked for allergens too — an alternative reintroducing an allergen
+  the primary item avoided is arguably *more* dangerous, because nobody is
+  looking at it.
+- **Publishing supersedes; `WITHDRAWN` is distinct from `SUPERSEDED`.** A
+  safety recall and a routine revision are different events, and a recall
+  has to be findable. Withdrawal clears `plan.published_version_id`, so the
+  engagement has no plan in force until a new one is published.
+- **Validation runs are append-only history**, with a `context_snapshot`
+  recording what the plan was checked *against*. Without it a finding is
+  unfalsifiable a month later.
+
+### What Iteration 4 deliberately did NOT build
+
+The spec's external safety adapters — drug/nutrient interaction, supplement
+screening, anti-doping — are **not wired**, because nothing real backs
+them: `app.shared.medical_records.port` is a mock and there is no
+interaction or anti-doping service anywhere in this codebase.
+
+Rather than fabricate a clean bill of health, `_patient_allergens` reads
+the `FOOD_ALLERGY`/`FOOD_INTOLERANCE` facts the engagement's own **completed
+assessments** recorded, and the finding vocabulary carries only what this
+module can genuinely substantiate. **A plan passing validation therefore
+means "consistent with what this engagement knows", not "clinically
+cleared".** That distinction is deliberate and should survive until a real
+safety service exists — do not quietly upgrade the claim.
+
+### Repo-wide changes that touched Nutrition
+
+Both from the same day's production-readiness pass; see
+`PRODUCTION_READINESS.md` for the full list.
+
+- **The three `*_encrypted` columns are now genuinely encrypted** (P1-5).
+  `closure_comments_encrypted`, `interpreted_summary_encrypted` and
+  `description_encrypted` were `TEXT` holding plaintext. They are now
+  `BYTEA`, encrypted via `infrastructure/crypto.NutritionContentCipher`
+  (Fernet, keyed by the new `nutrition_content_encryption_key` setting,
+  which `validate_for_production()` guards). Migration `e5f28c1b60a7`
+  converts existing rows in place and reverses. **Running the app or
+  migrations locally now needs `NUTRITION_CONTENT_ENCRYPTION_KEY` in
+  `.env`** — see `.env.example`.
+- **The outbox dispatcher delivers for real** (P1-3). `_deliver` was
+  `return None`, so no patient was ever notified of anything. It now
+  addresses engagement events to the patient and recipe-moderation outcomes
+  to the recipe owner.
 
 ## Session 4 (2026-07-30) — what changed
 
@@ -427,17 +586,25 @@ for the next session" below):
   `ORGANISATION` visibility (there is no organisation aggregate for a
   nutritionist to belong to, so the value is declared and unreachable), and
   no patient-facing recipe read API — recipes reach patients through plans,
-  which don't exist yet.
-- **Iteration 4 (Plan authoring and safety)**: the entire plan/version/
-  day/meal/item/alternative aggregate (spec 14), target sets, validation
-  runs/findings, and Medical Records/allergen/interaction/supplement/
-  anti-doping adapters. `nutrition_plans` and its ~6 child tables,
-  `nutrition_validation_runs/_findings` don't exist.
-- **Iteration 5 (Publication and assignment)**: review workflow, immutable
-  publication snapshots, assignment/acknowledgement/replacement/pause/
-  revoke/expiry, patient active-plan APIs (spec 16.1-16.6, 16.16).
-  `nutrition_plan_assignments`, `nutrition_assignment_status_history`
-  don't exist.
+  which now exist (session 5) but are not yet *assigned* to a patient
+  (Iteration 5), so a patient still has no recipe-bearing read surface.
+- ~~**Iteration 4 (Plan authoring and safety)**~~ — **BUILT in session 5**,
+  except its external safety adapters. The plan/version/day/meal/item/
+  alternative aggregate, target sets, and validation runs/findings all
+  exist. Still **not** built, and gated on modules that don't exist:
+  Medical Records as a real allergy source, and the drug/nutrient
+  interaction, supplement-screening and anti-doping adapters. Allergens
+  come from the engagement's own completed assessments instead — so a
+  validated plan means "consistent with what this engagement knows", not
+  "clinically cleared".
+- **Iteration 5 (Publication and assignment)**: assignment, acknowledgement,
+  replacement, pause, revoke and expiry, plus the patient active-plan APIs
+  (spec 16.1-16.6, 16.16). `nutrition_plan_assignments` and
+  `nutrition_assignment_status_history` don't exist. Note the *version*
+  lifecycle (submit/review/publish/supersede/withdraw) and immutable
+  publication were built in session 5 — what remains here is giving a
+  published version to a patient with a start date, and the reviewer
+  routing behind `submit_for_review`.
 - **Iteration 6 (Patient execution)**: meal logs, adherence entries/
   summaries, shopping-list generation, Documents/Notifications
   integration (spec 16.7-16.11). `nutrition_shopping_lists/_items`,
@@ -1032,71 +1199,69 @@ new Orders tests, since session 4 worked on both modules (see
 
 ## Suggested order for the next session
 
-Rewritten after session 4, which closed item 1 (Iteration 3's recipe half)
-and so completed Iteration 3. Items 2-6 of the previous list are untouched
-and are renumbered 1-5 below. Follows the spec's own section 38 sequence
-from here:
+Rewritten after session 5, which closed item 1 (Iteration 4) and so made
+the module able to produce the artefact it exists for. Items 2-6 of the
+previous list are untouched and are renumbered below.
 
-1. **Iteration 4 — Plan authoring and safety.** Now the largest remaining
-   piece and the one everything else waits on: the plan/version/day/meal/
-   item/alternative aggregate (spec 14), target sets, validation
-   runs/findings, and the Medical Records safety-context adapter (still
-   only a mock port — `app.shared.medical_records.port` — unless a real
-   Medical Records module has been built by another concurrent session by
-   then; check before assuming).
+1. **Iteration 5 — publication workflow and assignment.** The natural next
+   step, and the one that makes Iteration 4 useful to a patient rather than
+   only to its author. Needed: `nutrition_plan_assignments` and
+   `nutrition_assignment_status_history`; assigning a *published version*
+   to the patient with a start date (the plan is a repeatable pattern —
+   `day_number` is an offset, and the calendar mapping belongs here, which
+   is why `nutrition_plan_days` deliberately stores no dates);
+   acknowledgement, replacement, pause, revoke and expiry; and the patient
+   active-plan read APIs (spec 16.1-16.6, 16.16).
 
-   **Both of its dependencies now exist.** Plan *targets* (spec 23.11)
-   reference `nutrition_calculation_records` by FK in the spec's own DDL,
-   which session 3 built — a plan target should point at a calculation
-   record rather than copying its number, since that is what makes "this
-   plan's protein target came from this formula, these inputs, and this
-   professional's override" answerable. And plan *meal items* reference
-   recipes, which session 4 built — point at a **specific published recipe
-   version**, not the template, or a later edit to the recipe would silently
-   restate a plan a patient is already following.
+   Two things Iteration 4 left ready for it:
+   - `NUTRITION_PLAN_ASSIGN_SELF` is declared, seeded, and still
+     unreachable — it is the permission this iteration should consume.
+   - The version lifecycle already reaches `PENDING_REVIEW` via
+     `submit_for_review`. **Half of the routing gap is now closed**
+     (session 6): a back-office *queue* exists
+     (`GET /back-office/nutrition/plan-versions/pending-review`, consuming
+     `list_pending_review`). What is still missing is reviewer
+     **assignment** — nothing routes a specific version to a specific
+     reviewer, and `review()` remains engagement-membership-scoped, so the
+     queue is today a visibility surface rather than a work queue.
 
-   `PLAN_NUTRIENTS` (spec 19.6's `calculatePlanNutrition`) *is* a good fit
-   for `nutrition_calculation_records`, unlike `RECIPE_NUTRIENTS`: a plan is
-   engagement-scoped and headlining on daily energy is defensible. Sum the
-   published recipe versions' stored `nutrient_summary` values rather than
-   re-aggregating from ingredients — the recipe already froze its numbers,
-   and re-deriving them would reintroduce exactly the catalogue-drift
-   problem the snapshot exists to prevent.
-2. **Iterations 5-7** (publication/assignment, patient execution,
-   progress/safety operations) depend on Iteration 4 and are the largest
-   remaining pieces overall — expect this to take multiple further
-   sessions, same as Orders' own remaining iterations do.
-3. **A real Consent module or shared mock port** — flagged in
-   Architecture decision 1 as deliberately not built yet. Session 4's Food
-   Catalogue port is the precedent for when this becomes worth doing: it
-   was built because recipes are simply unbuildable without food data,
-   whereas `consentReference` is one field that is currently only
-   presence-checked. Once *any* module needs real consent validation,
-   building `app/shared/consent/port.py` (mirroring the existing eleven
-   shared mock ports) is warranted. Check whether another session has
-   already done it.
+   Also worth doing here: **write a `PLAN_NUTRIENTS` calculation record**
+   alongside the version's own `nutrient_summary` when a plan is published.
+   Session 3's original suggestion was right about plans (and wrong only
+   about recipes) — a plan is engagement-scoped and headlining on mean
+   daily energy is defensible. Iteration 4 did not do it because nothing
+   consumed it yet; an assignment gives it a consumer.
+
+2. **Iterations 6-7** (patient execution: meal logs, adherence, shopping
+   lists; then progress reviews, safety flags, referrals). Both depend on
+   Iteration 5's assignments — there is nothing to log against until a
+   patient has been given a plan.
+
+3. **A real Consent module or shared mock port** — unchanged from the
+   previous list. `consentReference` is still only presence-checked.
+   Session 4's Food Catalogue port is the precedent for when this becomes
+   worth doing.
+
 4. **Identity's missing date-of-birth and sex fields**
-   (`[[project-identity-missing-patient-fields]]`) are a *concrete* gap:
-   every BMR calculation has to be handed `ageYears`/`biologicalSex` per
-   request because there is nowhere to read them from (see "Session 3" #2).
-   If Identity ever grows them, the change is confined to
-   `NutritionCalculationService._resolve_inputs` — nothing in
-   `domain/calculations.py` moves, and existing records stay reproducible
-   because they carry their demographics in `input_snapshot`.
-5. **Nutrition has no scheduled-task loop.** Spec section 27's jobs
-   (expiring stale engagements, assignment expiry, adherence summary
-   recalculation) have no home yet. Nothing currently leaks — unlike
-   Orders, which had reserved stock to reclaim — so this is genuinely
-   waiting on Iteration 5's plan assignments to have anything worth
-   expiring. `app/modules/orders/application/scheduled_tasks.py` (five jobs
-   as of Orders' session 4) is the closest in-repo template if it becomes
-   needed.
-6. **A real Food and Nutrient Catalogue**, whenever one exists. Session 4's
-   mock has four foods and six nutrients. Swapping it for a real module is
-   a matter of satisfying `FoodCataloguePort` — `domain/recipe_nutrients.py`
-   sums whatever nutrient keys it is handed, so a wider nutrient set needs
-   no change there. What *would* need thought is recipes whose stored
-   `food_snapshot` predates the real catalogue: they keep working (that is
-   the point of the snapshot), but a "recompute against current data"
-   affordance would be worth offering rather than silently leaving them on
-   mock numbers.
+   (`[[project-identity-missing-patient-fields]]`) — unchanged. Still
+   confined to `NutritionCalculationService._resolve_inputs` if it lands.
+
+5. **Nutrition still has no scheduled-task loop.** This is no longer purely
+   hypothetical: Iteration 5's assignment *expiry* will be the first job
+   with something real to expire, so build the loop with that iteration
+   rather than before it.
+   `app/modules/orders/application/scheduled_tasks.py` remains the closest
+   in-repo template.
+
+6. **A real Food and Nutrient Catalogue**, whenever one exists — unchanged.
+   Note the plan layer inherits the same snapshot discipline: a published
+   plan reads its items' stored contributions and never re-queries, so a
+   real catalogue would not retroactively restate existing plans. A
+   "recompute against current data" affordance is worth offering for plans
+   as well as recipes.
+
+7. **The external safety adapters Iteration 4 deliberately skipped** —
+   drug/nutrient interaction, supplement screening, anti-doping, and a real
+   allergy source. This is gated on a real Medical Records module (and on
+   `PRODUCTION_READINESS.md` P0-2 more broadly), not on Nutrition. Until
+   then, do not let anything imply a validated plan is clinically cleared.

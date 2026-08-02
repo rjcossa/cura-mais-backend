@@ -26,7 +26,9 @@ class ReminderService:
         self._reminders = reminder_repo
         self._outbox = outbox_repo
 
-    async def schedule_for_appointment(self, appointment: Appointment, *, now: datetime.datetime) -> list[AppointmentReminder]:
+    async def schedule_for_appointment(
+        self, appointment: Appointment, *, now: datetime.datetime
+    ) -> list[AppointmentReminder]:
         created: list[AppointmentReminder] = []
         for offset_minutes in DEFAULT_REMINDER_OFFSETS_MINUTES:
             scheduled_for = appointment.start_at - datetime.timedelta(minutes=offset_minutes)
@@ -59,7 +61,9 @@ class ReminderService:
     async def cancel_for_appointment(self, appointment_id: uuid.UUID) -> None:
         await self._reminders.cancel_pending_for_appointment(appointment_id)
 
-    async def recreate_for_appointment(self, appointment: Appointment, *, now: datetime.datetime) -> list[AppointmentReminder]:
+    async def recreate_for_appointment(
+        self, appointment: Appointment, *, now: datetime.datetime
+    ) -> list[AppointmentReminder]:
         await self.cancel_for_appointment(appointment.id)
         return await self.schedule_for_appointment(appointment, now=now)
 

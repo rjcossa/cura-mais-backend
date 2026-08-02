@@ -1,0 +1,554 @@
+### Nutrition — Plans
+### Plan authoring, targets, validation and publication (spec 14, 16.1,
+### 23.10-23.12) — Iteration 4.
+###
+### This is the capability the whole module exists to produce. Everything
+### before it is input: engagements are the care relationship, assessments
+### and measurements the evidence, goals the intent, calculations the
+### numeric targets, recipes the reusable building blocks. A *plan* is what
+### the patient is actually given.
+###
+### Setup: the caller must be the engagement's **primary nutritionist** —
+### an ACTIVE, VERIFIED provider with providerType NUTRITIONIST — holding
+### the plan permissions and NUTRITION_RECIPE_MANAGE_SELF (plan items bind
+### to published recipe versions, so the two travel together):
+###
+###   python -m scripts.create_user --email nutritionist.plans.test@example.com --role NUTRITIONIST
+###   (then create the provider profile and set it VERIFIED/ACTIVE — see
+###    tests/conftest.py::make_provider for the exact fields)
+###
+### A patient account is needed as the engagement's subject:
+###
+###   python -m scripts.create_user --email patient.plans.test@example.com --role PATIENT
+###
+### Foods come from the shared Food Catalogue **mock**
+### (`app/shared/food_catalogue/port.py`). The peanut entry is the only
+### seeded allergen-bearing food, which is what makes the allergen-conflict
+### flow at the bottom of this file demonstrable:
+###
+###   ...0000f1  White rice, cooked      130 kcal / 100 g
+###   ...0000f4  Peanuts, roasted        587 kcal / 100 g, allergen PEANUT
+###
+### Run `nutrition-provider.http` first to create the engagement, or create
+### one inline below.
+
+@baseUrl = http://localhost:8000
+@apiPrefix = {{baseUrl}}/api/v1
+
+@nutritionistEmail = nutritionist.plans.test@example.com
+@nutritionistPassword = SuperSecret123!
+
+@patientEmail = patient.plans.test@example.com
+@patientPassword = SuperSecret123!
+
+@riceId = 00000000-0000-0000-0000-0000000000f1
+@peanutId = 00000000-0000-0000-0000-0000000000f4
+
+### Log in as the nutritionist
+# @name nutritionistLogin
+# Test Case: TC-NUTR-PLAN-001
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{nutritionistEmail}}",
+  "password": "{{nutritionistPassword}}"
+}
+
+###
+
+@nutritionistToken = {{nutritionistLogin.response.body.$.data.accessToken}}
+
+### Log in as the patient (used for the self-service read at the bottom)
+# @name patientLogin
+# Test Case: TC-NUTR-PLAN-002
+POST {{apiPrefix}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{patientEmail}}",
+  "password": "{{patientPassword}}"
+}
+
+###
+
+@patientToken = {{patientLogin.response.body.$.data.accessToken}}
+@patientId = {{patientLogin.response.body.$.data.user.id}}
+
+### ---------------------------------------------------------------------
+### Prerequisites: an ACTIVE engagement and a PUBLISHED recipe version
+### ---------------------------------------------------------------------
+
+### Create the engagement this plan belongs to
+### A plan is engagement-scoped, not patient-scoped: it belongs to one care
+### relationship, and that is what every authorisation check keys off.
+# @name createEngagement
+# Test Case: TC-NUTR-PLAN-003
+POST {{apiPrefix}}/nutrition/engagements
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "patientId": "{{patientId}}",
+  "primaryNutritionistProviderId": "REPLACE_WITH_YOUR_PROVIDER_ID",
+  "engagementType": "WEIGHT_MANAGEMENT",
+  "purposeCode": "WEIGHT_LOSS"
+}
+
+###
+
+@engagementId = {{createEngagement.response.body.$.data.id}}
+
+### Create a recipe to build the plan from
+# @name createRecipe
+# Test Case: TC-NUTR-PLAN-004
+POST {{apiPrefix}}/nutrition/recipes
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "title": "Chicken and rice bowl",
+  "summary": "A simple high-protein bowl.",
+  "visibilityScope": "PRIVATE",
+  "servings": "2",
+  "servingSizeValue": "350",
+  "servingSizeUnitCode": "G",
+  "methodSteps": ["Cook the rice.", "Combine."]
+}
+
+###
+
+@recipeId = {{createRecipe.response.body.$.data.id}}
+@recipeVersionId = {{createRecipe.response.body.$.data.versions[0].id}}
+
+### Add an ingredient
+# @name addIngredient
+# Test Case: TC-NUTR-PLAN-005
+POST {{apiPrefix}}/nutrition/recipes/{{recipeId}}/versions/{{recipeVersionId}}/ingredients
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "foodCatalogueItemId": "{{riceId}}",
+  "quantity": "200",
+  "quantityUnitCode": "G"
+}
+
+### Publish the recipe
+### Only a PUBLISHED recipe version can be added to a plan — pointing a
+### plan at a draft (or at the template) would let a later edit silently
+### restate a plan a patient is already following.
+# @name publishRecipe
+# Test Case: TC-NUTR-PLAN-006
+POST {{apiPrefix}}/nutrition/recipes/{{recipeId}}/versions/{{recipeVersionId}}/publish
+Authorization: Bearer {{nutritionistToken}}
+
+### ---------------------------------------------------------------------
+### Authoring the plan (spec 14)
+### ---------------------------------------------------------------------
+
+### Create the plan (creates its version 1 DRAFT in the same call)
+### A plan with no version can't be edited, validated or published, so the
+### two are never created separately — same reasoning as recipes.
+# @name createPlan
+# Test Case: TC-NUTR-PLAN-007
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/plans
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "title": "Two-week reset",
+  "summary": "Starter plan following the intake assessment.",
+  "planType": "WEIGHT_MANAGEMENT",
+  "durationDays": 2
+}
+
+###
+
+@planId = {{createPlan.response.body.$.data.id}}
+@planVersionId = {{createPlan.response.body.$.data.versions[0].id}}
+
+### Add day 1
+### `dayNumber` is an offset within the plan, never a calendar date: a plan
+### is a repeatable pattern, and the date it maps onto is decided at
+### assignment time (Iteration 5).
+# @name addDay
+# Test Case: TC-NUTR-PLAN-008
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/days
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "dayNumber": 1,
+  "label": "Day one"
+}
+
+###
+
+@dayId = {{addDay.response.body.$.data.id}}
+
+### Add lunch to day 1
+# @name addMeal
+# Test Case: TC-NUTR-PLAN-009
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/days/{{dayId}}/meals
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "mealCode": "LUNCH",
+  "scheduledTime": "12:30:00",
+  "notes": "Eat within an hour of training."
+}
+
+###
+
+@mealId = {{addMeal.response.body.$.data.id}}
+
+### Add the recipe as a meal item
+### The item snapshots the recipe version's *frozen* per-serving nutrients,
+### scaled by `servings`. It never re-reads the Food Catalogue.
+# @name addRecipeItem
+# Test Case: TC-NUTR-PLAN-010
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/meals/{{mealId}}/items
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "itemType": "RECIPE",
+  "recipeVersionId": "{{recipeVersionId}}",
+  "servings": "1"
+}
+
+###
+
+@itemId = {{addRecipeItem.response.body.$.data.id}}
+
+### Add a FOOD item (resolved against the catalogue at write time)
+# @name addFoodItem
+# Test Case: TC-NUTR-PLAN-011
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/meals/{{mealId}}/items
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "itemType": "FOOD",
+  "foodCatalogueItemId": "{{riceId}}",
+  "quantity": "150",
+  "quantityUnitCode": "G"
+}
+
+### Add a FREE_TEXT item
+### Contributes nothing to the nutrient summary by construction — and says
+### so. This is not an unresolved item, it is one with no nutrients.
+# @name addFreeTextItem
+# Test Case: TC-NUTR-PLAN-012
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/meals/{{mealId}}/items
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "itemType": "FREE_TEXT",
+  "description": "A large glass of water"
+}
+
+### Offer an alternative for the recipe item
+### Alternatives don't count toward the summary (that describes the plan as
+### prescribed), but their allergens ARE validated — a swap that
+### reintroduces an allergen the primary item avoided is arguably more
+### dangerous, because nobody is looking at it.
+# @name addAlternative
+# Test Case: TC-NUTR-PLAN-013
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/items/{{itemId}}/alternatives
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "itemType": "FOOD",
+  "foodCatalogueItemId": "{{riceId}}",
+  "quantity": "200",
+  "quantityUnitCode": "G"
+}
+
+### ---------------------------------------------------------------------
+### Targets (spec 23.11)
+### ---------------------------------------------------------------------
+
+### Set a MANUAL energy target
+### At least one of minimum/preferred/maximum is required — a target that
+### constrains nothing would silently pass every check.
+# @name setManualTarget
+# Test Case: TC-NUTR-PLAN-014
+PUT {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/targets
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "targetCode": "ENERGY_KCAL",
+  "unitCode": "kcal",
+  "sourceType": "MANUAL",
+  "minimumValue": "1800",
+  "preferredValue": "2000",
+  "maximumValue": "2200"
+}
+
+### Set a CALCULATION-sourced target
+### The FK to the calculation record is the point: it makes "this target
+### came from this formula, these inputs, and this professional's override"
+### answerable months later. The record must belong to THIS plan's
+### engagement — another engagement's returns 422
+### NUTRITION_PLAN_CALCULATION_NOT_APPLICABLE.
+### Run nutrition-provider.http's calculation flow first to get an id.
+# @name setCalculationTarget
+# Test Case: TC-NUTR-PLAN-015
+PUT {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/targets
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "targetCode": "PROTEIN_G",
+  "unitCode": "g",
+  "sourceType": "CALCULATION",
+  "calculationRecordId": "REPLACE_WITH_A_CALCULATION_RECORD_ID",
+  "preferredValue": "120"
+}
+
+### ---------------------------------------------------------------------
+### Validation and publication (spec 14, 16.1)
+### ---------------------------------------------------------------------
+
+### Publishing before validation is refused
+### Expect 409 NUTRITION_PLAN_NOT_VALIDATED.
+# @name publishBeforeValidation
+# Test Case: TC-NUTR-PLAN-016
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/publish
+Authorization: Bearer {{nutritionistToken}}
+
+### Run validation
+### Recomputes nutrients over the version's CURRENT rows and re-checks every
+### rule — never a cached verdict. Runs are append-only history, so "what
+### did we know when we published this?" stays answerable.
+###
+### Severity is the design:
+###   ERROR   — cannot be given to this patient (allergen conflict,
+###             unpublished recipe version, unresolvable nutrients, empty
+###             plan). Blocks publication.
+###   WARNING — a professional judgement call (daily mean outside a target).
+###             Does NOT block publication.
+###   INFO    — context only.
+# @name runValidation
+# Test Case: TC-NUTR-PLAN-017
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/validate
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+@validationRunId = {{runValidation.response.body.$.data.id}}
+
+### Read a past validation run
+# @name getValidationRun
+# Test Case: TC-NUTR-PLAN-018
+GET {{apiPrefix}}/nutrition/plans/{{planId}}/validation-runs/{{validationRunId}}
+Authorization: Bearer {{nutritionistToken}}
+
+### Read the version in full (days -> meals -> items -> alternatives)
+# @name getPlanVersion
+# Test Case: TC-NUTR-PLAN-019
+GET {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}
+Authorization: Bearer {{nutritionistToken}}
+
+### Publish
+# @name publishPlan
+# Test Case: TC-NUTR-PLAN-020
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/publish
+Authorization: Bearer {{nutritionistToken}}
+
+### Editing a published version is refused
+### Expect 409 NUTRITION_PLAN_VERSION_NOT_EDITABLE. DRAFT is the only
+### mutable state — that is what makes a published version's nutrient
+### summary and validation verdict mean something.
+# @name editPublished
+# Test Case: TC-NUTR-PLAN-021
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{planVersionId}}/days
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "dayNumber": 2
+}
+
+### ---------------------------------------------------------------------
+### Revising a published plan
+### ---------------------------------------------------------------------
+
+### Start a new draft
+### Deep-copies the published structure (days, meals, items, alternatives,
+### targets) carrying each item's stored snapshot forward — a new draft must
+### start as an exact copy of what the patient is following today, not a
+### silently restated version of it.
+# @name startNewDraft
+# Test Case: TC-NUTR-PLAN-022
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+@secondVersionId = {{startNewDraft.response.body.$.data.id}}
+
+### A second concurrent draft is refused
+### Expect 409 NUTRITION_PLAN_DRAFT_ALREADY_OPEN. Backed by the partial
+### unique index `ux_nutrition_plan_open_draft`, so two parallel calls can't
+### each produce one and have the second publish discard the first's work.
+# @name secondDraftRefused
+# Test Case: TC-NUTR-PLAN-023
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions
+Authorization: Bearer {{nutritionistToken}}
+
+### Update the draft's own fields (needs If-Match)
+# @name updateDraft
+# Test Case: TC-NUTR-PLAN-024
+PATCH {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{secondVersionId}}
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+If-Match: "{{startNewDraft.response.body.$.data.version}}"
+
+{
+  "notes": "Increased breakfast protein after week one review."
+}
+
+### Validate and publish the second version
+### The first version becomes SUPERSEDED, not deleted — a patient already
+### following it keeps seeing exactly what it said.
+# @name validateSecond
+# Test Case: TC-NUTR-PLAN-025
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{secondVersionId}}/validate
+Authorization: Bearer {{nutritionistToken}}
+
+###
+
+# @name publishSecond
+# Test Case: TC-NUTR-PLAN-026
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{secondVersionId}}/publish
+Authorization: Bearer {{nutritionistToken}}
+
+### Read the plan's version history
+### Expect version 1 SUPERSEDED with supersededByVersionId set, version 2
+### PUBLISHED.
+# @name getPlan
+# Test Case: TC-NUTR-PLAN-027
+GET {{apiPrefix}}/nutrition/plans/{{planId}}
+Authorization: Bearer {{nutritionistToken}}
+
+### ---------------------------------------------------------------------
+### Review workflow (the routing itself is Iteration 5)
+### ---------------------------------------------------------------------
+
+### Submit a draft for review instead of publishing directly
+### Review is not mandatory: the engagement's primary nutritionist is the
+### accountable professional, and forcing a second signature on every plan
+### would be ceremony rather than safety. This path exists for when a second
+### opinion is wanted. **There is no reviewer routing yet** — nothing
+### assigns a reviewer or surfaces a queue (Iteration 5).
+# @name submitForReview
+# Test Case: TC-NUTR-PLAN-028
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/REPLACE_WITH_A_DRAFT_ID/submit
+Authorization: Bearer {{nutritionistToken}}
+
+### Approve (publishes) or reject a submitted version
+### Rejecting requires a reasonCode.
+# @name reviewPlan
+# Test Case: TC-NUTR-PLAN-029
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/REPLACE_WITH_A_SUBMITTED_ID/review
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "decision": "APPROVE",
+  "comments": "Targets and structure look sound."
+}
+
+### ---------------------------------------------------------------------
+### Safety: allergen conflict, and withdrawal
+### ---------------------------------------------------------------------
+
+### Withdraw a published version (the safety path)
+### Deliberately distinct from SUPERSEDED: superseded means "a newer version
+### replaced this normally", withdrawn means "this was pulled back". A
+### recall needs to be able to tell those apart. Clears the plan's
+### publishedVersionId, so the engagement has no plan in force until a new
+### one is published.
+# @name withdrawPlan
+# Test Case: TC-NUTR-PLAN-030
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/{{secondVersionId}}/withdraw
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "reasonCode": "SAFETY_CONCERN"
+}
+
+### Allergen conflict — the rule validation exists for
+###
+### To reproduce: record a FOOD_ALLERGY fact of "PEANUT" on a COMPLETED
+### assessment for this engagement (see nutrition-provider.http's assessment
+### flow), then add the peanut food to a draft and validate.
+###
+### Expect: validation FAILED, an ERROR finding with code
+### PLAN_ITEM_ALLERGEN_CONFLICT, and publication refused with 409
+### NUTRITION_PLAN_VALIDATION_FAILED.
+###
+### NOTE ON SCOPE: allergens come from the engagement's own completed
+### assessments, NOT from a clinical record — no Medical Records module
+### exists, and the drug/nutrient interaction, supplement and anti-doping
+### adapters the spec describes are not wired. **A plan passing validation
+### means "consistent with what this engagement knows", not "clinically
+### cleared".**
+# @name addAllergenicItem
+# Test Case: TC-NUTR-PLAN-031
+POST {{apiPrefix}}/nutrition/plans/{{planId}}/versions/REPLACE_WITH_A_DRAFT_ID/meals/REPLACE_WITH_A_MEAL_ID/items
+Authorization: Bearer {{nutritionistToken}}
+Content-Type: application/json
+
+{
+  "itemType": "FOOD",
+  "foodCatalogueItemId": "{{peanutId}}",
+  "quantity": "30",
+  "quantityUnitCode": "G"
+}
+
+### ---------------------------------------------------------------------
+### Authorisation boundaries
+### ---------------------------------------------------------------------
+
+### The patient can read their own plan
+# @name patientReadsPlan
+# Test Case: TC-NUTR-PLAN-032
+GET {{apiPrefix}}/nutrition/plans/{{planId}}
+Authorization: Bearer {{patientToken}}
+
+### A nutritionist who is not the primary gets 403 on writes
+### Expect 403 NUTRITION_MEMBER_NOT_AUTHORISED.
+# @name intruderCreatePlan
+# Test Case: TC-NUTR-PLAN-033
+POST {{apiPrefix}}/nutrition/engagements/{{engagementId}}/plans
+Authorization: Bearer REPLACE_WITH_ANOTHER_NUTRITIONISTS_TOKEN
+Content-Type: application/json
+
+{
+  "title": "Not mine",
+  "planType": "MEAL_PLAN"
+}
+
+### A stranger gets 404, not 403, on reads
+### 404 for an inaccessible resource, so a stranger learns nothing about
+### whether the plan exists (spec 26 enumeration resistance).
+### Expect 404 NUTRITION_ENGAGEMENT_NOT_FOUND.
+# @name strangerReadsPlan
+# Test Case: TC-NUTR-PLAN-034
+GET {{apiPrefix}}/nutrition/plans/{{planId}}
+Authorization: Bearer REPLACE_WITH_AN_UNRELATED_PATIENTS_TOKEN
+
+### List an engagement's plans
+# @name listPlans
+# Test Case: TC-NUTR-PLAN-035
+GET {{apiPrefix}}/nutrition/engagements/{{engagementId}}/plans
+Authorization: Bearer {{nutritionistToken}}

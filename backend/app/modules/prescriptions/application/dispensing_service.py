@@ -27,6 +27,7 @@ import datetime
 import uuid
 
 from app.core.config import Settings
+from app.modules.prescriptions.application.fulfilment_status import derive_fulfilment_status
 from app.modules.prescriptions.domain.events import PrescriptionEvent
 from app.modules.prescriptions.domain.exceptions import PrescriptionError
 from app.modules.prescriptions.domain.models import (
@@ -59,7 +60,13 @@ from app.modules.prescriptions.infrastructure.pharmacies_adapter import Pharmaci
 class DispenseItemRequest:
     __slots__ = ("prescription_item_id", "quantity", "quantity_unit_code", "substitution_request_id")
 
-    def __init__(self, prescription_item_id: uuid.UUID, quantity: float, quantity_unit_code: str, substitution_request_id: uuid.UUID | None):
+    def __init__(
+        self,
+        prescription_item_id: uuid.UUID,
+        quantity: float,
+        quantity_unit_code: str,
+        substitution_request_id: uuid.UUID | None,
+    ):
         self.prescription_item_id = prescription_item_id
         self.quantity = quantity
         self.quantity_unit_code = quantity_unit_code
@@ -171,7 +178,9 @@ class DispensingService:
             raise PrescriptionError.for_code("PRESCRIPTION_PHARMACY_REVIEW_NOT_FOUND")
         if review.status != "APPROVED":
             raise PrescriptionError.for_code("PRESCRIPTION_PHARMACY_REVIEW_STATE_INVALID")
-        if not await self._pharmacy.is_pharmacist_authorised(pharmacist_user_id, pharmacy_id=pharmacy_id, branch_id=pharmacy_branch_id):
+        if not await self._pharmacy.is_pharmacist_authorised(
+            pharmacist_user_id, pharmacy_id=pharmacy_id, branch_id=pharmacy_branch_id
+        ):
             raise PrescriptionError.for_code("PRESCRIPTION_PHARMACIST_NOT_AUTHORISED")
 
         prescription = await self._prescriptions.get_by_id_for_update(prescription_id)
@@ -202,7 +211,11 @@ class DispensingService:
             # duplicate `prescriptionItemId` within the same batch request
             # would otherwise read an already-expired generated column on
             # its second pass).
-            available_quantity = float(balance.authorised_quantity) - float(balance.active_claimed_quantity) - float(balance.net_dispensed_quantity)
+            available_quantity = (
+                float(balance.authorised_quantity)
+                - float(balance.active_claimed_quantity)
+                - float(balance.net_dispensed_quantity)
+            )
             available_fills = balance.authorised_fills - balance.active_claimed_fills - balance.consumed_fills
             if available_quantity < req.quantity:
                 raise PrescriptionError.for_code("PRESCRIPTION_INSUFFICIENT_AVAILABLE_QUANTITY")
@@ -247,7 +260,9 @@ class DispensingService:
         )
         return claim
 
-    async def release_dispense_claim(self, claim_id: uuid.UUID, *, pharmacy_id: uuid.UUID, now: datetime.datetime) -> None:
+    async def release_dispense_claim(
+        self, claim_id: uuid.UUID, *, pharmacy_id: uuid.UUID, now: datetime.datetime
+    ) -> None:
         claim = await self._claims.get_by_id_for_update(claim_id)
         if claim is None:
             raise PrescriptionError.for_code("PRESCRIPTION_DISPENSE_CLAIM_NOT_FOUND")
@@ -275,7 +290,9 @@ class DispensingService:
         claim.status = "EXPIRED"
         claim.updated_at = now
         await self._outbox.enqueue(
-            PrescriptionEvent.DISPENSE_CLAIM_EXPIRED, {"prescriptionId": str(claim.prescription_id), "claimId": str(claim.id)}, aggregate_id=claim.prescription_id
+            PrescriptionEvent.DISPENSE_CLAIM_EXPIRED,
+            {"prescriptionId": str(claim.prescription_id), "claimId": str(claim.id)},
+            aggregate_id=claim.prescription_id,
         )
 
     async def _release_claim_balances(self, claim: PrescriptionDispenseClaim, *, now: datetime.datetime) -> None:
@@ -284,44 +301,23 @@ class DispensingService:
             balance = await self._balances.get_for_item_for_update(claim_item.prescription_item_id)
             if balance is None:
                 continue
-            balance.active_claimed_quantity = float(balance.active_claimed_quantity) - float(claim_item.claimed_quantity)
+            balance.active_claimed_quantity = float(balance.active_claimed_quantity) - float(
+                claim_item.claimed_quantity
+            )
             balance.active_claimed_fills = balance.active_claimed_fills - claim_item.claimed_fills
             balance.updated_at = now
 
     async def _recalculate_fulfilment_status(self, prescription: Prescription, *, now: datetime.datetime) -> None:
+        # Balances are read through `derive_fulfilment_status`, which reads
+        # the base counters rather than the `available_quantity` generated
+        # column — see that module's docstring for why (a balance mutated
+        # earlier in this transaction has the generated column expired, and
+        # touching it here would raise `MissingGreenlet`).
         items = [i for i in await self._items.list_for_prescription(prescription.id) if i.item_status == "ACTIVE"]
-        any_dispensed = False
-        all_exhausted = True
-        for item in items:
-            balance = await self._balances.get_for_item(item.id)
-            if balance is None:
-                all_exhausted = False
-                continue
-            # Computed from the base counters rather than read from the
-            # `available_quantity` generated column: a balance mutated
-            # earlier in this same transaction has that column marked
-            # expired by SQLAlchemy the moment a dependent column changes,
-            # and accessing it here (without an explicit awaited refresh)
-            # would trigger an implicit lazy load outside any awaited call,
-            # raising `MissingGreenlet` under async SQLAlchemy. The base
-            # counters (`authorised_quantity`, `active_claimed_quantity`,
-            # `net_dispensed_quantity`) are never themselves expired this
-            # way — they hold whatever this transaction just assigned, or
-            # were loaded fresh.
-            net_dispensed = float(balance.net_dispensed_quantity)
-            available = float(balance.authorised_quantity) - float(balance.active_claimed_quantity) - net_dispensed
-            if net_dispensed > 0:
-                any_dispensed = True
-            if available > 0 or float(balance.active_claimed_quantity) > 0:
-                all_exhausted = False
+        balances = [await self._balances.get_for_item(item.id) for item in items]
 
         previous = prescription.fulfilment_status
-        if all_exhausted and any_dispensed:
-            new_status = "FULLY_DISPENSED"
-        elif any_dispensed:
-            new_status = "PARTIALLY_DISPENSED"
-        else:
-            new_status = "NOT_DISPENSED"
+        new_status = derive_fulfilment_status(balances)
 
         if new_status != previous:
             prescription.fulfilment_status = new_status
@@ -334,10 +330,17 @@ class DispensingService:
                     actor_type="SYSTEM",
                 )
             )
-            event = PrescriptionEvent.FULLY_DISPENSED if new_status == "FULLY_DISPENSED" else PrescriptionEvent.PARTIALLY_DISPENSED
+            event = (
+                PrescriptionEvent.FULLY_DISPENSED
+                if new_status == "FULLY_DISPENSED"
+                else PrescriptionEvent.PARTIALLY_DISPENSED
+            )
             if new_status in {"FULLY_DISPENSED", "PARTIALLY_DISPENSED"}:
                 await self._outbox.enqueue(
-                    event, {"prescriptionId": str(prescription.id)}, aggregate_id=prescription.id, aggregate_version=prescription.version
+                    event,
+                    {"prescriptionId": str(prescription.id)},
+                    aggregate_id=prescription.id,
+                    aggregate_version=prescription.version,
                 )
 
     async def record_dispensation(
@@ -409,12 +412,16 @@ class DispensingService:
             if claim_item is None:
                 raise PrescriptionError.for_code("PRESCRIPTION_DISPENSATION_INVALID")
             if req.quantity != float(claim_item.claimed_quantity):
-                raise PrescriptionError.for_code("PRESCRIPTION_DISPENSATION_INVALID", "Dispensed quantity must match the claimed quantity.")
+                raise PrescriptionError.for_code(
+                    "PRESCRIPTION_DISPENSATION_INVALID", "Dispensed quantity must match the claimed quantity."
+                )
 
             balance = await self._balances.get_for_item_for_update(req.prescription_item_id)
             if balance is None:
                 raise PrescriptionError.for_code("PRESCRIPTION_ITEM_NOT_FOUND")
-            balance.active_claimed_quantity = float(balance.active_claimed_quantity) - float(claim_item.claimed_quantity)
+            balance.active_claimed_quantity = float(balance.active_claimed_quantity) - float(
+                claim_item.claimed_quantity
+            )
             balance.active_claimed_fills = balance.active_claimed_fills - claim_item.claimed_fills
             balance.net_dispensed_quantity = float(balance.net_dispensed_quantity) + req.quantity
             balance.consumed_fills = balance.consumed_fills + claim_item.claimed_fills
@@ -470,7 +477,9 @@ class DispensingService:
         if dispensation is None:
             raise PrescriptionError.for_code("PRESCRIPTION_DISPENSATION_INVALID")
         if not reason_code or not comments:
-            raise PrescriptionError.for_code("PRESCRIPTION_DISPENSATION_REVERSAL_NOT_ALLOWED", "A reason code and comments are required.")
+            raise PrescriptionError.for_code(
+                "PRESCRIPTION_DISPENSATION_REVERSAL_NOT_ALLOWED", "A reason code and comments are required."
+            )
 
         prescription = await self._prescriptions.get_by_id_for_update(dispensation.prescription_id)
         if prescription is None:

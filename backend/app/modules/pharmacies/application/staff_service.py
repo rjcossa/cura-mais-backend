@@ -81,7 +81,12 @@ class StaffService:
             await self._staff.add(assignment)
             await self._outbox.enqueue(
                 PharmacyEvent.STAFF_ASSIGNED,
-                {"assignmentId": str(assignment.id), "pharmacyId": str(pharmacy.id), "userId": str(user_id), "role": assignment_role},
+                {
+                    "assignmentId": str(assignment.id),
+                    "pharmacyId": str(pharmacy.id),
+                    "userId": str(user_id),
+                    "role": assignment_role,
+                },
                 aggregate_id=assignment.id,
                 aggregate_type="PharmacyStaffAssignment",
             )
@@ -115,4 +120,6 @@ class StaffService:
     async def is_user_authorised_for_branch(
         self, user_id: uuid.UUID, *, pharmacy_id: uuid.UUID, branch_id: uuid.UUID | None
     ) -> bool:
-        return await self._staff.get_active_for_branch(user_id, pharmacy_id=pharmacy_id, branch_id=branch_id) is not None
+        return (
+            await self._staff.get_active_for_branch(user_id, pharmacy_id=pharmacy_id, branch_id=branch_id) is not None
+        )

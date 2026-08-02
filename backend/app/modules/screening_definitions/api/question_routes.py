@@ -33,7 +33,11 @@ from app.modules.screening_definitions.application.section_service import Sectio
 from app.modules.screening_definitions.application.template_service import TemplateService
 from app.modules.screening_definitions.application.version_service import VersionService
 
-router = APIRouter(prefix="/screening-definitions", tags=["Screening Definitions — Questions"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screening-definitions",
+    tags=["Screening Definitions — Questions"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _out(question) -> dict:
@@ -45,7 +49,11 @@ def _option_out(option) -> dict:
 
 
 async def _require_write_for_version(
-    auth: CurrentAuth, db: DbSession, template_service: TemplateService, version_service: VersionService, version_id: uuid.UUID
+    auth: CurrentAuth,
+    db: DbSession,
+    template_service: TemplateService,
+    version_service: VersionService,
+    version_id: uuid.UUID,
 ) -> None:
     version = await version_service.get_version(version_id)
     template = await template_service.get_template(version.template_id)
@@ -66,8 +74,14 @@ async def add_question(
     section = await section_service.get_section(section_id)
     await _require_write_for_version(auth, db, template_service, version_service, section.version_id)
     question = await service.add_question(
-        section_id, code=body.code, question_type=body.question_type, prompt=body.prompt, help_text=body.help_text,
-        required=body.required, display_order=body.display_order, clinical_data_code=body.clinical_data_code,
+        section_id,
+        code=body.code,
+        question_type=body.question_type,
+        prompt=body.prompt,
+        help_text=body.help_text,
+        required=body.required,
+        display_order=body.display_order,
+        clinical_data_code=body.clinical_data_code,
         answer_configuration=body.answer_configuration,
     )
     await flush_and_refresh(db, question)
@@ -138,7 +152,12 @@ async def add_option(
     question = await service.get_question(question_id)
     await _require_write_for_version(auth, db, template_service, version_service, question.version_id)
     option = await service.add_option(
-        question_id, value_code=body.value_code, label=body.label, display_order=body.display_order, score_value=body.score_value, metadata=body.metadata
+        question_id,
+        value_code=body.value_code,
+        label=body.label,
+        display_order=body.display_order,
+        score_value=body.score_value,
+        metadata=body.metadata,
     )
     await flush_and_refresh(db, option)
     return success(_option_out(option))

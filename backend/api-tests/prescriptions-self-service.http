@@ -11,6 +11,7 @@
 
 ### Log in as the patient
 # @name patientLogin
+# Test Case: TC-RX-SS-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -25,6 +26,7 @@ Content-Type: application/json
 
 ### List my prescriptions
 # @name listMine
+# Test Case: TC-RX-SS-002
 GET {{apiPrefix}}/patients/me/prescriptions?page=0&size=20
 Authorization: Bearer {{patientToken}}
 
@@ -33,6 +35,7 @@ Authorization: Bearer {{patientToken}}
 @prescriptionId = {{listMine.response.body.$.data.content[0].id}}
 
 ### Get a prescription
+# Test Case: TC-RX-SS-003
 GET {{apiPrefix}}/patients/me/prescriptions/{{prescriptionId}}
 Authorization: Bearer {{patientToken}}
 
@@ -42,6 +45,7 @@ Authorization: Bearer {{patientToken}}
 ### docstring for why there is no download-URL field: the shared
 ### DocumentPort has no such method, same honest-gap posture as
 ### Consultations' own attachment metadata)
+# Test Case: TC-RX-SS-004
 GET {{apiPrefix}}/patients/me/prescriptions/{{prescriptionId}}/document
 Authorization: Bearer {{patientToken}}
 
@@ -52,6 +56,7 @@ Authorization: Bearer {{patientToken}}
 ### prescriptions-pharmacy.http's header for why that currently requires a
 ### Python shell rather than an HTTP call.
 # @name grantAccess
+# Test Case: TC-RX-SS-005
 POST {{apiPrefix}}/patients/me/prescriptions/{{prescriptionId}}/access-grants
 Authorization: Bearer {{patientToken}}
 Content-Type: application/json
@@ -69,11 +74,26 @@ Content-Type: application/json
 @verificationToken = {{grantAccess.response.body.$.data.verificationToken}}
 
 ### List access grants
+# Test Case: TC-RX-SS-006
 GET {{apiPrefix}}/patients/me/prescriptions/{{prescriptionId}}/access-grants
 Authorization: Bearer {{patientToken}}
 
 ###
 
 ### Revoke access grant
+# Test Case: TC-RX-SS-007
 DELETE {{apiPrefix}}/patients/me/prescriptions/{{prescriptionId}}/access-grants/{{grantId}}
+Authorization: Bearer {{patientToken}}
+
+###
+
+### Fulfilment history (spec 12.8)
+### Per-item authorised / dispensed / remaining quantities and fills, plus
+### every dispensation against this prescription with its reversals netted
+### out. Remaining comes from the locked balance counters, not from
+### re-summing dispensation lines.
+### Another patient's prescription 404s here, exactly as it does on the
+### detail endpoint above — never 403.
+# Test Case: TC-RX-SS-008
+GET {{apiPrefix}}/patients/me/prescriptions/{{prescriptionId}}/fulfilments
 Authorization: Bearer {{patientToken}}

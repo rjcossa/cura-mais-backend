@@ -92,7 +92,9 @@ class RescheduleService:
         if appointment.reschedule_count >= self._settings.appointment_max_reschedule_count:
             raise AppointmentError.for_code("APPOINTMENT_RESCHEDULE_LIMIT_EXCEEDED")
 
-        notice_deadline = appointment.start_at - datetime.timedelta(hours=self._settings.appointment_reschedule_notice_hours)
+        notice_deadline = appointment.start_at - datetime.timedelta(
+            hours=self._settings.appointment_reschedule_notice_hours
+        )
         if not override_notice and now > notice_deadline:
             raise AppointmentError.for_code("APPOINTMENT_RESCHEDULE_NOTICE_VIOLATION")
 
@@ -153,7 +155,9 @@ class RescheduleService:
         appointment.delivery_mode = new_slot.delivery_mode
         appointment.provider_timezone = new_slot.provider_timezone
         appointment.reschedule_count += 1
-        appointment.check_in_opens_at = compute_check_in_opens_at(start_at=new_slot.start_at, delivery_mode=new_slot.delivery_mode)
+        appointment.check_in_opens_at = compute_check_in_opens_at(
+            start_at=new_slot.start_at, delivery_mode=new_slot.delivery_mode
+        )
         appointment.patient_checked_in_at = None
         appointment.provider_checked_in_at = None
         if appointment.status == AppointmentStatus.CHECK_IN_OPEN.value:
@@ -251,7 +255,12 @@ class RescheduleService:
         return appointment
 
     async def propose_reschedule(
-        self, appointment: Appointment, *, provider_user_id: uuid.UUID, proposed_start_at: datetime.datetime, comments: str | None
+        self,
+        appointment: Appointment,
+        *,
+        provider_user_id: uuid.UUID,
+        proposed_start_at: datetime.datetime,
+        comments: str | None,
     ) -> None:
         if appointment.status not in _RESCHEDULABLE_STATUSES:
             raise AppointmentError.for_code("APPOINTMENT_RESCHEDULE_NOT_ALLOWED")

@@ -53,7 +53,12 @@ async def get_assessment(assessment_id: uuid.UUID, auth: CurrentAuth, service: S
 
 @router.put("/nutrition/assessments/{assessment_id}/facts/{fact_code}", summary="Add or update draft fact")
 async def upsert_fact(
-    assessment_id: uuid.UUID, fact_code: str, auth: CurrentAuth, body: UpsertFactRequest, db: DbSession, service: ServiceDep
+    assessment_id: uuid.UUID,
+    fact_code: str,
+    auth: CurrentAuth,
+    body: UpsertFactRequest,
+    db: DbSession,
+    service: ServiceDep,
 ):
     require_permission(auth, PermissionCode.NUTRITION_ASSESSMENT_MANAGE_SELF.value)
     fact = await service.upsert_fact(

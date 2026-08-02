@@ -48,7 +48,9 @@ PHARMACY_PERMISSIONS = [
 AMOXICILLIN_ID = "00000000-0000-0000-0000-000000000001"
 
 
-async def _register_pharmacy(session_factory, pharmacy_id: uuid.UUID, branch_id: uuid.UUID, pharmacist_user_id: uuid.UUID) -> None:
+async def _register_pharmacy(
+    session_factory, pharmacy_id: uuid.UUID, branch_id: uuid.UUID, pharmacist_user_id: uuid.UUID
+) -> None:
     """Bootstraps a real, active Pharmacy/Branch/PHARMACIST-staff-assignment
     row set directly through the session — same "build fixtures directly,
     skip the onboarding flow" shortcut `tests.test_pharmacies_module`'s own
@@ -105,7 +107,9 @@ async def _setup_prescriber(session_factory):
     return bookable, token
 
 
-async def _create_issued_prescription(client, session_factory, *, authorised_quantity: float = 14):
+async def _create_issued_prescription(
+    client, session_factory, *, authorised_quantity: float = 14, authorised_fills: int = 1
+):
     bookable, prescriber_token = await _setup_prescriber(session_factory)
     patient_id = await make_user_with_role(session_factory, "PATIENT")
     patient_token = await token_for(patient_id, ["PATIENT"], PATIENT_PERMISSIONS)
@@ -113,7 +117,12 @@ async def _create_issued_prescription(client, session_factory, *, authorised_qua
     headers = auth_header(prescriber_token)
     r = await client.post(
         "/api/v1/prescriptions",
-        json={"patientId": str(patient_id), "prescriptionType": "STANDARD", "intent": "ORIGINAL_ORDER", "jurisdictionCountryCode": "MZ"},
+        json={
+            "patientId": str(patient_id),
+            "prescriptionType": "STANDARD",
+            "intent": "ORIGINAL_ORDER",
+            "jurisdictionCountryCode": "MZ",
+        },
         headers=headers,
     )
     assert r.status_code == 200, r.text
@@ -131,7 +140,7 @@ async def _create_issued_prescription(client, session_factory, *, authorised_qua
             "durationDays": 7,
             "authorisedQuantity": authorised_quantity,
             "quantityUnitCode": "CAPSULE",
-            "authorisedFills": 1,
+            "authorisedFills": authorised_fills,
             "substitutionAllowed": True,
             "patientDirections": "Take one capsule by mouth twice daily for seven days.",
             "version": version,
@@ -141,7 +150,11 @@ async def _create_issued_prescription(client, session_factory, *, authorised_qua
     assert r.status_code == 200, r.text
     version = r.json()["data"]["prescriptionVersion"]
 
-    r = await client.post(f"/api/v1/prescriptions/{prescription_id}/validate", json={"validationScope": "FULL", "expectedVersion": version}, headers=headers)
+    r = await client.post(
+        f"/api/v1/prescriptions/{prescription_id}/validate",
+        json={"validationScope": "FULL", "expectedVersion": version},
+        headers=headers,
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["result"] == "PASSED", r.text
 
@@ -191,14 +204,23 @@ async def test_issue_blocked_by_allergy_hard_stop(client, session_factory):
     r = await client.post(
         f"/api/v1/prescriptions/{prescription_id}/items",
         json={
-            "medicationCatalogueItemId": AMOXICILLIN_ID, "routeCode": "ORAL", "frequencyCode": "TWICE_DAILY", "authorisedQuantity": 14,
-            "quantityUnitCode": "CAPSULE", "patientDirections": "Take one capsule twice daily.", "version": version,
+            "medicationCatalogueItemId": AMOXICILLIN_ID,
+            "routeCode": "ORAL",
+            "frequencyCode": "TWICE_DAILY",
+            "authorisedQuantity": 14,
+            "quantityUnitCode": "CAPSULE",
+            "patientDirections": "Take one capsule twice daily.",
+            "version": version,
         },
         headers=headers,
     )
     version = r.json()["data"]["prescriptionVersion"]
 
-    r = await client.post(f"/api/v1/prescriptions/{prescription_id}/validate", json={"validationScope": "FULL", "expectedVersion": version}, headers=headers)
+    r = await client.post(
+        f"/api/v1/prescriptions/{prescription_id}/validate",
+        json={"validationScope": "FULL", "expectedVersion": version},
+        headers=headers,
+    )
     assert r.json()["data"]["result"] == "FAILED"
     findings = r.json()["data"]["findings"]
     assert any(f["severity"] == "HARD_STOP" for f in findings)
@@ -223,7 +245,9 @@ async def test_issue_requires_acknowledgement_of_interaction(client, session_fac
     patient_id = await make_user_with_role(session_factory, "PATIENT")
     headers = auth_header(prescriber_token)
 
-    r = await client.post("/api/v1/prescriptions", json={"patientId": str(patient_id), "jurisdictionCountryCode": "MZ"}, headers=headers)
+    r = await client.post(
+        "/api/v1/prescriptions", json={"patientId": str(patient_id), "jurisdictionCountryCode": "MZ"}, headers=headers
+    )
     prescription_id = r.json()["data"]["id"]
     version = r.json()["data"]["version"]
 
@@ -231,15 +255,24 @@ async def test_issue_requires_acknowledgement_of_interaction(client, session_fac
         r = await client.post(
             f"/api/v1/prescriptions/{prescription_id}/items",
             json={
-                "medicationCatalogueItemId": med_id, "routeCode": "ORAL", "frequencyCode": "TWICE_DAILY", "authorisedQuantity": 10,
-                "quantityUnitCode": "TABLET" if med_id != AMOXICILLIN_ID else "CAPSULE", "patientDirections": "As directed.", "version": version,
+                "medicationCatalogueItemId": med_id,
+                "routeCode": "ORAL",
+                "frequencyCode": "TWICE_DAILY",
+                "authorisedQuantity": 10,
+                "quantityUnitCode": "TABLET" if med_id != AMOXICILLIN_ID else "CAPSULE",
+                "patientDirections": "As directed.",
+                "version": version,
             },
             headers=headers,
         )
         assert r.status_code == 200, r.text
         version = r.json()["data"]["prescriptionVersion"]
 
-    r = await client.post(f"/api/v1/prescriptions/{prescription_id}/validate", json={"validationScope": "FULL", "expectedVersion": version}, headers=headers)
+    r = await client.post(
+        f"/api/v1/prescriptions/{prescription_id}/validate",
+        json={"validationScope": "FULL", "expectedVersion": version},
+        headers=headers,
+    )
     data = r.json()["data"]
     assert data["result"] == "PASSED_WITH_ACKNOWLEDGEMENTS"
     finding = next(f for f in data["findings"] if f["category"] == "DRUG_INTERACTION")
@@ -256,7 +289,12 @@ async def test_issue_requires_acknowledgement_of_interaction(client, session_fac
 
     r = await client.post(
         f"/api/v1/prescriptions/{prescription_id}/validation-findings/{finding['id']}/acknowledge",
-        json={"action": "ACKNOWLEDGED", "reasonCode": "CLINICAL_BENEFIT_OUTWEIGHS_RISK", "clinicalRationale": "Reviewed and monitored.", "prescriptionVersion": version},
+        json={
+            "action": "ACKNOWLEDGED",
+            "reasonCode": "CLINICAL_BENEFIT_OUTWEIGHS_RISK",
+            "clinicalRationale": "Reviewed and monitored.",
+            "prescriptionVersion": version,
+        },
         headers=headers,
     )
     assert r.status_code == 200, r.text
@@ -273,7 +311,9 @@ async def test_issue_requires_acknowledgement_of_interaction(client, session_fac
 
 async def test_patient_can_view_issued_prescription(client, session_factory):
     result = await _create_issued_prescription(client, session_factory)
-    r = await client.get(f"/api/v1/patients/me/prescriptions/{result['prescription_id']}", headers=auth_header(result["patient_token"]))
+    r = await client.get(
+        f"/api/v1/patients/me/prescriptions/{result['prescription_id']}", headers=auth_header(result["patient_token"])
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["clinicalStatus"] == "ISSUED"
 
@@ -292,7 +332,12 @@ async def test_full_pharmacy_verify_review_claim_dispense_flow(client, session_f
     patient_headers = auth_header(result["patient_token"])
     r = await client.post(
         f"/api/v1/patients/me/prescriptions/{prescription_id}/access-grants",
-        json={"pharmacyId": str(pharmacy_id), "pharmacyBranchId": str(branch_id), "purpose": "DISPENSING", "expiresAt": (datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)).isoformat()},
+        json={
+            "pharmacyId": str(pharmacy_id),
+            "pharmacyBranchId": str(branch_id),
+            "purpose": "DISPENSING",
+            "expiresAt": (datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)).isoformat(),
+        },
         headers=patient_headers,
     )
     assert r.status_code == 200, r.text
@@ -301,7 +346,9 @@ async def test_full_pharmacy_verify_review_claim_dispense_flow(client, session_f
     r = await client.post(
         "/api/v1/pharmacy/prescriptions/verify",
         json={
-            "prescriptionNumber": result["prescription_number"], "verificationToken": grant["verificationToken"], "pharmacyId": str(pharmacy_id),
+            "prescriptionNumber": result["prescription_number"],
+            "verificationToken": grant["verificationToken"],
+            "pharmacyId": str(pharmacy_id),
             "pharmacyBranchId": str(branch_id),
         },
         headers=pharmacist_headers,
@@ -313,20 +360,32 @@ async def test_full_pharmacy_verify_review_claim_dispense_flow(client, session_f
 
     r = await client.post(
         f"/api/v1/pharmacy/prescriptions/{prescription_id}/reviews",
-        json={"accessGrantId": grant["id"], "pharmacyId": str(pharmacy_id), "pharmacyBranchId": str(branch_id), "patientIdentityConfirmed": True, "signatureConfirmed": True},
+        json={
+            "accessGrantId": grant["id"],
+            "pharmacyId": str(pharmacy_id),
+            "pharmacyBranchId": str(branch_id),
+            "patientIdentityConfirmed": True,
+            "signatureConfirmed": True,
+        },
         headers=pharmacist_headers,
     )
     assert r.status_code == 200, r.text
     review_id = r.json()["data"]["id"]
 
-    r = await client.post(f"/api/v1/pharmacy/prescriptions/{prescription_id}/reviews/{review_id}/approve", json={"pharmacistAttestation": True}, headers=pharmacist_headers)
+    r = await client.post(
+        f"/api/v1/pharmacy/prescriptions/{prescription_id}/reviews/{review_id}/approve",
+        json={"pharmacistAttestation": True},
+        headers=pharmacist_headers,
+    )
     assert r.status_code == 200, r.text
     assert r.json()["data"]["status"] == "APPROVED"
 
     r = await client.post(
         f"/api/v1/pharmacy/prescriptions/{prescription_id}/dispense-claims",
         json={
-            "reviewId": review_id, "pharmacyId": str(pharmacy_id), "pharmacyBranchId": str(branch_id),
+            "reviewId": review_id,
+            "pharmacyId": str(pharmacy_id),
+            "pharmacyBranchId": str(branch_id),
             "items": [{"prescriptionItemId": item_id, "quantity": 14, "quantityUnitCode": "CAPSULE"}],
         },
         headers=pharmacist_headers,
@@ -337,9 +396,20 @@ async def test_full_pharmacy_verify_review_claim_dispense_flow(client, session_f
     r = await client.post(
         f"/api/v1/pharmacy/prescriptions/{prescription_id}/dispensations",
         json={
-            "dispenseClaimId": claim_id, "pharmacyId": str(pharmacy_id), "pharmacyBranchId": str(branch_id), "fulfilmentMode": "COLLECTION",
-            "dispensedAt": datetime.datetime.now(datetime.UTC).isoformat(), "pharmacistAttestation": True,
-            "items": [{"prescriptionItemId": item_id, "dispensedMedicationCatalogueItemId": AMOXICILLIN_ID, "quantity": 14, "quantityUnitCode": "CAPSULE"}],
+            "dispenseClaimId": claim_id,
+            "pharmacyId": str(pharmacy_id),
+            "pharmacyBranchId": str(branch_id),
+            "fulfilmentMode": "COLLECTION",
+            "dispensedAt": datetime.datetime.now(datetime.UTC).isoformat(),
+            "pharmacistAttestation": True,
+            "items": [
+                {
+                    "prescriptionItemId": item_id,
+                    "dispensedMedicationCatalogueItemId": AMOXICILLIN_ID,
+                    "quantity": 14,
+                    "quantityUnitCode": "CAPSULE",
+                }
+            ],
         },
         headers=pharmacist_headers,
     )
@@ -356,13 +426,19 @@ async def test_full_pharmacy_verify_review_claim_dispense_flow(client, session_f
         if dispensation_item is None:
             from sqlalchemy import select
 
-            stmt = select(PrescriptionDispensationItem).where(PrescriptionDispensationItem.dispensation_id == uuid.UUID(dispensation_id))
+            stmt = select(PrescriptionDispensationItem).where(
+                PrescriptionDispensationItem.dispensation_id == uuid.UUID(dispensation_id)
+            )
             dispensation_item = (await session.execute(stmt)).scalar_one()
         dispensation_item_id = dispensation_item.id
 
     r = await client.post(
         f"/api/v1/pharmacy/prescriptions/{prescription_id}/dispensations/{dispensation_id}/reverse",
-        json={"reasonCode": "DISPENSING_ENTRY_ERROR", "comments": "Wrong quantity entered.", "items": [{"dispensationItemId": str(dispensation_item_id), "reversalQuantity": 14}]},
+        json={
+            "reasonCode": "DISPENSING_ENTRY_ERROR",
+            "comments": "Wrong quantity entered.",
+            "items": [{"dispensationItemId": str(dispensation_item_id), "reversalQuantity": 14}],
+        },
         headers=pharmacist_headers,
     )
     assert r.status_code == 200, r.text
@@ -384,36 +460,66 @@ async def test_concurrent_claims_cannot_over_reserve(client, session_factory):
 
     r = await client.post(
         f"/api/v1/patients/me/prescriptions/{prescription_id}/access-grants",
-        json={"pharmacyId": str(pharmacy_id), "pharmacyBranchId": str(branch_id), "purpose": "DISPENSING", "expiresAt": (datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)).isoformat()},
+        json={
+            "pharmacyId": str(pharmacy_id),
+            "pharmacyBranchId": str(branch_id),
+            "purpose": "DISPENSING",
+            "expiresAt": (datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=1)).isoformat(),
+        },
         headers=auth_header(result["patient_token"]),
     )
     grant = r.json()["data"]
 
     r = await client.post(
         "/api/v1/pharmacy/prescriptions/verify",
-        json={"prescriptionNumber": result["prescription_number"], "verificationToken": grant["verificationToken"], "pharmacyId": str(pharmacy_id), "pharmacyBranchId": str(branch_id)},
+        json={
+            "prescriptionNumber": result["prescription_number"],
+            "verificationToken": grant["verificationToken"],
+            "pharmacyId": str(pharmacy_id),
+            "pharmacyBranchId": str(branch_id),
+        },
         headers=pharmacist_headers,
     )
     item_id = r.json()["data"]["items"][0]["itemId"]
 
     r = await client.post(
         f"/api/v1/pharmacy/prescriptions/{prescription_id}/reviews",
-        json={"accessGrantId": grant["id"], "pharmacyId": str(pharmacy_id), "pharmacyBranchId": str(branch_id), "patientIdentityConfirmed": True, "signatureConfirmed": True},
+        json={
+            "accessGrantId": grant["id"],
+            "pharmacyId": str(pharmacy_id),
+            "pharmacyBranchId": str(branch_id),
+            "patientIdentityConfirmed": True,
+            "signatureConfirmed": True,
+        },
         headers=pharmacist_headers,
     )
     review_id = r.json()["data"]["id"]
-    await client.post(f"/api/v1/pharmacy/prescriptions/{prescription_id}/reviews/{review_id}/approve", json={"pharmacistAttestation": True}, headers=pharmacist_headers)
+    await client.post(
+        f"/api/v1/pharmacy/prescriptions/{prescription_id}/reviews/{review_id}/approve",
+        json={"pharmacistAttestation": True},
+        headers=pharmacist_headers,
+    )
 
     r1 = await client.post(
         f"/api/v1/pharmacy/prescriptions/{prescription_id}/dispense-claims",
-        json={"reviewId": review_id, "pharmacyId": str(pharmacy_id), "pharmacyBranchId": str(branch_id), "items": [{"prescriptionItemId": item_id, "quantity": 7, "quantityUnitCode": "CAPSULE"}]},
+        json={
+            "reviewId": review_id,
+            "pharmacyId": str(pharmacy_id),
+            "pharmacyBranchId": str(branch_id),
+            "items": [{"prescriptionItemId": item_id, "quantity": 7, "quantityUnitCode": "CAPSULE"}],
+        },
         headers=pharmacist_headers,
     )
     assert r1.status_code == 200, r1.text
 
     r2 = await client.post(
         f"/api/v1/pharmacy/prescriptions/{prescription_id}/dispense-claims",
-        json={"reviewId": review_id, "pharmacyId": str(pharmacy_id), "pharmacyBranchId": str(branch_id), "items": [{"prescriptionItemId": item_id, "quantity": 7, "quantityUnitCode": "CAPSULE"}]},
+        json={
+            "reviewId": review_id,
+            "pharmacyId": str(pharmacy_id),
+            "pharmacyBranchId": str(branch_id),
+            "items": [{"prescriptionItemId": item_id, "quantity": 7, "quantityUnitCode": "CAPSULE"}],
+        },
         headers=pharmacist_headers,
     )
     assert r2.status_code == 409, r2.text
@@ -429,7 +535,11 @@ async def test_cancel_issued_prescription_releases_claims(client, session_factor
 
     r = await client.post(
         f"/api/v1/prescriptions/{prescription_id}/cancel",
-        json={"reasonCode": "THERAPY_DISCONTINUED", "clinicalRationale": "Discontinued after reassessment.", "expectedVersion": version},
+        json={
+            "reasonCode": "THERAPY_DISCONTINUED",
+            "clinicalRationale": "Discontinued after reassessment.",
+            "expectedVersion": version,
+        },
         headers=auth_header(result["prescriber_token"]),
     )
     assert r.status_code == 200, r.text

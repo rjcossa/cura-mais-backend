@@ -113,7 +113,9 @@ class OutcomeOrchestrationService:
         except Exception as exc:  # noqa: BLE001 - a port failure maps to a single clean error code
             raise ConsultationError.for_code("CONSULTATION_PRESCRIPTION_REQUEST_FAILED") from exc
 
-        await self._mirror_onto_outcome(consultation_id, prescription_requested=True, prescription_id=result.prescription_id)
+        await self._mirror_onto_outcome(
+            consultation_id, prescription_requested=True, prescription_id=result.prescription_id
+        )
         await self._outbox.enqueue(
             ConsultationEvent.PRESCRIPTION_REQUESTED,
             {"consultationId": str(consultation_id), "prescriptionId": str(result.prescription_id)},

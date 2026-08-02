@@ -86,6 +86,10 @@ async def withdraw_consent(
         raise PermissionDeniedError()
 
     consent = await service.withdraw(
-        consultation_id, consent_id, actor_user_id=auth.user.id, reason=body.reason, now=datetime.datetime.now(datetime.UTC)
+        consultation_id,
+        consent_id,
+        actor_user_id=auth.user.id,
+        reason=body.reason,
+        now=datetime.datetime.now(datetime.UTC),
     )
     return success(_to_out(consent))

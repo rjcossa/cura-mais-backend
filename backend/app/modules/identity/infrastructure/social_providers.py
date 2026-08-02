@@ -36,22 +36,16 @@ class SocialProviderResult:
 
 
 class SocialIdentityProvider(Protocol):
-    async def validate_token(
-        self, identity_token: str, *, nonce: str | None = None
-    ) -> SocialProviderResult: ...
+    async def validate_token(self, identity_token: str, *, nonce: str | None = None) -> SocialProviderResult: ...
 
 
 class GoogleIdentityProvider:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
 
-    async def validate_token(
-        self, identity_token: str, *, nonce: str | None = None
-    ) -> SocialProviderResult:
+    async def validate_token(self, identity_token: str, *, nonce: str | None = None) -> SocialProviderResult:
         if not self._settings.google_client_id:
-            raise IdentityError.for_code(
-                "SOCIAL_TOKEN_INVALID", "Google sign-in is not configured on this server."
-            )
+            raise IdentityError.for_code("SOCIAL_TOKEN_INVALID", "Google sign-in is not configured on this server.")
         return await to_thread(self._verify_sync, identity_token, nonce)
 
     def _verify_sync(self, identity_token: str, nonce: str | None) -> SocialProviderResult:
@@ -91,13 +85,9 @@ class AppleIdentityProvider:
         self._settings = settings
         self._jwk_client = PyJWKClient(APPLE_JWKS_URL)
 
-    async def validate_token(
-        self, identity_token: str, *, nonce: str | None = None
-    ) -> SocialProviderResult:
+    async def validate_token(self, identity_token: str, *, nonce: str | None = None) -> SocialProviderResult:
         if not self._settings.apple_client_id:
-            raise IdentityError.for_code(
-                "SOCIAL_TOKEN_INVALID", "Apple sign-in is not configured on this server."
-            )
+            raise IdentityError.for_code("SOCIAL_TOKEN_INVALID", "Apple sign-in is not configured on this server.")
         return await to_thread(self._verify_sync, identity_token, nonce)
 
     def _verify_sync(self, identity_token: str, nonce: str | None) -> SocialProviderResult:
@@ -131,13 +121,9 @@ class FacebookIdentityProvider:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
 
-    async def validate_token(
-        self, identity_token: str, *, nonce: str | None = None
-    ) -> SocialProviderResult:
+    async def validate_token(self, identity_token: str, *, nonce: str | None = None) -> SocialProviderResult:
         if not (self._settings.facebook_app_id and self._settings.facebook_app_secret):
-            raise IdentityError.for_code(
-                "SOCIAL_TOKEN_INVALID", "Facebook sign-in is not configured on this server."
-            )
+            raise IdentityError.for_code("SOCIAL_TOKEN_INVALID", "Facebook sign-in is not configured on this server.")
 
         app_token = f"{self._settings.facebook_app_id}|{self._settings.facebook_app_secret}"
 
@@ -181,9 +167,7 @@ class MockSocialIdentityProvider:
         self.next_error: Exception | None = None
         self.calls: list[str] = []
 
-    async def validate_token(
-        self, identity_token: str, *, nonce: str | None = None
-    ) -> SocialProviderResult:
+    async def validate_token(self, identity_token: str, *, nonce: str | None = None) -> SocialProviderResult:
         self.calls.append(identity_token)
         if self.next_error is not None:
             raise self.next_error

@@ -40,7 +40,7 @@ from app.modules.orders.infrastructure.repositories import (
     SqlAlchemyOutboxRepository,
     SqlAlchemySellerOrderRepository,
 )
-from app.shared.payments.port import get_payment_adapter
+
 # Reused directly rather than re-implemented: Orders' "seller" is always a
 # pharmacy branch this session, and Pharmacies already owns the
 # `pharmacy_staff_assignments`-backed scoping dependency for "which
@@ -48,6 +48,7 @@ from app.shared.payments.port import get_payment_adapter
 # `app.modules.appointments.api.deps.require_provider_id` sets for
 # providers).
 from app.modules.pharmacies.api.deps import CurrentPharmacyId
+from app.shared.payments.port import get_payment_adapter
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 

@@ -6,7 +6,7 @@ import datetime
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
 
 from app.core.envelope import success
@@ -17,14 +17,17 @@ from app.modules.prescriptions.api.deps import (
     DbSession,
     flush_and_refresh,
     get_dispensing_service,
+    get_fulfilment_query_service,
     get_pharmacy_review_service,
 )
+from app.modules.prescriptions.api.dto import fulfilment_history_out
 from app.modules.prescriptions.application.dispensing_service import (
     DispensationItemRequest,
     DispenseItemRequest,
     DispensingService,
     ReversalItemRequest,
 )
+from app.modules.prescriptions.application.fulfilment_query_service import FulfilmentQueryService
 from app.modules.prescriptions.application.pharmacy_service import PharmacyReviewService
 from app.modules.prescriptions.application.schemas import (
     ApproveReviewRequest,
@@ -78,8 +81,12 @@ async def verify_prescription(
         fulfilment_status=result.prescription.fulfilment_status,
         items=[
             VerifiedItemOut(
-                item_id=i.item_id, medication=i.medication_snapshot, authorised_quantity=i.authorised_quantity,
-                available_quantity=i.available_quantity, quantity_unit_code=i.quantity_unit_code, substitution_allowed=i.substitution_allowed,
+                item_id=i.item_id,
+                medication=i.medication_snapshot,
+                authorised_quantity=i.authorised_quantity,
+                available_quantity=i.available_quantity,
+                quantity_unit_code=i.quantity_unit_code,
+                substitution_allowed=i.substitution_allowed,
             )
             for i in result.items
         ],
@@ -107,7 +114,9 @@ async def create_review(
         now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, review)
-    out = ReviewOut(id=review.id, prescription_id=review.prescription_id, status=review.status, created_at=review.created_at)
+    out = ReviewOut(
+        id=review.id, prescription_id=review.prescription_id, status=review.status, created_at=review.created_at
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -122,11 +131,16 @@ async def approve_review(
 ):
     _require(auth, "PRESCRIPTION_PHARMACY_REVIEW")
     review = await service.approve_review(
-        review_id, pharmacist_user_id=auth.user.id, comments=body.comments, pharmacist_attestation=body.pharmacist_attestation,
+        review_id,
+        pharmacist_user_id=auth.user.id,
+        comments=body.comments,
+        pharmacist_attestation=body.pharmacist_attestation,
         now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, review)
-    out = ReviewOut(id=review.id, prescription_id=review.prescription_id, status=review.status, created_at=review.created_at)
+    out = ReviewOut(
+        id=review.id, prescription_id=review.prescription_id, status=review.status, created_at=review.created_at
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -141,10 +155,16 @@ async def reject_review(
 ):
     _require(auth, "PRESCRIPTION_PHARMACY_REVIEW")
     review = await service.reject_review(
-        review_id, pharmacist_user_id=auth.user.id, reason_code=body.reason_code, comments=body.comments, now=datetime.datetime.now(datetime.UTC)
+        review_id,
+        pharmacist_user_id=auth.user.id,
+        reason_code=body.reason_code,
+        comments=body.comments,
+        now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, review)
-    out = ReviewOut(id=review.id, prescription_id=review.prescription_id, status=review.status, created_at=review.created_at)
+    out = ReviewOut(
+        id=review.id, prescription_id=review.prescription_id, status=review.status, created_at=review.created_at
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -168,7 +188,13 @@ async def request_clarification(
         now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, case)
-    out = ClarificationOut(id=case.id, prescription_id=case.prescription_id, status=case.status, reason_code=case.reason_code, summary=case.summary)
+    out = ClarificationOut(
+        id=case.id,
+        prescription_id=case.prescription_id,
+        status=case.status,
+        reason_code=case.reason_code,
+        summary=case.summary,
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -183,11 +209,20 @@ async def resolve_clarification(
 ):
     _require(auth, "PRESCRIPTION_CLARIFICATION_RESPOND_SELF")
     case = await service.resolve_clarification(
-        case_id, actor_user_id=auth.user.id, resolution_code=body.resolution_code, resolution_summary=body.resolution_summary,
+        case_id,
+        actor_user_id=auth.user.id,
+        resolution_code=body.resolution_code,
+        resolution_summary=body.resolution_summary,
         now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, case)
-    out = ClarificationOut(id=case.id, prescription_id=case.prescription_id, status=case.status, reason_code=case.reason_code, summary=case.summary)
+    out = ClarificationOut(
+        id=case.id,
+        prescription_id=case.prescription_id,
+        status=case.status,
+        reason_code=case.reason_code,
+        summary=case.summary,
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -216,8 +251,13 @@ async def propose_substitution(
     )
     await flush_and_refresh(db, request)
     out = SubstitutionOut(
-        id=request.id, prescription_item_id=request.prescription_item_id, proposed_medication_snapshot=request.proposed_medication_snapshot,
-        reason_code=request.reason_code, status=request.status, patient_decision=request.patient_decision, prescriber_decision=request.prescriber_decision,
+        id=request.id,
+        prescription_item_id=request.prescription_item_id,
+        proposed_medication_snapshot=request.proposed_medication_snapshot,
+        reason_code=request.reason_code,
+        status=request.status,
+        patient_decision=request.patient_decision,
+        prescriber_decision=request.prescriber_decision,
     )
     return success(out.model_dump(by_alias=True, mode="json"))
 
@@ -225,7 +265,9 @@ async def propose_substitution(
 substitution_decision_router = APIRouter(prefix="/prescriptions", tags=["Prescriptions — Pharmacy"])
 
 
-@substitution_decision_router.post("/{prescription_id}/substitutions/{substitution_id}/prescriber-decision", summary="Prescriber substitution decision")
+@substitution_decision_router.post(
+    "/{prescription_id}/substitutions/{substitution_id}/prescriber-decision", summary="Prescriber substitution decision"
+)
 async def prescriber_decide_substitution(
     prescription_id: uuid.UUID,
     substitution_id: uuid.UUID,
@@ -244,12 +286,21 @@ async def prescriber_decide_substitution(
         raise PermissionDeniedError("No provider profile exists for this account.")
 
     request = await service.prescriber_decide_substitution(
-        substitution_id, provider_id=provider.id, decision=body.decision, clinical_rationale=body.clinical_rationale, now=datetime.datetime.now(datetime.UTC)
+        substitution_id,
+        provider_id=provider.id,
+        decision=body.decision,
+        clinical_rationale=body.clinical_rationale,
+        now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, request)
     out = SubstitutionOut(
-        id=request.id, prescription_item_id=request.prescription_item_id, proposed_medication_snapshot=request.proposed_medication_snapshot,
-        reason_code=request.reason_code, status=request.status, patient_decision=request.patient_decision, prescriber_decision=request.prescriber_decision,
+        id=request.id,
+        prescription_item_id=request.prescription_item_id,
+        proposed_medication_snapshot=request.proposed_medication_snapshot,
+        reason_code=request.reason_code,
+        status=request.status,
+        patient_decision=request.patient_decision,
+        prescriber_decision=request.prescriber_decision,
     )
     return success(out.model_dump(by_alias=True, mode="json"))
 
@@ -279,15 +330,18 @@ async def create_dispense_claim(
         pharmacy_branch_id=body.pharmacy_branch_id,
         pharmacist_user_id=auth.user.id,
         expires_in_seconds=body.expires_in_seconds,
-        items=[DispenseItemRequest(i.prescription_item_id, i.quantity, i.quantity_unit_code, i.substitution_request_id) for i in body.items],
+        items=[
+            DispenseItemRequest(i.prescription_item_id, i.quantity, i.quantity_unit_code, i.substitution_request_id)
+            for i in body.items
+        ],
         idempotency_key=idempotency_key,
         now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, claim)
     out = success(
-        DispenseClaimOut(id=claim.id, prescription_id=claim.prescription_id, status=claim.status, expires_at=claim.expires_at).model_dump(
-            by_alias=True, mode="json"
-        )
+        DispenseClaimOut(
+            id=claim.id, prescription_id=claim.prescription_id, status=claim.status, expires_at=claim.expires_at
+        ).model_dump(by_alias=True, mode="json")
     )
     if idempotency_key:
         await save_idempotent_response(db, "prescriptions.create_dispense_claim", idempotency_key, raw_body, 200, out)
@@ -337,8 +391,13 @@ async def record_dispensation(
         pharmacist_attestation=body.pharmacist_attestation,
         items=[
             DispensationItemRequest(
-                i.prescription_item_id, i.dispensed_medication_catalogue_item_id, i.quantity, i.quantity_unit_code, i.batch_number,
-                i.product_expiry_date, i.substitution_request_id,
+                i.prescription_item_id,
+                i.dispensed_medication_catalogue_item_id,
+                i.quantity,
+                i.quantity_unit_code,
+                i.batch_number,
+                i.product_expiry_date,
+                i.substitution_request_id,
             )
             for i in body.items
         ],
@@ -348,13 +407,34 @@ async def record_dispensation(
     await flush_and_refresh(db, dispensation)
     out = success(
         DispensationOut(
-            id=dispensation.id, dispensation_number=dispensation.dispensation_number, prescription_id=dispensation.prescription_id,
-            fulfilment_mode=dispensation.fulfilment_mode, dispensed_at=dispensation.dispensed_at,
+            id=dispensation.id,
+            dispensation_number=dispensation.dispensation_number,
+            prescription_id=dispensation.prescription_id,
+            fulfilment_mode=dispensation.fulfilment_mode,
+            dispensed_at=dispensation.dispensed_at,
         ).model_dump(by_alias=True, mode="json")
     )
     if idempotency_key:
         await save_idempotent_response(db, "prescriptions.record_dispensation", idempotency_key, raw_body, 200, out)
     return out
+
+
+@router.get("/{prescription_id}/fulfilments", summary="Get fulfilment history within pharmacy scope")
+async def get_pharmacy_fulfilment_history(
+    prescription_id: uuid.UUID,
+    pharmacy_id: Annotated[uuid.UUID, Query(alias="pharmacyId")],
+    auth: CurrentAuth,
+    service: Annotated[FulfilmentQueryService, Depends(get_fulfilment_query_service)],
+):
+    _require(auth, "PRESCRIPTION_FULFILMENT_READ")
+    now = datetime.datetime.now(datetime.UTC)
+    await service.require_pharmacy_access(prescription_id, pharmacy_id=pharmacy_id, actor_user_id=auth.user.id, now=now)
+    # Dispensations are filtered to this pharmacy's own records; the item
+    # balances are not, because a pharmacist about to dispense needs the
+    # prescription's true remaining quantity, not their own branch's share
+    # of it.
+    history = await service.get_history(prescription_id, pharmacy_id=pharmacy_id)
+    return success(fulfilment_history_out(history))
 
 
 @router.post("/{prescription_id}/dispensations/{dispensation_id}/reverse", summary="Reverse dispensation")
@@ -387,7 +467,16 @@ async def reverse_dispensation(
     await db.flush()
     for r in reversals:
         await db.refresh(r)
-    out = success([{"id": str(r.id), "dispensationItemId": str(r.dispensation_item_id), "reversalQuantity": float(r.reversal_quantity)} for r in reversals])
+    out = success(
+        [
+            {
+                "id": str(r.id),
+                "dispensationItemId": str(r.dispensation_item_id),
+                "reversalQuantity": float(r.reversal_quantity),
+            }
+            for r in reversals
+        ]
+    )
     if idempotency_key:
         await save_idempotent_response(db, "prescriptions.reverse_dispensation", idempotency_key, raw_body, 200, out)
     return out

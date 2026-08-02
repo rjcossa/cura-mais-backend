@@ -22,7 +22,10 @@ from app.modules.pharmacies.domain.repositories import (
 
 class PricingService:
     def __init__(
-        self, price_repo: PharmacyListingPriceRepository, listing_repo: PharmacyListingRepository, outbox_repo: OutboxRepository
+        self,
+        price_repo: PharmacyListingPriceRepository,
+        listing_repo: PharmacyListingRepository,
+        outbox_repo: OutboxRepository,
     ) -> None:
         self._prices = price_repo
         self._listings = listing_repo

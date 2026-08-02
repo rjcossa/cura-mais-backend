@@ -144,7 +144,9 @@ class Consultation(Base):
             "actual_end_at IS NULL OR actual_start_at IS NULL OR actual_end_at >= actual_start_at",
             name="consultation_actual_time_check",
         ),
-        Index("ux_consultations_appointment", "appointment_id", unique=True, postgresql_where=text("deleted_at IS NULL")),
+        Index(
+            "ux_consultations_appointment", "appointment_id", unique=True, postgresql_where=text("deleted_at IS NULL")
+        ),
         Index("ix_consultations_provider_time", "provider_id", "scheduled_start_at", "status"),
         Index("ix_consultations_patient_time", "patient_id", "scheduled_start_at"),
         Index("ix_consultations_status_time", "status", "scheduled_start_at"),
@@ -170,7 +172,9 @@ class ConsultationParticipant(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
 
     participant_type: Mapped[str] = mapped_column(String(40), nullable=False)
     subject_reference_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
@@ -251,7 +255,9 @@ class ConsultationConsent(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
     participant_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("consultation_participants.id"), nullable=False
     )
@@ -288,9 +294,7 @@ class ConsultationConsent(Base):
             "'ASSISTED_BACK_OFFICE','EXTERNAL_SIGNED_FORM')",
             name="consultation_consent_capture_check",
         ),
-        Index(
-            "ix_consultation_consents_lookup", "consultation_id", "participant_id", "consent_type", "decided_at"
-        ),
+        Index("ix_consultation_consents_lookup", "consultation_id", "participant_id", "consent_type", "decided_at"),
         Index(
             "ux_consultation_active_consent_evidence",
             "consultation_id",
@@ -311,7 +315,9 @@ class ConsultationCommunicationSession(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
 
     provider_code: Mapped[str] = mapped_column(String(80), nullable=False)
     external_session_id: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -377,7 +383,9 @@ class ConsultationAccessGrant(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
     participant_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("consultation_participants.id"), nullable=False
     )
@@ -419,7 +427,9 @@ class ConsultationPresenceSession(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
     participant_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("consultation_participants.id"), nullable=False
     )
@@ -478,7 +488,9 @@ class ConsultationMessage(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
     sender_participant_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("consultation_participants.id"), nullable=False
     )
@@ -552,7 +564,9 @@ class ConsultationNote(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
     author_provider_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
 
     note_type: Mapped[str] = mapped_column(String(50), nullable=False, default="ENCOUNTER_NOTE")
@@ -565,9 +579,7 @@ class ConsultationNote(Base):
     )
     latest_signed_version_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey(
-            "consultation_note_versions.id", use_alter=True, name="fk_consultation_note_latest_signed_version"
-        ),
+        ForeignKey("consultation_note_versions.id", use_alter=True, name="fk_consultation_note_latest_signed_version"),
     )
 
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
@@ -688,7 +700,9 @@ class ConsultationDiagnosis(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
     recorded_by_provider_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
 
     diagnosis_type: Mapped[str] = mapped_column(String(30), nullable=False)
@@ -738,7 +752,9 @@ class ConsultationObservation(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
     recorded_by_provider_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
 
     code_system: Mapped[str | None] = mapped_column(String(60))
@@ -778,7 +794,9 @@ class ConsultationObservation(Base):
     __mapper_args__ = {"version_id_col": version}
 
     __table_args__ = (
-        CheckConstraint("value_type IN ('NUMERIC','TEXT','BOOLEAN','CODED')", name="consultation_observation_value_type_check"),
+        CheckConstraint(
+            "value_type IN ('NUMERIC','TEXT','BOOLEAN','CODED')", name="consultation_observation_value_type_check"
+        ),
         CheckConstraint(
             "source IN ('PATIENT_REPORTED','PROVIDER_OBSERVED','DEVICE_REPORTED','SCREENING_IMPORTED')",
             name="consultation_observation_source_check",
@@ -812,7 +830,9 @@ class ConsultationAttachment(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
     document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     uploaded_by_participant_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("consultation_participants.id"), nullable=False
@@ -918,7 +938,9 @@ class ConsultationRecording(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
     communication_session_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("consultation_communication_sessions.id"), nullable=False
     )
@@ -959,9 +981,7 @@ class ConsultationRecording(Base):
             "ux_consultation_active_recording",
             "consultation_id",
             unique=True,
-            postgresql_where=text(
-                "status IN ('CONSENT_PENDING', 'READY', 'RECORDING', 'STOPPED', 'PROCESSING')"
-            ),
+            postgresql_where=text("status IN ('CONSENT_PENDING', 'READY', 'RECORDING', 'STOPPED', 'PROCESSING')"),
         ),
         Index(
             "ux_consultation_provider_recording",
@@ -998,7 +1018,9 @@ class ConsultationStatusHistory(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
 
     status_dimension: Mapped[str] = mapped_column(String(40), nullable=False)
     previous_status: Mapped[str | None] = mapped_column(String(40))
@@ -1032,7 +1054,9 @@ class ConsultationIncident(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
 
-    consultation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False)
+    consultation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("consultations.id"), nullable=False
+    )
 
     category: Mapped[str] = mapped_column(String(50), nullable=False)
     severity: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -1128,7 +1152,9 @@ class EventOutbox(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(server_default=func.now())
 
     __table_args__ = (
-        CheckConstraint("status IN ('PENDING','PROCESSING','PROCESSED','FAILED')", name="consultation_outbox_status_check"),
+        CheckConstraint(
+            "status IN ('PENDING','PROCESSING','PROCESSED','FAILED')", name="consultation_outbox_status_check"
+        ),
         Index(
             "ix_consultation_outbox_pending",
             "status",

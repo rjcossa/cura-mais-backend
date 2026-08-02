@@ -44,7 +44,9 @@ async def create_profile_photo_upload_request(
     media, upload = await media_service.create_profile_photo_upload_request(
         provider, file_name=body.file_name, mime_type=body.mime_type, file_size=body.file_size
     )
-    out = MediaUploadRequestOut(media_id=media.id, document_id=upload.document_id, upload_url=upload.upload_url, expires_at=upload.expires_at)
+    out = MediaUploadRequestOut(
+        media_id=media.id, document_id=upload.document_id, upload_url=upload.upload_url, expires_at=upload.expires_at
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 

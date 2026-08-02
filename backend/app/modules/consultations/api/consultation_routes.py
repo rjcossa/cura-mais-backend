@@ -47,7 +47,9 @@ async def _resolve_relationship(consultation: Consultation, auth: CurrentAuth, d
     raise ConsultationError.for_code("CONSULTATION_NOT_FOUND")
 
 
-async def _to_out(consultation: Consultation, query: ConsultationQueryService, *, now: datetime.datetime) -> ConsultationOut:
+async def _to_out(
+    consultation: Consultation, query: ConsultationQueryService, *, now: datetime.datetime
+) -> ConsultationOut:
     return ConsultationOut(
         id=consultation.id,
         consultation_number=consultation.consultation_number,
@@ -113,7 +115,12 @@ async def list_my_consultations(
             rows, total = [], 0
         else:
             rows, total = await query.list_for_provider(
-                provider_summary.id, status=status_list, date_from=date_from_dt, date_to=date_to_dt, page=page, size=size
+                provider_summary.id,
+                status=status_list,
+                date_from=date_from_dt,
+                date_to=date_to_dt,
+                page=page,
+                size=size,
             )
     else:
         if "CONSULTATION_READ_SELF" not in auth.claims.permissions:

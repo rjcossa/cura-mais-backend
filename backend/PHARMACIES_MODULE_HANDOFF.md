@@ -207,11 +207,49 @@ See `PRESCRIPTIONS_MODULE_HANDOFF.md`'s new §0a for the full writeup,
 including which of its own sections now describe removed code (kept for
 historical context, not current state).
 
+## 2026-08-02 update — gaps 6 and 7 closed
+
+A cross-module session working all four handoffs' outstanding lists (see
+`OUTSTANDING_WORK_REPORT_2026-08-02.md`) took this module's next-session
+item 1 and gap 7. No migration, no new permission, no service-layer change.
+
+- **Gap 6 — the two missing back-office listing-search filters — closed.**
+  `PharmacyListingRepository.search_back_office` now accepts
+  `classification` and `recalled`, and `back_office_routes.search_listings`
+  exposes them. `recalled` keys off `recalled_at` (the recall record)
+  rather than `status = 'RECALLED'` (the operational consequence, which
+  can be lifted independently) — the timestamp is the truthful answer to
+  "has this been recalled".
+- **Gap 7 — no `.http` collection — closed.** `api-tests/
+  pharmacies-self-service.http` (30 requests: profile, branches, operating
+  hours, staff, listings, effective-dated prices, inventory
+  receipt/adjustment/movements/quarantine, the import state machine, and
+  the public marketplace reads) and `api-tests/pharmacies-back-office.http`
+  (14 requests, including the two new filters), both indexed in
+  `api-tests/README.md`. `TC-PHAR-SS-*` / `TC-PHAR-BO-*` are the new test-
+  case prefixes. The self-service file's header spells out why there is no
+  "create pharmacy" request to send.
+- **Tests: 6 → 7.** `test_back_office_listing_search_filters_by_classification_and_recall`
+  covers both filters, their combination, and the unfiltered baseline. It
+  sets `recalled_at` directly through the session because 16.7-16.10 still
+  have no route layer (gap 1) — the filter is what it tests, not how a
+  listing comes to be recalled.
+
+Gap 8's coverage list is otherwise unchanged: staff-role edge cases, branch
+capability gating, price effective-dating, quarantine, reconciliation and
+the 23.5 isolation rules are all still untested here.
+
 ## Other known gaps (roughly priority order)
 
 1. **Section 16.7-16.10 (order search, operational cancellation, inventory
    correction, recall response) have no route layer** — blocked on
    sections 14-15 existing (there's no order/fulfilment table yet).
+   **Note (2026-08-02):** sections 14-15 themselves are effectively
+   superseded — the Orders module built cart/checkout/placement/payment/
+   cancellation/collection on its own tables instead, and Pharmacies'
+   dormant order tables are documented as Orders-superseded in
+   `domain/models.py`. What remains genuinely Pharmacies-side here is
+   inventory correction and recall response.
 2. **Bulk catalogue import is a state machine only, not real parsing** —
    unchanged from the first session; `import_service.py`'s docstring
    still spells this out.
@@ -221,16 +259,11 @@ historical context, not current state).
    (`listing_service._CLASSIFICATION_MAP`).
 5. **Listing moderation policy is a documented guess** — unchanged
    (`_MODERATION_REQUIRED_CLASSIFICATIONS`).
-6. **Back-office listing search (16.5) doesn't support the spec's
-   `classification`/`recalled` filters** — only what
-   `PharmacyListingRepository.search_back_office` already implemented
-   (`pharmacyId`/`branchId`/`catalogueItemId`/`status`/`moderationStatus`).
-   Adding those two filters needs a small repository-layer change; skipped
-   this session to stay scoped to routing what already existed.
-7. **No `.http` REST Client collection** — every other module has one in
-   `backend/api-tests/` (e.g. `providers-tests.http`,
-   `prescriptions-pharmacy.http`); pharmacies still doesn't. Nice-to-have,
-   not blocking.
+6. ~~**Back-office listing search (16.5) doesn't support the spec's
+   `classification`/`recalled` filters**~~ — **closed 2026-08-02**, see the
+   update section above.
+7. ~~**No `.http` REST Client collection**~~ — **closed 2026-08-02**:
+   `pharmacies-self-service.http` and `pharmacies-back-office.http`.
 8. **Test coverage is still light, not a full suite.** 6 tests now (up
    from 2), covering: the sections 11-13 happy path, negative-balance
    rejection, back-office administration (search/detail/suspend/
@@ -269,9 +302,8 @@ anything touched this session.
 Both integration gaps are now closed (see above), so the next session can
 go straight at the module's own remaining work:
 
-1. Add the two missing back-office listing-search filters (`classification`,
-   `recalled`) to `PharmacyListingRepository.search_back_office` — small,
-   isolated, closes gap 6 above.
+1. ~~Add the two missing back-office listing-search filters~~ — **done
+   2026-08-02**, see the update section above.
 2. Start section 14 (cart/checkout) — still the biggest remaining piece
    (stock reservation with FEFO batch allocation under row-level locking,
    price/stock re-validation at checkout, OTC vs. prescription vs. mixed

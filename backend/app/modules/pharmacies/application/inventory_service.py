@@ -196,7 +196,9 @@ class InventoryService:
         if balance is None:
             raise PharmacyError.for_code("PHARMACY_INVENTORY_BALANCE_NOT_FOUND")
 
-        quarantinable = float(batch.on_hand_quantity) - float(batch.reserved_quantity) - float(batch.quarantined_quantity)
+        quarantinable = (
+            float(batch.on_hand_quantity) - float(batch.reserved_quantity) - float(batch.quarantined_quantity)
+        )
         if quarantinable <= 0:
             return batch
 
@@ -223,7 +225,10 @@ class InventoryService:
             )
         )
         await self._outbox.enqueue(
-            PharmacyEvent.INVENTORY_BATCH_QUARANTINED, {"batchId": str(batch.id), "reasonCode": reason_code}, aggregate_id=batch.listing_id, aggregate_type="PharmacyListing"
+            PharmacyEvent.INVENTORY_BATCH_QUARANTINED,
+            {"batchId": str(batch.id), "reasonCode": reason_code},
+            aggregate_id=batch.listing_id,
+            aggregate_type="PharmacyListing",
         )
         return batch
 
@@ -276,7 +281,10 @@ class InventoryService:
             )
         )
         await self._outbox.enqueue(
-            PharmacyEvent.INVENTORY_RECONCILED, {"listingId": str(listing.id), "delta": delta}, aggregate_id=listing.id, aggregate_type="PharmacyListing"
+            PharmacyEvent.INVENTORY_RECONCILED,
+            {"listingId": str(listing.id), "delta": delta},
+            aggregate_id=listing.id,
+            aggregate_type="PharmacyListing",
         )
         return balance
 

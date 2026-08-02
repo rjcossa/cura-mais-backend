@@ -1,6 +1,6 @@
 """Framework-free domain enums for the Identity module.
 
-Deliberately plain `str, Enum` classes (not SQLAlchemy or Pydantic types)
+Deliberately plain `StrEnum` classes (not SQLAlchemy or Pydantic types)
 so the domain layer has zero dependency on persistence or web frameworks,
 per the module spec's layering rule (section 3):
 
@@ -12,10 +12,10 @@ both import *from* here, never the other way around.
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 
-class AccountStatus(str, Enum):
+class AccountStatus(StrEnum):
     PENDING_VERIFICATION = "PENDING_VERIFICATION"
     ACTIVE = "ACTIVE"
     LOCKED = "LOCKED"
@@ -24,21 +24,21 @@ class AccountStatus(str, Enum):
     DELETED = "DELETED"
 
 
-class AuthProvider(str, Enum):
+class AuthProvider(StrEnum):
     LOCAL = "LOCAL"
     GOOGLE = "GOOGLE"
     APPLE = "APPLE"
     FACEBOOK = "FACEBOOK"
 
 
-class DevicePlatform(str, Enum):
+class DevicePlatform(StrEnum):
     WEB = "WEB"
     IOS = "IOS"
     ANDROID = "ANDROID"
     OTHER = "OTHER"
 
 
-class VerificationTokenType(str, Enum):
+class VerificationTokenType(StrEnum):
     EMAIL_VERIFICATION = "EMAIL_VERIFICATION"
     MOBILE_OTP = "MOBILE_OTP"
     PASSWORD_RESET = "PASSWORD_RESET"
@@ -47,20 +47,20 @@ class VerificationTokenType(str, Enum):
     MOBILE_CHANGE = "MOBILE_CHANGE"
 
 
-class MfaMethod(str, Enum):
+class MfaMethod(StrEnum):
     AUTHENTICATOR = "AUTHENTICATOR"
     SMS = "SMS"
     EMAIL = "EMAIL"
 
 
-class LoginOutcome(str, Enum):
+class LoginOutcome(StrEnum):
     SUCCESS = "SUCCESS"
     FAILURE = "FAILURE"
     BLOCKED = "BLOCKED"
     MFA_REQUIRED = "MFA_REQUIRED"
 
 
-class EventSeverity(str, Enum):
+class EventSeverity(StrEnum):
     INFO = "INFO"
     LOW = "LOW"
     MEDIUM = "MEDIUM"
@@ -68,7 +68,7 @@ class EventSeverity(str, Enum):
     CRITICAL = "CRITICAL"
 
 
-class RoleCode(str, Enum):
+class RoleCode(StrEnum):
     """Initial roles, per spec section 4.3."""
 
     PATIENT = "PATIENT"
@@ -84,7 +84,7 @@ class RoleCode(str, Enum):
     PLATFORM_ADMIN = "PLATFORM_ADMIN"
 
 
-class PermissionCode(str, Enum):
+class PermissionCode(StrEnum):
     """A representative permission set (spec section 4.4 gives examples;
     this is the full set implemented by this module, plus the Onboarding
     module's permission set from its own spec section 25 — Identity owns

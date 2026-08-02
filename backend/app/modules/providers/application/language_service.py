@@ -22,7 +22,12 @@ _LANGUAGE_CODE_RE = re.compile(r"^[a-z]{2,3}(-[A-Z]{2})?$")
 
 
 class LanguageService:
-    def __init__(self, language_repo: LanguageRepository, completeness_service: CompletenessService, outbox_repo: OutboxRepository) -> None:
+    def __init__(
+        self,
+        language_repo: LanguageRepository,
+        completeness_service: CompletenessService,
+        outbox_repo: OutboxRepository,
+    ) -> None:
         self._languages = language_repo
         self._completeness = completeness_service
         self._outbox = outbox_repo

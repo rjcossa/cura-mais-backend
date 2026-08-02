@@ -473,8 +473,7 @@ class NutritionRecipeService:
         if recipe is None:
             raise NutritionError.for_code("NUTRITION_RECIPE_NOT_FOUND")
         readable = recipe.owner_user_id == actor_user_id or (
-            recipe.visibility_scope == RecipeVisibilityScope.PLATFORM.value
-            and recipe.published_version_id is not None
+            recipe.visibility_scope == RecipeVisibilityScope.PLATFORM.value and recipe.published_version_id is not None
         )
         if not readable:
             raise NutritionError.for_code("NUTRITION_RECIPE_NOT_FOUND")
@@ -493,9 +492,7 @@ class NutritionRecipeService:
         self, *, owner_user_id: uuid.UUID, status: str | None, page: int, size: int
     ) -> tuple[list[NutritionRecipeTemplate], int]:
         provider = await self._require_authorised_nutritionist(owner_user_id)
-        return await self._recipes.search(
-            owner_provider_id=provider.id, status=status, page=page, size=size
-        )
+        return await self._recipes.search(owner_provider_id=provider.id, status=status, page=page, size=size)
 
     async def list_pending_moderation(self, *, page: int, size: int) -> tuple[list[NutritionRecipeVersion], int]:
         return await self._versions.list_pending_moderation(page=page, size=size)
@@ -571,7 +568,9 @@ class NutritionRecipeService:
             food_catalogue_version=ingredient.food_catalogue_version,
             quantity=Decimal(str(ingredient.quantity)),
             quantity_unit_code=ingredient.quantity_unit_code,
-            grams=Decimal(str(ingredient.canonical_quantity_g)) if ingredient.canonical_quantity_g is not None else None,
+            grams=Decimal(str(ingredient.canonical_quantity_g))
+            if ingredient.canonical_quantity_g is not None
+            else None,
             reference_quantity=Decimal(str(reference)) if reference else None,
             nutrients_per_reference=(
                 {code: Decimal(str(value)) for code, value in raw_nutrients.items()} if raw_nutrients else None

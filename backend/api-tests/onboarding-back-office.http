@@ -18,6 +18,7 @@
 
 ### Log in as a back-office reviewer/approver
 # @name login
+# Test Case: TC-ONB-BO-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -33,6 +34,7 @@ Content-Type: application/json
 
 
 ### Log out the current session
+# Test Case: TC-ONB-BO-002
 POST {{apiPrefix}}/auth/logout
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -47,6 +49,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Search onboarding applications
 # @name searchApplications
+# Test Case: TC-ONB-BO-003
 GET {{apiPrefix}}/back-office/onboarding/applications?status=SUBMITTED&page=0&size=20
 Authorization: Bearer {{accessToken}}
 
@@ -55,10 +58,12 @@ Authorization: Bearer {{accessToken}}
 @applicationId = {{searchApplications.response.body.$.data.content[0].applicationId}}
 @applicationId = b9e3f7ad-8077-44b9-bb0e-d90a22058cf2
 ### Search onboarding applications — unassigned queue for a given applicant type
+# Test Case: TC-ONB-BO-004
 GET {{apiPrefix}}/back-office/onboarding/applications?applicant_type=DOCTOR&unassigned=true&page=0&size=20
 Authorization: Bearer {{accessToken}}
 
 ### Get application detail
+# Test Case: TC-ONB-BO-005
 GET {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}
 Authorization: Bearer {{accessToken}}
 
@@ -68,6 +73,7 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### Assign an application to a reviewer
+# Test Case: TC-ONB-BO-006
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/assign
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -79,10 +85,12 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Claim an unassigned application
+# Test Case: TC-ONB-BO-007
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/claim
 Authorization: Bearer {{accessToken}}
 
 ### Reassign an application to a different reviewer
+# Test Case: TC-ONB-BO-008
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/reassign
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -93,6 +101,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Release an application back to the unassigned queue
+# Test Case: TC-ONB-BO-009
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/release
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -108,6 +117,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Raise a risk flag
 # @name raiseRiskFlag
+# Test Case: TC-ONB-BO-010
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/risk-flags
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -123,6 +133,7 @@ Authorization: Bearer {{accessToken}}
 @riskFlagId = {{raiseRiskFlag.response.body.$.data.riskFlagId}}
 
 ### Resolve a risk flag
+# Test Case: TC-ONB-BO-011
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/risk-flags/{{riskFlagId}}/resolve
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -139,6 +150,7 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### Add an internal note to an application
+# Test Case: TC-ONB-BO-012
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/notes
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -154,6 +166,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Start a review
 # @name startReview
+# Test Case: TC-ONB-BO-013
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/reviews/start
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -168,6 +181,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Get a review with its checklist
 # @name getReview
+# Test Case: TC-ONB-BO-014
 GET {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/reviews/{{reviewId}}
 Authorization: Bearer {{accessToken}}
 
@@ -176,6 +190,7 @@ Authorization: Bearer {{accessToken}}
 @checklistItemId = {{getReview.response.body.$.data.checklistItems[3].id}}
 
 ### Update a checklist item
+# Test Case: TC-ONB-BO-015
 PATCH {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/reviews/{{reviewId}}/checklist-items/{{checklistItemId}}
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -190,6 +205,7 @@ Authorization: Bearer {{accessToken}}
 # applicationDocumentId — copy from "List application documents" in
 # onboarding-applicant.http, or from the application detail response above.
 @applicationDocumentId = REPLACE_WITH_APPLICATION_DOCUMENT_ID
+# Test Case: TC-ONB-BO-016
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/documents/{{applicationDocumentId}}/review
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -203,6 +219,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Complete a review with a recommendation
+# Test Case: TC-ONB-BO-017
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/reviews/{{reviewId}}/complete
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -219,6 +236,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Create a verification check
 # @name createVerificationCheck
+# Test Case: TC-ONB-BO-018
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/verification-checks
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -234,6 +252,7 @@ Authorization: Bearer {{accessToken}}
 @verificationCheckId = {{createVerificationCheck.response.body.$.data.id}}
 
 ### Complete a verification check
+# Test Case: TC-ONB-BO-019
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/verification-checks/{{verificationCheckId}}/complete
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -254,6 +273,7 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### Create an information request
+# Test Case: TC-ONB-BO-020
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/information-requests
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -277,6 +297,7 @@ Authorization: Bearer {{accessToken}}
 ###############################################################################
 
 ### Approve an application
+# Test Case: TC-ONB-BO-021
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/approve
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -287,6 +308,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Conditionally approve an application
+# Test Case: TC-ONB-BO-022
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/conditionally-approve
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -305,6 +327,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Reject an application
+# Test Case: TC-ONB-BO-023
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/reject
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}
@@ -317,6 +340,7 @@ Authorization: Bearer {{accessToken}}
 }
 
 ### Suspend an approved applicant/provider
+# Test Case: TC-ONB-BO-024
 POST {{apiPrefix}}/back-office/onboarding/applications/{{applicationId}}/suspend
 Content-Type: application/json
 Authorization: Bearer {{accessToken}}

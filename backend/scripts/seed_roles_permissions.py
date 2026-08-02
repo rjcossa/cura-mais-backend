@@ -122,7 +122,8 @@ PERMISSION_DESCRIPTIONS: dict[PermissionCode, str] = {
     PermissionCode.APPOINTMENT_SEARCH: "Search appointments",
     PermissionCode.APPOINTMENT_READ: "Read any appointment",
     PermissionCode.APPOINTMENT_CREATE_MANUAL: "Create a manual appointment booking",
-    PermissionCode.APPOINTMENT_CONFIRM_OVERRIDE: "Manually confirm an appointment / simulate a payment or consultation event",
+    PermissionCode.APPOINTMENT_CONFIRM_OVERRIDE: "Manually confirm an appointment / simulate a payment or consultation "
+    "event",
     PermissionCode.APPOINTMENT_CANCEL_OVERRIDE: "Cancel an appointment as the platform",
     PermissionCode.APPOINTMENT_STATUS_CORRECT: "Administratively correct an appointment's status / mark a no-show",
     PermissionCode.PROVIDER_TIME_BLOCK: "Block provider time administratively",
@@ -135,7 +136,8 @@ PERMISSION_DESCRIPTIONS: dict[PermissionCode, str] = {
     PermissionCode.SCREENING_REVIEW_READ_SELF: "Read a screening review assigned to own provider",
     PermissionCode.SCREENING_REVIEW_START_SELF: "Start a screening review",
     PermissionCode.SCREENING_REVIEW_COMPLETE_SELF: "Complete a screening review with a decision",
-    PermissionCode.SCREENING_PRIORITY_OVERRIDE: "Downgrade an emergency screening priority / make a clinical back-office escalation decision",
+    PermissionCode.SCREENING_PRIORITY_OVERRIDE: "Downgrade an emergency screening priority / make a clinical "
+    "back-office escalation decision",
     # Screening evaluation: back office
     PermissionCode.SCREENING_EVALUATION_SEARCH: "Search screening evaluations",
     PermissionCode.SCREENING_EVALUATION_RETRY: "Retry a failed screening evaluation / simulate inbound events",
@@ -166,7 +168,8 @@ PERMISSION_DESCRIPTIONS: dict[PermissionCode, str] = {
     # Screening runtime: provider/internal
     PermissionCode.SCREENING_ASSIGNMENT_CREATE: "Create a screening assignment",
     PermissionCode.SCREENING_ASSIGNMENT_CANCEL: "Cancel a screening assignment",
-    PermissionCode.SCREENING_RESPONSE_SNAPSHOT_READ_CLINICAL: "Read a submitted screening response snapshot for clinical purposes",
+    PermissionCode.SCREENING_RESPONSE_SNAPSHOT_READ_CLINICAL: "Read a submitted screening response snapshot for "
+    "clinical purposes",
     # Consultations: patient/guardian self-service
     PermissionCode.CONSULTATION_READ_SELF: "Read own consultations",
     PermissionCode.CONSULTATION_CONSENT_MANAGE_SELF: "Grant/decline/withdraw own consultation consent",
@@ -184,10 +187,14 @@ PERMISSION_DESCRIPTIONS: dict[PermissionCode, str] = {
     PermissionCode.CONSULTATION_NOTE_READ_ASSIGNED: "Read the clinical note for an assigned consultation",
     PermissionCode.CONSULTATION_NOTE_WRITE_ASSIGNED: "Save a clinical note draft for an assigned consultation",
     PermissionCode.CONSULTATION_NOTE_SIGN_ASSIGNED: "Sign/amend the clinical note for an assigned consultation",
-    PermissionCode.CONSULTATION_DIAGNOSIS_MANAGE_ASSIGNED: "Add/update/retract a diagnosis for an assigned consultation",
+    PermissionCode.CONSULTATION_DIAGNOSIS_MANAGE_ASSIGNED: (
+        "Add/update/retract a diagnosis for an assigned consultation"
+    ),
     PermissionCode.CONSULTATION_OBSERVATION_MANAGE_ASSIGNED: "Add an observation for an assigned consultation",
     PermissionCode.CONSULTATION_ATTACHMENT_MANAGE_ASSIGNED: "Manage attachments for an assigned consultation",
-    PermissionCode.CONSULTATION_PARTICIPANT_INVITE_ASSIGNED: "Invite/revoke an interpreter or additional provider on an assigned consultation",
+    PermissionCode.CONSULTATION_PARTICIPANT_INVITE_ASSIGNED: (
+        "Invite/revoke an interpreter or additional provider on an assigned consultation"
+    ),
     PermissionCode.CONSULTATION_RECORDING_MANAGE_ASSIGNED: "Start/stop recording for an assigned consultation",
     PermissionCode.CONSULTATION_PRESCRIPTION_REQUEST: "Request a prescription from an assigned consultation",
     PermissionCode.CONSULTATION_REFERRAL_REQUEST: "Request a referral from an assigned consultation",
@@ -202,7 +209,8 @@ PERMISSION_DESCRIPTIONS: dict[PermissionCode, str] = {
     # role below except PLATFORM_ADMIN (via its `set(PermissionCode)`
     # catch-all) until a real break-glass reviewer-group policy exists
     # (spec section 41 lists this as an open launch decision).
-    PermissionCode.CONSULTATION_CLINICAL_READ_ELEVATED: "Read clinical content outside ordinary participant/assignment rules",
+    PermissionCode.CONSULTATION_CLINICAL_READ_ELEVATED: "Read clinical content outside ordinary participant/assignment "
+    "rules",
     PermissionCode.CONSULTATION_NOTE_VOID: "Void a signed clinical note through clinical governance",
     PermissionCode.CONSULTATION_RECORDING_ACCESS: "Access a consultation recording artifact",
     PermissionCode.CONSULTATION_BREAK_GLASS: "Invoke break-glass emergency clinical access",
@@ -240,11 +248,14 @@ PERMISSION_DESCRIPTIONS: dict[PermissionCode, str] = {
     PermissionCode.PRESCRIPTION_VOID: "Administratively void a prescription",
     PermissionCode.PRESCRIPTION_DISPENSING_BLOCK: "Administratively block dispensing on a prescription",
     PermissionCode.PRESCRIPTION_DISPENSING_UNBLOCK: "Administratively unblock dispensing on a prescription",
-    PermissionCode.PRESCRIPTION_DISPENSATION_REVERSAL_APPROVE: "Approve a dispensation reversal requiring elevated authority",
+    PermissionCode.PRESCRIPTION_DISPENSATION_REVERSAL_APPROVE: "Approve a dispensation reversal requiring elevated "
+    "authority",
     PermissionCode.PRESCRIPTION_AUDIT_READ: "Read prescription audit and integrity-verification data",
     PermissionCode.PRESCRIPTION_SECURITY_INVESTIGATE: "Investigate suspected prescription fraud or misuse",
-    PermissionCode.PRESCRIPTION_PHARMACY_DIRECTORY_MANAGE: "Register pharmacies, branches, and pharmacists into the pharmacy directory",
-    PermissionCode.PRESCRIPTION_MEDICATION_RECALL_MANAGE: "Apply or lift a medication recall across affected prescriptions",
+    PermissionCode.PRESCRIPTION_PHARMACY_DIRECTORY_MANAGE: "Register pharmacies, branches, and pharmacists into the "
+    "pharmacy directory",
+    PermissionCode.PRESCRIPTION_MEDICATION_RECALL_MANAGE: "Apply or lift a medication recall across affected "
+    "prescriptions",
     # Pharmacies: self-service
     PermissionCode.PHARMACY_PROFILE_READ_SELF: "Read own pharmacy operational profile",
     PermissionCode.PHARMACY_PROFILE_UPDATE_SELF: "Update own pharmacy operational profile",
@@ -825,7 +836,9 @@ NUTRITION_BACKOFFICE_APPROVER_PERMISSIONS = NUTRITION_BACKOFFICE_PERMISSIONS | {
 
 ROLE_PERMISSIONS: dict[RoleCode, set[PermissionCode]] = {
     RoleCode.PATIENT: BASE_PERMISSIONS | ORDER_CUSTOMER_PERMISSIONS | NUTRITION_PATIENT_PERMISSIONS,
-    RoleCode.DOCTOR_APPLICANT: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS | SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS,
+    RoleCode.DOCTOR_APPLICANT: BASE_PERMISSIONS
+    | PROVIDER_SELF_PERMISSIONS
+    | SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS,
     # DOCTOR alone also gets SCREENING_PRIORITY_OVERRIDE — the "elevated
     # clinical permission" spec 11.4 requires to downgrade an emergency
     # screening priority. NUTRITIONIST gets the base review permissions
@@ -840,7 +853,9 @@ ROLE_PERMISSIONS: dict[RoleCode, set[PermissionCode]] = {
     | CONSULTATION_PROVIDER_PERMISSIONS
     | PRESCRIPTION_PROVIDER_PERMISSIONS
     | {PermissionCode.SCREENING_PRIORITY_OVERRIDE},
-    RoleCode.NUTRITIONIST_APPLICANT: BASE_PERMISSIONS | PROVIDER_SELF_PERMISSIONS | SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS,
+    RoleCode.NUTRITIONIST_APPLICANT: BASE_PERMISSIONS
+    | PROVIDER_SELF_PERMISSIONS
+    | SCREENING_DEFINITIONS_PROVIDER_PERMISSIONS,
     RoleCode.NUTRITIONIST: BASE_PERMISSIONS
     | PROVIDER_SELF_PERMISSIONS
     | PROVIDER_APPOINTMENT_PERMISSIONS
@@ -902,12 +917,8 @@ ROLE_PERMISSIONS: dict[RoleCode, set[PermissionCode]] = {
 async def seed() -> None:
     session_factory = get_session_factory()
     async with session_factory() as session:
-        existing_roles = {
-            r.code: r for r in (await session.execute(select(Role))).scalars().all()
-        }
-        existing_permissions = {
-            p.code: p for p in (await session.execute(select(Permission))).scalars().all()
-        }
+        existing_roles = {r.code: r for r in (await session.execute(select(Role))).scalars().all()}
+        existing_permissions = {p.code: p for p in (await session.execute(select(Permission))).scalars().all()}
 
         for role_code, name in ROLE_DEFINITIONS.items():
             if role_code.value not in existing_roles:
@@ -926,8 +937,7 @@ async def seed() -> None:
         await session.flush()  # populate IDs for newly-inserted rows
 
         existing_pairs = {
-            (rp.role_id, rp.permission_id)
-            for rp in (await session.execute(select(RolePermission))).scalars().all()
+            (rp.role_id, rp.permission_id) for rp in (await session.execute(select(RolePermission))).scalars().all()
         }
 
         for role_code, perm_codes in ROLE_PERMISSIONS.items():

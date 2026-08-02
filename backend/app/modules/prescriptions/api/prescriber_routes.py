@@ -7,7 +7,7 @@ import math
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
 
 from app.core.envelope import success
@@ -192,8 +192,8 @@ async def list_my_prescriptions(
     provider_id: CurrentProviderId,
     query: Annotated[PrescriptionQueryService, Depends(get_query_service)],
     status: str | None = None,
-    page: int = 0,
-    size: int = 20,
+    page: Annotated[int, Query(ge=0)] = 0,
+    size: Annotated[int, Query(ge=1, le=100)] = 20,
 ):
     _require(auth, "PRESCRIPTION_READ_SELF")
     status_list = [s.strip() for s in status.split(",")] if status else None
@@ -237,7 +237,13 @@ async def get_lineage(
     out = PrescriptionLineageOut(
         root_prescription_id=prescription.root_prescription_id,
         versions=[
-            LineageEntryOut(id=p.id, prescription_number=p.prescription_number, clinical_status=p.clinical_status, created_at=p.created_at, issued_at=p.issued_at)
+            LineageEntryOut(
+                id=p.id,
+                prescription_number=p.prescription_number,
+                clinical_status=p.clinical_status,
+                created_at=p.created_at,
+                issued_at=p.issued_at,
+            )
             for p in lineage
         ],
     )
@@ -352,7 +358,12 @@ async def remove_item(
 ):
     _require(auth, "PRESCRIPTION_UPDATE_DRAFT_SELF")
     await service.remove_item(
-        prescription_id, item_id, provider_id=provider_id, actor_user_id=auth.user.id, expected_version=version, now=datetime.datetime.now(datetime.UTC)
+        prescription_id,
+        item_id,
+        provider_id=provider_id,
+        actor_user_id=auth.user.id,
+        expected_version=version,
+        now=datetime.datetime.now(datetime.UTC),
     )
     return success({"removed": True})
 
@@ -398,7 +409,9 @@ async def validate_draft(
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
-@router.post("/{prescription_id}/validation-findings/{finding_id}/acknowledge", summary="Acknowledge or override finding")
+@router.post(
+    "/{prescription_id}/validation-findings/{finding_id}/acknowledge", summary="Acknowledge or override finding"
+)
 async def acknowledge_finding(
     prescription_id: uuid.UUID,
     finding_id: uuid.UUID,
@@ -408,7 +421,9 @@ async def acknowledge_finding(
     db: DbSession,
     service: Annotated[ValidationService, Depends(get_validation_service)],
 ):
-    permission = "PRESCRIPTION_SAFETY_OVERRIDE_SELF" if body.action == "OVERRIDDEN" else "PRESCRIPTION_SAFETY_ACKNOWLEDGE_SELF"
+    permission = (
+        "PRESCRIPTION_SAFETY_OVERRIDE_SELF" if body.action == "OVERRIDDEN" else "PRESCRIPTION_SAFETY_ACKNOWLEDGE_SELF"
+    )
     _require(auth, permission)
     ack = await service.acknowledge_finding(
         prescription_id,
@@ -423,7 +438,9 @@ async def acknowledge_finding(
         now=datetime.datetime.now(datetime.UTC),
     )
     await flush_and_refresh(db, ack)
-    out = SafetyAcknowledgementOut(id=ack.id, finding_id=ack.finding_id, action=ack.action, reason_code=ack.reason_code, created_at=ack.created_at)
+    out = SafetyAcknowledgementOut(
+        id=ack.id, finding_id=ack.finding_id, action=ack.action, reason_code=ack.reason_code, created_at=ack.created_at
+    )
     return success(out.model_dump(by_alias=True, mode="json"))
 
 
@@ -499,7 +516,9 @@ async def amend_prescription(
         version=new_prescription.version,
         prior_dispensed_items=[
             DispensedItemSummaryOut(
-                prescription_item_id=d.prescription_item_id, dispensed_quantity=d.dispensed_quantity, quantity_unit_code=d.quantity_unit_code
+                prescription_item_id=d.prescription_item_id,
+                dispensed_quantity=d.dispensed_quantity,
+                quantity_unit_code=d.quantity_unit_code,
             )
             for d in dispensed_summary
         ],
@@ -529,8 +548,11 @@ async def renew_prescription(
     await flush_and_refresh(db, new_prescription)
     return success(
         PrescriptionCreatedOut(
-            id=new_prescription.id, status=new_prescription.clinical_status, fulfilment_status=new_prescription.fulfilment_status,
-            version=new_prescription.version, created_at=new_prescription.created_at,
+            id=new_prescription.id,
+            status=new_prescription.clinical_status,
+            fulfilment_status=new_prescription.fulfilment_status,
+            version=new_prescription.version,
+            created_at=new_prescription.created_at,
         ).model_dump(by_alias=True, mode="json")
     )
 

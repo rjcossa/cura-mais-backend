@@ -143,7 +143,11 @@ def determine_current_section(definition: PublishedDefinition, visibility: Visib
     """
     visible_sections = _ordered_visible_sections(definition, visibility)
     for section in visible_sections:
-        questions = [q for q in definition.questions if q.section_code == section.code and visibility.question_visible.get(q.code, False)]
+        questions = [
+            q
+            for q in definition.questions
+            if q.section_code == section.code and visibility.question_visible.get(q.code, False)
+        ]
         if any(q.required and q.code not in answered_codes for q in questions):
             return section
     return visible_sections[-1] if visible_sections else None

@@ -32,6 +32,7 @@
 
 ### Log in as the reviewer
 # @name reviewerLogin
+# Test Case: TC-ORD-BO-001
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -46,6 +47,7 @@ Content-Type: application/json
 
 ### Log in as the approver
 # @name approverLogin
+# Test Case: TC-ORD-BO-002
 POST {{apiPrefix}}/auth/login
 Content-Type: application/json
 
@@ -63,18 +65,21 @@ Content-Type: application/json
 ### ---------------------------------------------------------------------
 
 ### Search orders across every customer
+# Test Case: TC-ORD-BO-003
 GET {{apiPrefix}}/back-office/orders?page=0&size=20
 Authorization: Bearer {{reviewerToken}}
 
 ###
 
 ### Filter by status / order number
+# Test Case: TC-ORD-BO-004
 GET {{apiPrefix}}/back-office/orders?status=ACTION_REQUIRED
 Authorization: Bearer {{reviewerToken}}
 
 ###
 
 ### Operational order detail (includes customerUserId and captured/refunded)
+# Test Case: TC-ORD-BO-005
 GET {{apiPrefix}}/back-office/orders/{{orderId}}
 Authorization: Bearer {{reviewerToken}}
 
@@ -85,6 +90,7 @@ Authorization: Bearer {{reviewerToken}}
 ### external record it touches — inventory reservations, payment intents,
 ### captures, and refunds, in one place. This is what
 ### `order_external_references` (spec 19.11) exists for.
+# Test Case: TC-ORD-BO-006
 GET {{apiPrefix}}/back-office/orders/{{orderId}}/timeline
 Authorization: Bearer {{reviewerToken}}
 
@@ -101,6 +107,7 @@ Authorization: Bearer {{reviewerToken}}
 ### Commits the reservation (on-hand and reserved both drop), sets the
 ### seller order CONFIRMED/PAID, resolves the PAYMENT_REQUIRED action, and
 ### re-derives the parent status. A repeat call is a safe no-op.
+# Test Case: TC-ORD-BO-007
 POST {{apiPrefix}}/back-office/orders/{{orderId}}/seller-orders/{{sellerOrderId}}/simulate-payment
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json
@@ -118,6 +125,7 @@ Content-Type: application/json
 ### Releases the reservation and cancels the seller order — but only if it
 ### is still AWAITING_PAYMENT; a failure arriving after some other
 ### transition is a no-op.
+# Test Case: TC-ORD-BO-008
 POST {{apiPrefix}}/back-office/orders/{{orderId}}/seller-orders/{{sellerOrderId}}/simulate-payment
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json
@@ -138,6 +146,7 @@ Content-Type: application/json
 ### The widest eligibility of the three requester types: back office can
 ### also cancel from PROCESSING, READY, and ON_HOLD, which is the point of
 ### an override. Committed stock is returned and any capture refunded.
+# Test Case: TC-ORD-BO-009
 POST {{apiPrefix}}/back-office/orders/{{orderId}}/cancel?sellerOrderId={{sellerOrderId}}
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json
@@ -151,6 +160,7 @@ Content-Type: application/json
 
 ### Cancel every eligible seller order on the parent
 ### Omit `sellerOrderId` for parent scope. Returns per-seller outcomes.
+# Test Case: TC-ORD-BO-010
 POST {{apiPrefix}}/back-office/orders/{{orderId}}/cancel
 Authorization: Bearer {{approverToken}}
 Content-Type: application/json
@@ -164,6 +174,7 @@ Content-Type: application/json
 
 ### The reviewer cannot override-cancel (403) — the reviewer/approver split
 ### is enforced by permission, not just by role name.
+# Test Case: TC-ORD-BO-011
 POST {{apiPrefix}}/back-office/orders/{{orderId}}/cancel
 Authorization: Bearer {{reviewerToken}}
 Content-Type: application/json

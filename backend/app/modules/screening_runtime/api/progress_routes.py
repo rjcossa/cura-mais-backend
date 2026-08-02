@@ -20,7 +20,11 @@ from app.modules.screening_runtime.application.schemas import (
 from app.modules.screening_runtime.application.session_service import SessionService
 from app.modules.screening_runtime.domain.models import ScreeningSession
 
-router = APIRouter(prefix="/screenings/sessions", tags=["Screening — Progress"], responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}})
+router = APIRouter(
+    prefix="/screenings/sessions",
+    tags=["Screening — Progress"],
+    responses={401: {"model": ErrorEnvelope}, 403: {"model": ErrorEnvelope}},
+)
 
 
 def _require(auth: CurrentAuth, code: str) -> None:
@@ -71,6 +75,8 @@ async def validate_completion(
 
     errors, warnings, ready = await progress_service.validate_completion(session)
     out = ValidateCompletionOut(
-        errors=[ValidationIssueOut(**e) for e in errors], warnings=[ValidationIssueOut(**w) for w in warnings], ready_to_submit=ready
+        errors=[ValidationIssueOut(**e) for e in errors],
+        warnings=[ValidationIssueOut(**w) for w in warnings],
+        ready_to_submit=ready,
     )
     return success(out.model_dump(by_alias=True, mode="json"))

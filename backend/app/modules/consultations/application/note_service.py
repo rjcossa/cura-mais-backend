@@ -48,7 +48,13 @@ _REQUIRED_FIELDS = ("chiefComplaint", "assessment", "plan")
 _SCHEMA_VERSION = "1.0"
 
 
-def _sign_value(content_hash_value: str, signer_user_id: uuid.UUID, note_version_id: uuid.UUID, signed_at: datetime.datetime, pepper: str) -> str:
+def _sign_value(
+    content_hash_value: str,
+    signer_user_id: uuid.UUID,
+    note_version_id: uuid.UUID,
+    signed_at: datetime.datetime,
+    pepper: str,
+) -> str:
     payload = f"{content_hash_value}:{signer_user_id}:{note_version_id}:{signed_at.isoformat()}"
     return hmac.new(pepper.encode(), payload.encode(), hashlib.sha256).hexdigest()
 
@@ -109,7 +115,9 @@ class NoteService:
 
         note = await self._notes.get_for_author(consultation_id, provider_id)
         if note is None:
-            note = ConsultationNote(consultation_id=consultation_id, author_provider_id=provider_id, note_type="ENCOUNTER_NOTE")
+            note = ConsultationNote(
+                consultation_id=consultation_id, author_provider_id=provider_id, note_type="ENCOUNTER_NOTE"
+            )
             await self._notes.add(note)
         else:
             note = await self._notes.get_by_id_for_update(note.id)
@@ -187,9 +195,7 @@ class NoteService:
         content = self.decrypt_version_content(current_version)
         missing = [f for f in _REQUIRED_FIELDS if not content.get(f)]
         if missing:
-            raise ConsultationError.for_code(
-                "CONSULTATION_NOTE_INCOMPLETE", details={"missingFields": missing}
-            )
+            raise ConsultationError.for_code("CONSULTATION_NOTE_INCOMPLETE", details={"missingFields": missing})
 
         signature = ConsultationNoteSignature(
             note_id=note.id,
